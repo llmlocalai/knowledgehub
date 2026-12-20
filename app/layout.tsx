@@ -3,6 +3,8 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { AppSidebar } from "@/components/app-sidebar";
 import Providers from "@/components/Providers";
 import { SiteHeader } from "@/components/site-header";
@@ -18,15 +20,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <body>
+        <div className="kh-aurora" aria-hidden />
         <Providers>
           <SidebarProvider defaultOpen={sidebarOpen}>
             <AppSidebar />
-            <SidebarInset className="min-w-0">
+            <SidebarInset className="min-w-0 bg-transparent">
               <SiteHeader />
               <div className="flex-1 min-w-0 p-6">{children}</div>
             </SidebarInset>
           </SidebarProvider>
         </Providers>
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

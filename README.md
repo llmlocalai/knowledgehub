@@ -16,6 +16,8 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 | Data | TanStack Query 5 for every bridge read (polling, refetch on focus, cancel on unmount) |
 | Interaction | cmdk CommandDialog (Cmd+K), Sonner toasts for job start/finish/fail, Motion 15 |
 | Charts | shadcn Charts on Recharts 3 |
+| 3D | React Three Fiber 9, drei 10 (glass transmission, Lightformer environment, Html labels), postprocessing bloom, three.js 0.187 |
+| Observability | Vercel Analytics and Speed Insights in the root layout |
 | Flow editor | React Flow (@xyflow/react) 13 |
 | Lint/format | Biome 2.6 (`npm run lint`, `npm run format`) |
 

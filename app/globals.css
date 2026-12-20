@@ -156,3 +156,39 @@
 .react-flow__attribution { display: none; }
 @keyframes pulse-dot { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
 .pulse { animation: pulse-dot 1.2s ease-in-out infinite; }
+
+/* ---------- Visual layer: aurora backdrop, spotlight cards, 3D labels ---------- */
+.kh-aurora {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, color-mix(in oklch, var(--brand) 22%, transparent), transparent 60%),
+    radial-gradient(50rem 35rem at 10% 110%, color-mix(in oklch, var(--raw) 16%, transparent), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 50%, color-mix(in oklch, var(--ok) 6%, transparent), transparent 70%);
+}
+.kh-aurora::after {
+  content: ""; position: absolute; inset: 0; opacity: .35;
+  background-image: linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 20%, transparent 70%);
+}
+@layer components {
+  .card { position: relative; isolation: isolate; background: color-mix(in oklch, var(--card) 78%, transparent); backdrop-filter: blur(14px); }
+  .card::before {
+    content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklch, var(--brand) 70%, transparent), transparent 45%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .card::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: radial-gradient(500px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklch, var(--brand) 7%, transparent), transparent 40%);
+  }
+  .card:hover::before, .card:hover::after { opacity: 1; }
+  .text-gradient { background: linear-gradient(110deg, var(--foreground) 20%, color-mix(in oklch, var(--brand) 80%, white) 55%, var(--raw) 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .glass { background: color-mix(in oklch, #0b1020 55%, transparent); backdrop-filter: blur(18px) saturate(140%); border: 1px solid rgb(255 255 255 / .09); }
+}
+.kh-stage-label { display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; font-family: var(--font-geist-sans), sans-serif; color: rgb(226 232 255 / .75); transition: color .3s, transform .3s; text-shadow: 0 1px 8px rgb(0 0 0 / .8); user-select: none; }
+.kh-stage-label.is-selected { color: #fff; transform: scale(1.08); }
+.kh-stage-n { font-family: var(--font-geist-mono), monospace; font-size: 10px; letter-spacing: .12em; opacity: .6; }
+.kh-stage-name { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.kh-stage-short { font-size: 10.5px; opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .card::before, .card::after { transition: none; } }

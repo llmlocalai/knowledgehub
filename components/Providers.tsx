@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import CommandPalette from "./CommandPalette";
+import { Spotlight } from "./Spotlight";
 import { JobsProvider } from "./JobsProvider";
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -16,6 +17,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           <JobsProvider>
             {children}
             <CommandPalette />
+            <Spotlight />
             <Toaster position="bottom-right" richColors closeButton />
           </JobsProvider>
         </TooltipProvider>
