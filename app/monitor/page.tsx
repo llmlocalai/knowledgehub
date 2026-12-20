@@ -27,7 +27,7 @@ const DEMO: DL = {
     large: { modified: 0, last: "OK   CHRG-117hhrg48808.pdf" },
   },
 };
-const LOGNAMES = ["gap", "statute", "remaining", "usaspending", "database", "large", "sam", "collector", "daily"];
+const LOGNAMES = ["gap", "sar", "statute", "remaining", "usaspending", "database", "large", "sam", "collector", "daily"];
 
 export default function Monitor() {
   const { bridge } = useJobs();
@@ -78,7 +78,7 @@ export default function Monitor() {
           <div className="flex flex-col p-1.5">
             {LOGNAMES.map(n => (
               <button type="button" key={n} onClick={() => setLogName(n)}
-                className={`rounded-[3px] px-3 py-2 text-left transition-colors ${logName === n ? "bg-brand/10 shadow-[inset_2px_0_0_var(--brand)]" : "hover:bg-muted/40"}`}>
+                className={`rounded-[10px] px-3 py-2 text-left transition-colors ${logName === n ? "bg-brand/10 shadow-[inset_2px_0_0_var(--brand)]" : "hover:bg-muted/40"}`}>
                 <div className="flex items-center gap-2">
                   <span className={`size-1.5 rounded-full ${d.logs[n] ? "bg-ok" : "bg-mute/50"}`} />
                   <span className="font-mono text-xs uppercase tracking-wider text-text">{n}</span>

@@ -59,7 +59,7 @@ export default function Models() {
           <Panel label="Harness roles" code="contract.json">
             <div className="grid gap-3 sm:grid-cols-2">
               {Object.entries(d.contract_roles ?? {}).map(([r, m]) => (
-                <div key={r} className="rounded-[4px] border border-line/70 bg-background/40 p-3">
+                <div key={r} className="rounded-[12px] border border-line/70 bg-background/40 p-3">
                   <div className="hud-label">{r}</div>
                   <div className="mono mt-1.5 truncate text-sm text-text">{m}</div>
                 </div>

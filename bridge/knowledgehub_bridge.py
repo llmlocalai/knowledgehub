@@ -17,7 +17,7 @@ fixed argv list (no shell). Parameters are validated before they reach argv.
 """
 from __future__ import annotations
 
-import hmac, json, os, re, shutil, subprocess, sys, threading, time, uuid
+import fcntl, hmac, json, os, re, shutil, subprocess, sys, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -44,6 +44,7 @@ LOGS = {
     "collector": AI / "logs/collector.log",
     "sam": AI / "logs/sam-collect.log",
     "large": AI / "logs/fetch-large.log",
+    "sar": AI / "logs/sar-fixed-20261219.log",
     "daily": AI / "logs/daily-cycle.log",
 }
 
@@ -185,6 +186,48 @@ def _internal(job, action, params, log):
     return 1
 
 
+def _finish(job: dict, rc: int) -> None:
+    """Mark a job done or failed and keep a small record next to its log, so the result
+    survives a bridge restart (JOBS lives in memory only)."""
+    job.update(status="done" if rc == 0 else "failed", rc=rc, finished=time.time())
+    try:
+        (JOBLOG / f"{job['id']}.json").write_text(json.dumps({k: v for k, v in job.items() if k != "log"}))
+    except OSError:
+        pass
+
+
+def collector_busy() -> bool:
+    """True while another collect.py run holds the collector lock."""
+    try:
+        with open(COLL / ".collect.lock", "a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(f, fcntl.LOCK_UN)
+        return False
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+
+
+def job_view(jid: str) -> dict | None:
+    j = JOBS.get(jid)
+    if j:
+        out = {**{k: v for k, v in j.items() if k != "log"}, "tail": tail(Path(j["log"]))}
+        if j["status"] == "running" and not out["tail"] and j["action"].startswith("collect") and collector_busy():
+            out["waiting"] = "collector lock is held by another run; this job starts when it is released"
+        return out
+    rec, log = JOBLOG / f"{jid}.json", JOBLOG / f"{jid}.log"
+    if rec.exists():
+        try:
+            return {**json.loads(rec.read_text()), "tail": tail(log)}
+        except (OSError, ValueError):
+            pass
+    if log.exists():
+        # Started by an earlier bridge process that was restarted before the job ended.
+        return {"id": jid, "status": "lost", "tail": tail(log) + ["lost: the bridge restarted while this job ran; check the log above"]}
+    return None
+
+
 def start_job(action: str, params: dict) -> dict:
     if action not in ACTIONS:
         raise Bad("action not allowed")
@@ -207,17 +250,21 @@ def start_job(action: str, params: dict) -> dict:
                     rc = _internal(job, action, params, log)
                 except Exception as e:  # noqa: BLE001
                     log.write(f"ERROR {e}\n"); rc = 1
-            job.update(status="done" if rc == 0 else "failed", rc=rc, finished=time.time())
+            _finish(job, rc)
         threading.Thread(target=runner, daemon=True).start()
     else:
         argv, cwd = spec(params)
         job["cmd"] = " ".join(a if len(a) < 80 else a[:77] + "..." for a in argv[1:])
         log = open(path, "w")
-        proc = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                env={**os.environ, "PYTHONUNBUFFERED": "1"})
+        try:
+            proc = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                    env={**os.environ, "PYTHONUNBUFFERED": "1"})
+        except OSError as e:
+            log.close()
+            raise Bad(f"could not start {Path(argv[1]).name}: {e}") from e
         def waiter():
             rc = proc.wait(); log.close()
-            job.update(status="done" if rc == 0 else "failed", rc=rc, finished=time.time())
+            _finish(job, rc)
         threading.Thread(target=waiter, daemon=True).start()
     with LOCK:
         JOBS[jid] = job
@@ -332,13 +379,12 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {"logs": [{"name": k, "exists": v.exists()} for k, v in LOGS.items()]})
             m = re.fullmatch(r"jobs/([a-z0-9-]{4,40})", p)
             if m:
-                j = JOBS.get(m.group(1))
-                if not j:
-                    return self._send(404, {"error": "no such job"})
-                return self._send(200, {**{k: v for k, v in j.items() if k != "log"}, "tail": tail(Path(j["log"]))})
+                v = job_view(m.group(1))
+                return self._send(200, v) if v else self._send(404, {"error": "no such job"})
             m = re.fullmatch(r"logs/([a-z0-9-]{2,40})", p)
             if m and m.group(1) in LOGS:
-                return self._send(200, {"name": m.group(1), "tail": tail(LOGS[m.group(1)])})
+                f = LOGS[m.group(1)]
+                return self._send(200, {"name": m.group(1), "exists": f.exists(), "tail": tail(f) if f.exists() else [f"{f.name} does not exist yet"]})
             return self._send(404, {"error": "not found"})
         except Exception as e:  # noqa: BLE001
             return self._send(500, {"error": str(e)})

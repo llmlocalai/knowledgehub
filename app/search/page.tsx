@@ -31,7 +31,7 @@ export default function Search() {
   const [ms, setMs] = useState<number>();
   const run = async () => {
     setBusy(true); setRes(null); const t = Date.now();
-    if (!bridge.online) { await new Promise(r => setTimeout(r, 700)); setRes(SAMPLE); setMs(Date.now() - t); setBusy(false); return; }
+    if (!bridge.online || !bridge.writable) { await new Promise(r => setTimeout(r, 700)); setRes(bridge.online ? { ...SAMPLE, note: "The bridge is up but this deployment has no HUB_PASS, so the private index stays closed. Sample results shown." } : SAMPLE); setMs(Date.now() - t); setBusy(false); return; }
     try {
       const r = await fetch("/api/bridge/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, mode, collection: coll }) });
       setRes(await r.json());
@@ -52,11 +52,11 @@ export default function Search() {
         title="Ask the bank."
         accent="Get the source."
         description="The same retrieval the agents use: hybrid vector plus keyword search over pgvector, or full-text over verified claims. Every hit carries its file, chunk and authority tier."
-        meta={[["Index", bridge.online ? "live" : "sample"], ["Hits", hits || "·"], ["Latency", ms ? `${(ms / 1000).toFixed(2)} s` : "·"]]}
+        meta={[["Index", bridge.online && bridge.writable ? "live" : "sample"], ["Hits", hits || "·"], ["Latency", ms ? `${(ms / 1000).toFixed(2)} s` : "·"]]}
       />
       <div className="card relative overflow-hidden p-1.5">
         <div className="pointer-events-none absolute -inset-x-20 -top-24 h-48 bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--brand)_28%,transparent),transparent)]" />
-        <div className="relative flex items-center gap-3 rounded-[3px] border border-line bg-background/70 px-4 py-3 focus-within:border-brand/70 focus-within:shadow-[0_0_0_3px_color-mix(in_oklch,var(--brand)_18%,transparent)]">
+        <div className="relative flex items-center gap-3 rounded-[10px] border border-line bg-background/70 px-4 py-3 focus-within:border-brand/70 focus-within:shadow-[0_0_0_3px_color-mix(in_oklch,var(--brand)_18%,transparent)]">
           <span className="font-mono text-sm text-brand">&gt;_</span>
           <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === "Enter" && run()} aria-label="Question"
             className="min-w-0 flex-1 bg-transparent text-[17px] tracking-tight text-text outline-none placeholder:text-mute/60" placeholder="When can expired appropriations be used?" />
@@ -65,10 +65,10 @@ export default function Search() {
           </button>
         </div>
         <div className="relative flex flex-wrap items-center gap-2 px-2.5 pb-1.5 pt-3">
-          <div className="flex rounded-[4px] border border-line p-0.5">
+          <div className="flex rounded-[12px] border border-line p-0.5">
             {(["kb", "claims"] as const).map(m => (
               <button type="button" key={m} onClick={() => setMode(m)}
-                className={`rounded-[3px] px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors ${mode === m ? "bg-brand text-white shadow-[0_0_16px_-4px_var(--brand)]" : "text-mute hover:text-text"}`}>
+                className={`rounded-[10px] px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors ${mode === m ? "bg-brand text-white shadow-[0_0_16px_-4px_var(--brand)]" : "text-mute hover:text-text"}`}>
                 {m === "kb" ? "Passages · hybrid" : "Verified claims"}
               </button>
             ))}
@@ -78,7 +78,7 @@ export default function Search() {
               <option>DOD-FM</option><option>K12</option>
             </select>
           )}
-          <span className="hud-label ml-auto">{bridge.online ? "live pgvector index" : "demo · sample results"}</span>
+          <span className="hud-label ml-auto">{bridge.online && bridge.writable ? "live pgvector index" : "demo · sample results"}</span>
         </div>
       </div>
       {!res && !busy && (

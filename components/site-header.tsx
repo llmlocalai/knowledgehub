@@ -39,8 +39,8 @@ export function SiteHeader() {
             <Kbd className="ml-auto hidden md:inline-flex">⌘K</Kbd>
           </Button>
           <Badge variant="outline" className="gap-1.5">
-            <span className={`size-1.5 rounded-full ${bridge.online ? "bg-ok" : "bg-warn"}`} />
-            {bridge.online ? "Live" : "Demo"}
+            <span className={`size-1.5 rounded-full ${bridge.online ? (bridge.writable ? "bg-ok" : "bg-brand-2") : "bg-warn"}`} />
+            {bridge.online ? (bridge.writable ? "Live" : "Live · read-only") : "Demo"}
           </Badge>
           <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
             <Sun className="hidden dark:block" />

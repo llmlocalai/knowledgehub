@@ -69,8 +69,8 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenuButton size="lg" tooltip={bridge.online ? "Live: Mac bridge" : "Demo mode"} className="cursor-default">
               <Activity className={bridge.online ? "text-ok" : "text-warn"} />
               <div className="grid flex-1 text-left text-xs leading-tight">
-                <span className="font-medium">{bridge.online ? "Live: Mac bridge" : "Demo mode"}</span>
-                <span className="truncate text-muted-foreground">{bridge.online ? `Triggers run on ${bridge.host ?? "the Mac Studio"}` : "Triggers simulate over the real catalog"}</span>
+                <span className="font-medium">{bridge.online ? (bridge.writable ? "Live: Mac bridge" : "Live · read-only") : "Demo mode"}</span>
+                <span className="truncate text-muted-foreground">{bridge.online ? (bridge.writable ? `Triggers run on ${bridge.host ?? "the Mac Studio"}` : "Set HUB_PASS to enable triggers") : "Triggers simulate over the real catalog"}</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>

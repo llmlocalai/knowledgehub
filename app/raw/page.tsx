@@ -61,7 +61,7 @@ export default function Raw() {
             <Treemap data={tree} dataKey="size" isAnimationActive animationDuration={700} content={<TreeCell x={0} y={0} width={0} height={0} name="" depth={0} index={0} onPick={setPick} colorFor={colorFor} />}>
               <Tooltip content={({ payload }) => {
                 const d = payload?.[0]?.payload as { name?: string; size?: number } | undefined;
-                return d?.name ? <div className="rounded-[4px] border border-line bg-popover px-3 py-2 text-xs"><div className="mono">{d.name}</div><div className="hud-label mt-1">{gb(d.size ?? 0)}</div></div> : null;
+                return d?.name ? <div className="rounded-[12px] border border-line bg-popover px-3 py-2 text-xs"><div className="mono">{d.name}</div><div className="hud-label mt-1">{gb(d.size ?? 0)}</div></div> : null;
               }} />
             </Treemap>
           </ResponsiveContainer>

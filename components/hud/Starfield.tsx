@@ -30,7 +30,7 @@ export function Starfield() {
       px += (tx - px) * 0.03; py += (ty - py) * 0.03;
       ctx.clearRect(0, 0, w, h);
       const dark = document.documentElement.classList.contains("dark");
-      const base = dark ? "220,230,255" : "60,70,110";
+      const base = dark ? "233,237,245" : "79,74,66";
       for (const s of stars) {
         if (!reduced) { s.x -= 0.02 + s.z * 0.08; if (s.x < -2) s.x = w + 2; }
         const ox = px * s.z * 14, oy = py * s.z * 10;

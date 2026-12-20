@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { LIVE, RAW, SOURCES, sum } from "@/lib/data";
+import { sum } from "@/lib/data";
+import { useCatalog } from "../useCatalog";
 import { gb } from "@/lib/format";
 import { useJobs } from "../JobsProvider";
 
@@ -13,6 +14,7 @@ export function Telemetry() {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+  const { sources: SOURCES, raw: RAW, live: LIVE } = useCatalog();
   const raw = sum(RAW), live = sum(LIVE);
   const running = jobs.filter(j => j.status === "running" || j.status === "queued").length;
   const items: [string, string][] = [
@@ -40,7 +42,7 @@ export function Telemetry() {
     <div className="relative flex h-7 items-center overflow-hidden border-b border-line/70 bg-background/60 font-mono text-[10.5px] uppercase tracking-[0.14em] backdrop-blur">
       <div className="z-10 flex h-full shrink-0 items-center gap-3 border-r border-line/70 bg-background/90 px-4">
         <span className={`size-1.5 rounded-full ${bridge.online ? "bg-ok" : "bg-warn"} pulse`} />
-        <span className="text-text/85">{bridge.online ? "LINK UP" : "SIM"}</span>
+        <span className="text-text/85">{bridge.online ? (bridge.writable ? "LINK UP" : "LINK · READ-ONLY") : "SIM"}</span>
         <span className="tabular-nums text-mute">{now ? `${now.toISOString().slice(11, 19)} UTC` : "--:--:-- UTC"}</span>
       </div>
       <div className="flex min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_4%,black_96%,transparent)]">

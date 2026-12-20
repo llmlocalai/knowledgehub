@@ -63,7 +63,7 @@ export function SourceOrbit({ sources, active, onDomain }: { sources: Source[]; 
         <text x={C} y={C + 10} textAnchor="middle" className="fill-[var(--muted-foreground)] font-mono text-[8px]">.py</text>
       </svg>
       <motion.div key={hover?.id ?? "none"} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
-        className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto w-fit max-w-full rounded-[4px] border border-line bg-background/90 px-3 py-2 text-center backdrop-blur">
+        className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto w-fit max-w-full rounded-[12px] border border-line bg-background/90 px-3 py-2 text-center backdrop-blur">
         {hover ? (
           <>
             <div className="font-mono text-xs text-text">{hover.id}</div>

@@ -21,8 +21,8 @@ export function Panel({
       {(label || actions) && (
         <div className="flex items-center gap-3 border-b border-line/70 px-4 py-2.5">
           {status && <span className={cn("size-1.5 rounded-full shadow-[0_0_10px_currentColor]", dot, status === "live" && "pulse")} />}
-          <span className="hud-label text-text/80">{label}</span>
-          {code && <span className="hud-label text-mute/70">{code}</span>}
+          <span className="hud-label text-mute">{label}</span>
+          {code && <span className="hud-label font-medium text-faint">{code}</span>}
           <div className="ml-auto flex items-center gap-2">{actions}</div>
         </div>
       )}
@@ -35,7 +35,7 @@ export function Stat({ label, value, sub, tone }: { label: string; value: React.
   return (
     <div className="min-w-0">
       <div className="hud-label">{label}</div>
-      <div className="mt-1.5 text-3xl font-semibold tabular-nums tracking-[-0.03em]" style={{ color: tone }}>{value}</div>
+      <div className="font-display mt-1.5 text-2xl font-extrabold tabular-nums tracking-[-0.03em]" style={{ color: tone }}>{value}</div>
       {sub && <div className="mt-1 text-xs leading-relaxed text-mute">{sub}</div>}
     </div>
   );

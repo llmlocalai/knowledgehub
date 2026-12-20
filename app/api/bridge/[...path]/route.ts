@@ -3,6 +3,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
+// Search runs embeddings + pgvector + rerank on the Mac and can take over a minute.
+export const maxDuration = 120;
 
 const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^sources$/, /^logs$/, /^logs\/[a-z0-9-]{2,40}$/, /^downloads$/, /^models$/, /^search$/];
 const POST_OK = [/^jobs$/, /^search$/];
@@ -13,7 +15,7 @@ async function forward(req: NextRequest, path: string[]) {
   const base = process.env.BRIDGE_URL;
   const token = process.env.BRIDGE_TOKEN;
   if (!base || !token) {
-    return NextResponse.json({ ok: false, mode: "demo", detail: "BRIDGE_URL / BRIDGE_TOKEN not set: demo mode" }, { status: sub === "health" ? 200 : 503 });
+    return NextResponse.json({ ok: false, mode: "demo", writable: false, detail: "BRIDGE_URL / BRIDGE_TOKEN not set: demo mode" }, { status: sub === "health" ? 200 : 503 });
   }
   if (req.method === "POST" && !POST_OK.some(r => r.test(sub))) return NextResponse.json({ error: "method not allowed" }, { status: 405 });
   if (req.method === "POST" && !process.env.HUB_PASS) {
@@ -21,7 +23,7 @@ async function forward(req: NextRequest, path: string[]) {
   }
   const url = `${base.replace(/\/$/, "")}/${sub}${req.nextUrl.search}`;
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 10000);
+  const t = setTimeout(() => ctrl.abort(), sub === "search" ? 100_000 : 12_000);
   try {
     const r = await fetch(url, {
       method: req.method,
@@ -31,9 +33,16 @@ async function forward(req: NextRequest, path: string[]) {
       cache: "no-store",
     });
     const text = await r.text();
+    if (sub === "health" && r.ok) {
+      // Tell the browser whether live triggers are allowed on this deployment.
+      try {
+        return NextResponse.json({ ...JSON.parse(text), writable: !!process.env.HUB_PASS });
+      } catch {}
+    }
     return new NextResponse(text, { status: r.status, headers: { "Content-Type": "application/json" } });
   } catch (e) {
-    return NextResponse.json({ ok: false, mode: "offline", detail: `bridge unreachable: ${String(e)}` }, { status: sub === "health" ? 200 : 502 });
+    const why = ctrl.signal.aborted ? "timed out" : String(e);
+    return NextResponse.json({ ok: false, mode: "offline", writable: false, error: `bridge unreachable: ${why}`, detail: `bridge unreachable: ${why}` }, { status: sub === "health" ? 200 : 502 });
   } finally {
     clearTimeout(t);
   }

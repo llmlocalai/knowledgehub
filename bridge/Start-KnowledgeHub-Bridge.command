@@ -1,23 +1,63 @@
 #!/bin/zsh
 # Start-KnowledgeHub-Bridge.command
-# Starts the KnowledgeHub bridge on 127.0.0.1:8790 and publishes it with Tailscale Funnel on :10000.
+# Installs the KnowledgeHub bridge as a LaunchAgent (starts at login, restarts if it dies),
+# listening on 127.0.0.1:8790, and publishes it with Tailscale Funnel on :10000.
 # First run creates a random token in bridge.env. Put that token in Vercel as BRIDGE_TOKEN.
+# Safe to run again: it reinstalls the agent and restarts the bridge with the current code.
 set -e
 if ! /sbin/mount | grep -q "on /Volumes/AI_DATA "; then echo "AI_DATA is not mounted."; exit 1; fi
 DIR="/Volumes/AI_DATA/apps/knowledgehub-bridge"
 ENVF="$DIR/bridge.env"
-mkdir -p "$DIR" /Volumes/AI_DATA/logs
+LABEL="com.macllp.knowledgehub-bridge"
+LA="$HOME/Library/LaunchAgents"
+LOG="/Volumes/AI_DATA/logs/knowledgehub-bridge.log"
+mkdir -p "$DIR" /Volumes/AI_DATA/logs "$LA"
 if [ ! -f "$ENVF" ]; then
   echo "KH_BRIDGE_TOKEN=$(/usr/bin/openssl rand -hex 24)" > "$ENVF"; chmod 600 "$ENVF"
   echo "Created $ENVF"
 fi
 set -a; source "$ENVF"; set +a
-if /usr/sbin/lsof -iTCP:8790 -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "Bridge already listening on 8790."
+
+# A bridge started by the old nohup version of this script: stop it so launchd owns the port.
+OLD=$(/usr/sbin/lsof -tiTCP:8790 -sTCP:LISTEN 2>/dev/null || true)
+[ -n "$OLD" ] && ! launchctl list | grep -q "$LABEL" && kill $OLD 2>/dev/null && sleep 1
+
+cat > "$LA/$LABEL.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>$DIR/knowledgehub_bridge.py</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>KH_BRIDGE_TOKEN</key><string>$KH_BRIDGE_TOKEN</string>
+        <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+    <key>WorkingDirectory</key><string>$DIR</string>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>15</integer>
+    <key>ProcessType</key><string>Background</string>
+    <key>StandardOutPath</key><string>$LOG</string>
+    <key>StandardErrorPath</key><string>$LOG</string>
+</dict>
+</plist>
+PLIST
+chmod 600 "$LA/$LABEL.plist"
+launchctl unload "$LA/$LABEL.plist" >/dev/null 2>&1 || true
+launchctl load   "$LA/$LABEL.plist" >/dev/null 2>&1 || true
+sleep 2
+if launchctl list | grep -q "$LABEL" && /usr/bin/curl -fsS -m 3 -H "Authorization: Bearer $KH_BRIDGE_TOKEN" http://127.0.0.1:8790/health >/dev/null; then
+  echo "Bridge running under launchd ($LABEL). Restarts on crash and at login. Log: $LOG"
 else
-  nohup /usr/bin/python3 "$DIR/knowledgehub_bridge.py" >> /Volumes/AI_DATA/logs/knowledgehub-bridge.log 2>&1 &
-  sleep 1; echo "Bridge started (pid $!). Log: /Volumes/AI_DATA/logs/knowledgehub-bridge.log"
+  echo "Bridge did not answer on 127.0.0.1:8790. Last log lines:"; tail -n 15 "$LOG" 2>/dev/null || true
 fi
+
 TS=$(command -v tailscale 2>/dev/null || true)
 [ -z "$TS" ] && [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] && TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 if [ -n "$TS" ]; then
@@ -29,4 +69,4 @@ echo
 echo "Vercel env vars for the knowledgehub project:"
 echo "  BRIDGE_URL   = the Funnel URL above"
 echo "  BRIDGE_TOKEN = the value in $ENVF"
-echo "  HUB_PASS     = a password of your choice (turns on login for the hub)"
+echo "  HUB_PASS     = a password of your choice (turns on login and live triggers)"

@@ -96,7 +96,7 @@ function Builder() {
     const incoming = (id: string) => edges.filter(e => e.target === id).map(e => e.source);
     const problems = nodes.filter(n => blockByKind(n.data.kind).inputs.length > 0 && incoming(n.id).length === 0).map(n => blockByKind(n.data.kind).label);
     if (problems.length) { log(`blocked: no input wired to ${problems.join(", ")}`); setRunning(false); return; }
-    log(`run start: ${nodes.length} blocks, ${edges.length} links, mode ${bridge.online ? "live" : "demo"}`);
+    log(`run start: ${nodes.length} blocks, ${edges.length} links, mode ${bridge.online && bridge.writable ? "live" : "demo"}`);
     const done = new Set<string>(); const pending = new Set(nodes.map(n => n.id));
     let wave = 0;
     while (pending.size) {
@@ -108,7 +108,7 @@ function Builder() {
       await Promise.all(ready.map(async id => {
         const n = nodes.find(x => x.id === id)!; const def = blockByKind(n.data.kind);
         setNodeData(id, d => ({ ...d, state: "running" }));
-        if (def.live && bridge.online) {
+        if (def.live && bridge.online && bridge.writable) {
           const p = def.live.param ? { [def.live.param]: n.data.cfg[def.live.param] } : {};
           const stage = STAGES.find(s => s.action === def.live!.action);
           const jid = start(def.live.action, `Builder: ${def.label}`, p, stage?.demo ?? []);
@@ -145,7 +145,7 @@ function Builder() {
           onChange={e => { setTpl(e.target.value); const f = fromTemplate(e.target.value); setNodes(f.nodes); setEdges(f.edges); setTrace([]); setSelId(null); setTimeout(() => fitView({ padding: 0.06 }), 50); }}>
           {TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
-        <button className="btn btn-primary" disabled={running} onClick={run}><Play size={14} />Run flow{bridge.online ? "" : " (demo)"}</button>
+        <button className="btn btn-primary" disabled={running} onClick={run}><Play size={14} />Run flow{bridge.online && bridge.writable ? "" : " (demo)"}</button>
         <button className="btn" onClick={reset}><RotateCcw size={14} />Reset</button>
         <button className="btn" onClick={() => { setNodes([]); setEdges([]); setSelId(null); }}><Trash2 size={14} />Clear</button>
         <button className="btn" onClick={save}><Save size={14} />Save</button>

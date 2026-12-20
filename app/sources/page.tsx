@@ -73,8 +73,8 @@ export default function Sources() {
                   const h = s.manual ? "manual" : s.health ?? "not run";
                   return (
                     <tr key={s.id} className="group border-b border-line/40 transition-colors hover:bg-brand/[0.04]">
-                      <td className="px-3 py-2.5"><div className="mono text-xs text-text">{s.id}</div><div className="max-w-xs truncate text-xs text-mute">{s.title}</div></td>
-                      <td className="px-3 py-2.5 text-xs"><span className={s.raw ? "text-raw" : "text-text/80"}>{s.dest}</span></td>
+                      <td className="max-w-[260px] px-3 py-2.5"><div className="mono truncate text-xs text-text">{s.id}</div><div className="truncate text-xs text-mute">{s.title}</div></td>
+                      <td className="max-w-[230px] px-3 py-2.5 text-xs"><span className={`block truncate ${s.raw ? "text-raw" : "text-text/80"}`} title={s.dest}>{s.dest.replace(/^_raw\//, "raw / ")}</span></td>
                       <td className="px-3 py-2.5 font-mono text-[11px] uppercase text-mute">{s.cadence}</td>
                       <td className="px-3 py-2.5">
                         <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase" style={{ color: s.manual ? "var(--raw)" : HC[s.health ?? ""] ?? "var(--muted-foreground)" }}>

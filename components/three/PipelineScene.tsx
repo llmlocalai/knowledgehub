@@ -10,7 +10,7 @@ import * as THREE from "three";
 
 export type SceneStage = { id: string; n: number; name: string; short: string; kind: "action" | "raw" | "auto" };
 
-const KIND_COLOR: Record<SceneStage["kind"], string> = { action: "#5b8cff", raw: "#a78bfa", auto: "#2dd4bf" };
+const KIND_COLOR: Record<SceneStage["kind"], string> = { action: "#ff7a45", raw: "#a78bfa", auto: "#38bdf8" };
 const PARTICLES = 520;
 
 function useCurve(count: number) {
@@ -27,7 +27,7 @@ function Path({ curve }: { curve: THREE.CatmullRomCurve3 }) {
   const geo = useMemo(() => new THREE.TubeGeometry(curve, 400, 0.018, 8, false), [curve]);
   return (
     <mesh geometry={geo}>
-      <meshBasicMaterial color={new THREE.Color("#6f8dff").multiplyScalar(1.4)} transparent opacity={0.55} toneMapped={false} />
+      <meshBasicMaterial color={new THREE.Color("#ffb27a").multiplyScalar(1.2)} transparent opacity={0.55} toneMapped={false} />
     </mesh>
   );
 }
@@ -48,9 +48,9 @@ function Flow({ curve, speed }: { curve: THREE.CatmullRomCurve3; speed: number }
   useEffect(() => {
     const m = ref.current;
     if (!m) return;
-    const a = new THREE.Color("#5b8cff"),
-      b = new THREE.Color("#a78bfa"),
-      c = new THREE.Color("#2dd4bf"),
+    const a = new THREE.Color("#ff7a45"),
+      b = new THREE.Color("#8b9cff"),
+      c = new THREE.Color("#38bdf8"),
       tmp = new THREE.Color();
     seeds.forEach((_sd, i) => {
       const k = i / PARTICLES;
@@ -219,14 +219,14 @@ function Scene({ stages, selected, running, onSelect, reduced }: Props & { reduc
   }, []);
   return (
     <>
-      <color attach="background" args={["#05070d"]} />
-      <fog attach="fog" args={["#05070d", 12, 26]} />
+      <color attach="background" args={["#0a0d14"]} />
+      <fog attach="fog" args={["#0a0d14", 12, 26]} />
       <ambientLight intensity={0.25} />
       <directionalLight position={[4, 6, 5]} intensity={1.2} />
-      <pointLight position={[-6, 2, 2]} intensity={12} color="#5b8cff" distance={12} />
-      <pointLight position={[6, -1, 2]} intensity={12} color="#a78bfa" distance={12} />
+      <pointLight position={[-6, 2, 2]} intensity={12} color="#ff7a45" distance={12} />
+      <pointLight position={[6, -1, 2]} intensity={12} color="#8b9cff" distance={12} />
       <Environment resolution={256}>
-        <Lightformer form="rect" intensity={1.6} position={[0, 4, -6]} scale={[12, 2, 1]} color="#9db4ff" />
+        <Lightformer form="rect" intensity={1.6} position={[0, 4, -6]} scale={[12, 2, 1]} color="#ffb27a" />
         <Lightformer form="rect" intensity={1} position={[-6, 0, 2]} rotation-y={Math.PI / 2} scale={[6, 2, 1]} color="#c4b5fd" />
         <Lightformer form="ring" intensity={1.2} position={[6, 2, 1]} scale={2} color="#5eead4" />
       </Environment>
@@ -235,7 +235,7 @@ function Scene({ stages, selected, running, onSelect, reduced }: Props & { reduc
       {stages.map((s, i) => (
         <Stage key={s.id} s={s} position={points[i]} selected={s.id === selected} running={running.includes(s.id)} onSelect={onSelect} labels={labels} />
       ))}
-      {!reduced && <Sparkles count={160} scale={[22, 7, 8]} size={1.6} speed={0.25} opacity={0.5} color="#9db4ff" />}
+      {!reduced && <Sparkles count={160} scale={[22, 7, 8]} size={1.6} speed={0.25} opacity={0.5} color="#aab3c5" />}
       <Rig focusX={focusX} />
       <EffectComposer multisampling={0}>
         <Bloom mipmapBlur intensity={1.25} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />

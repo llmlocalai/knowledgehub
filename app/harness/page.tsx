@@ -83,7 +83,7 @@ export default function Harness() {
             </div>
             <div className="grid grid-cols-2 gap-2 border-t border-line/60 pt-4">
               {ROLES.map(([r, m]) => (
-                <div key={r} className="rounded-[4px] border border-line/70 bg-background/40 px-3 py-2"><div className="hud-label">{r}</div><div className="mono mt-1 truncate text-xs">{m}</div></div>
+                <div key={r} className="rounded-[12px] border border-line/70 bg-background/40 px-3 py-2"><div className="hud-label">{r}</div><div className="mono mt-1 truncate text-xs">{m}</div></div>
               ))}
             </div>
             <div className="hud-label">Budgets · 4 build tries · 60 s test timeout · sandbox network off · Ollama ceiling 56 GB</div>

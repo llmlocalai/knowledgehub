@@ -4,7 +4,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
-import { SOURCES } from "@/lib/data";
+import { useCatalog } from "./useCatalog";
 import { NAV } from "@/lib/nav";
 import { SPECIAL_ACTIONS, STAGES } from "@/lib/pipeline";
 import { useJobs } from "./JobsProvider";
@@ -15,6 +15,7 @@ export default function CommandPalette() {
   const [q, setQ] = useState("");
   const router = useRouter();
   const { start, bridge } = useJobs();
+  const { sources: SOURCES } = useCatalog();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -37,7 +38,7 @@ export default function CommandPalette() {
     setOpen(false);
     setQ("");
   };
-  const mode = bridge.online ? "live on the Mac" : "demo";
+  const mode = bridge.online && bridge.writable ? "live on the Mac" : "demo";
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title="Command palette" description="Go to a page, run a trigger, or search the knowledge base" className="sm:max-w-2xl">

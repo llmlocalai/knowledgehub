@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { Play } from "lucide-react";
 import type { Stage } from "@/lib/pipeline";
-import { SOURCES } from "@/lib/data";
+import { useCatalog } from "./useCatalog";
 import { useJobs } from "./JobsProvider";
 
 export default function StageTrigger({ stage, onStarted, compact }: { stage: Stage; onStarted?: (id: string) => void; compact?: boolean }) {
   const { start, bridge } = useJobs();
+  const { sources: SOURCES } = useCatalog();
   const [vals, setVals] = useState<Record<string, string | number>>(
     Object.fromEntries((stage.params ?? []).map(p => [p.key, p.default ?? ""])),
   );
@@ -30,7 +31,7 @@ export default function StageTrigger({ stage, onStarted, compact }: { stage: Sta
       ))}
       <button className="btn btn-primary w-fit"
         onClick={() => { const id = start(stage.action!, `${stage.name}: ${stage.actionLabel}`, vals, stage.demo); onStarted?.(id); }}>
-        <Play size={14} />{stage.actionLabel}{bridge.online ? "" : " (demo)"}
+        <Play size={14} />{stage.actionLabel}{bridge.online && bridge.writable ? "" : " (demo)"}
       </button>
     </div>
   );
