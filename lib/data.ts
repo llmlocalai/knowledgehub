@@ -15,9 +15,9 @@ export const LIVE: Inv[] = snap.live as Inv[];
 export const sum = (xs: Inv[]) => xs.reduce((a, x) => ({ files: a.files + x.files, bytes: a.bytes + x.bytes }), { files: 0, bytes: 0 });
 
 export const domainOf = (p: string) => p.split("/")[0];
-export const rawByDomain = () => {
+export const rawByDomain = (raw: Inv[] = RAW) => {
   const m = new Map<string, Inv>();
-  for (const r of RAW) {
+  for (const r of raw) {
     const d = domainOf(r.path);
     if (d.startsWith("_") || !/^\d/.test(d)) continue;
     const c = m.get(d) ?? { path: d, files: 0, bytes: 0 };

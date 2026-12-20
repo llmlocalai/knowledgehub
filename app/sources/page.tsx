@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Play } from "lucide-react";
-import { SOURCES } from "@/lib/data";
+import { SOURCES as SNAP, SNAPSHOT_AT, type Source } from "@/lib/data";
+import { useBridge } from "@/components/useBridge";
 import { STAGES } from "@/lib/pipeline";
 import { ago, num } from "@/lib/format";
 import { useJobs } from "@/components/JobsProvider";
@@ -10,16 +11,18 @@ const HC: Record<string, string> = { ok: "text-ok", degraded: "text-warn", quiet
 
 export default function Sources() {
   const { start } = useJobs();
+  const live = useBridge<{ sources: Source[] }>("sources", 60000);
+  const SOURCES = live.data?.sources ?? SNAP;
   const [q, setQ] = useState(""); const [zone, setZone] = useState("all");
   const demo = STAGES.find(s => s.id === "collect")!.demo;
   const rows = useMemo(() => SOURCES.filter(s =>
     (zone === "all" || (zone === "raw" ? s.raw : !s.raw)) &&
-    (q === "" || `${s.id} ${s.title} ${s.dest}`.toLowerCase().includes(q.toLowerCase()))), [q, zone]);
+    (q === "" || `${s.id} ${s.title} ${s.dest}`.toLowerCase().includes(q.toLowerCase()))), [q, zone, SOURCES]);
   return (
     <div className="max-w-[1400px] flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-semibold">Sources</h1>
-        <p className="text-sm text-mute">The collector registry (_collector/sources.json): {SOURCES.length} sources, {SOURCES.filter(s => s.raw).length} landing in the raw store. Run any one now; it waits its turn on the collector lock.</p>
+        <p className="text-sm text-mute">The collector registry (_collector/sources.json): {SOURCES.length} sources, {SOURCES.filter(s => s.raw).length} landing in the raw store. Run any one now; it waits its turn on the collector lock. {live.data ? "Live from the Mac." : `Snapshot of ${SNAPSHOT_AT.slice(0, 16).replace("T", " ")}.`}</p>
       </div>
       <div className="flex gap-2">
         <input placeholder="filter: ndaa, crs, ussgl, sar ..." value={q} onChange={e => setQ(e.target.value)} className="bg-panel2 border border-line rounded-md px-3 py-1.5 text-sm w-80" />

@@ -1,4 +1,4 @@
-export const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(0)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+export const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(0)} MB` : b <= 0 ? "0" : `${Math.max(1, Math.round(b / 1e3))} KB`);
 export const num = (n: number) => n.toLocaleString("en-US");
 export const ago = (iso?: string | null) => {
   if (!iso) return "never";

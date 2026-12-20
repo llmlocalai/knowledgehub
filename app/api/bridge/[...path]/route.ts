@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^sources$/, /^logs\/[a-z0-9-]{2,40}$/];
+const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^sources$/, /^logs$/, /^logs\/[a-z0-9-]{2,40}$/, /^downloads$/, /^models$/, /^search$/];
+const POST_OK = [/^jobs$/, /^search$/];
 
 async function forward(req: NextRequest, path: string[]) {
   const sub = path.join("/");
@@ -14,6 +15,7 @@ async function forward(req: NextRequest, path: string[]) {
   if (!base || !token) {
     return NextResponse.json({ ok: false, mode: "demo", detail: "BRIDGE_URL / BRIDGE_TOKEN not set: demo mode" }, { status: sub === "health" ? 200 : 503 });
   }
+  if (req.method === "POST" && !POST_OK.some(r => r.test(sub))) return NextResponse.json({ error: "method not allowed" }, { status: 405 });
   if (req.method === "POST" && !process.env.HUB_PASS) {
     return NextResponse.json({ error: "live triggers are disabled until HUB_PASS is set on the deployment" }, { status: 403 });
   }

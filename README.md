@@ -43,3 +43,13 @@ npm run build
 ```
 
 Refresh the catalog snapshot from the Mac by regenerating `lib/snapshot.json` (sources, raw and live inventory).
+
+## Round 2 pages
+
+| Page | What it shows | Bridge route |
+|---|---|---|
+| Monitor | Downloads in progress with progress bars (USAspending DB zips against their known sizes, every `.part` file), last line of each collector log, live tail of any log | `GET /downloads`, `GET /logs/<name>` |
+| Search | The agents' own retrieval: `search_knowledge_base` (hybrid pgvector + keyword, with authority tier) or `recall_claims` (verified claims) | `POST /search` (read-only, query 3-500 chars, collection DOD-FM or K12) |
+| Models | Ollama installed and loaded models, memory used against the 56 GB governor ceiling, mlx server on :8082, harness roles from `contract.json` | `GET /models` |
+
+Sources and Raw store now read live from the bridge when it is online (`/sources` every minute, `/inventory` every 5 minutes) and fall back to the snapshot otherwise. Search runs through `bridge/kh_search.py` with the agent-server venv, so the bridge itself stays stdlib.

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Boxes, Database, FolderArchive, GitBranch, LayoutDashboard, ListChecks, Puzzle, Wrench } from "lucide-react";
+import { Activity, Boxes, Cpu, Database, FolderArchive, GitBranch, Gauge, LayoutDashboard, ListChecks, Puzzle, Search, Wrench } from "lucide-react";
 import { useJobs } from "./JobsProvider";
 
 const NAV = [
@@ -9,6 +9,9 @@ const NAV = [
   { href: "/pipeline", label: "Knowledge pipeline", icon: GitBranch },
   { href: "/sources", label: "Sources", icon: Database },
   { href: "/raw", label: "Raw store", icon: FolderArchive },
+  { href: "/monitor", label: "Monitor", icon: Gauge },
+  { href: "/search", label: "Search", icon: Search },
+  { href: "/models", label: "Models", icon: Cpu },
   { href: "/builder", label: "Agent builder", icon: Puzzle },
   { href: "/harness", label: "Harness", icon: Wrench },
   { href: "/runs", label: "Runs", icon: ListChecks },

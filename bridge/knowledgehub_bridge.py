@@ -9,8 +9,11 @@ fixed argv list (no shell). Parameters are validated before they reach argv.
   GET  /inventory         raw and live file counts by domain (cached 5 min)
   GET  /sources           collector registry with per-source health
   GET  /jobs/<id>         status + last 200 log lines
-  GET  /logs/<name>       tail of a known log (gap, statute, usaspending, collector, sam, large)
+  GET  /logs, /logs/<name>  known logs, tail of one
+  GET  /downloads         in-progress downloads with progress, last line of each log
+  GET  /models            Ollama installed + loaded models, mlx server, harness roles
   POST /jobs              {"action": "...", "params": {...}} -> {"id": ...}
+  POST /search            {"mode": "kb"|"claims", "collection": "DOD-FM", "query": "..."} (read-only)
 """
 from __future__ import annotations
 
@@ -230,6 +233,68 @@ def tail(path: Path, n: int = 200) -> list[str]:
         return []
 
 
+EXPECTED = {"usaspending-db_20261206.zip": 156e9, "usaspending-db-subset_20261206.zip": 4.6e9}
+
+
+def downloads() -> dict:
+    """Files still being written (.part, curl targets) and how far along they are."""
+    items = []
+    dbdir = RAW / "04-Reference-Data/USAspending/Database-Download"
+    for f in sorted(dbdir.glob("*.zip")) if dbdir.exists() else []:
+        st = f.stat(); exp = EXPECTED.get(f.name)
+        items.append({"name": f.name, "bytes": st.st_size, "expected": exp, "modified": st.st_mtime,
+                      "active": time.time() - st.st_mtime < 120})
+    for f in RAW.rglob("*.part"):
+        st = f.stat()
+        items.append({"name": str(f.relative_to(RAW)), "bytes": st.st_size, "expected": None, "modified": st.st_mtime,
+                      "active": time.time() - st.st_mtime < 120})
+    logs = {k: {"modified": v.stat().st_mtime, "last": (tail(v, 1) or [""])[0][:200]} for k, v in LOGS.items() if v.exists()}
+    return {"items": items, "logs": logs, "free_gb": round(shutil.disk_usage(AI).free / 1e9)}
+
+
+def models() -> dict:
+    import urllib.request
+    out = {"ollama": {}, "mlx": None}
+    for k, path in (("installed", "/api/tags"), ("loaded", "/api/ps")):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:11434{path}", timeout=4) as r:
+                d = json.loads(r.read())
+            out["ollama"][k] = [{"name": m.get("name"), "size": m.get("size"), "vram": m.get("size_vram"),
+                                 "family": (m.get("details") or {}).get("family"),
+                                 "params": (m.get("details") or {}).get("parameter_size"),
+                                 "quant": (m.get("details") or {}).get("quantization_level"),
+                                 "expires": m.get("expires_at")} for m in d.get("models", [])]
+        except Exception as e:  # noqa: BLE001
+            out["ollama"][k + "_error"] = str(e)
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8082/v1/models", timeout=4) as r:
+            out["mlx"] = json.loads(r.read())
+    except Exception as e:  # noqa: BLE001
+        out["mlx_error"] = str(e)
+    try:
+        out["contract_roles"] = json.loads((HARNESS / "contract.json").read_text()).get("roles")
+    except Exception:
+        pass
+    return out
+
+
+def search(body: dict) -> dict:
+    mode = "claims" if body.get("mode") == "claims" else "kb"
+    coll = str(body.get("collection", "DOD-FM"))
+    if coll not in ("DOD-FM", "K12"):
+        raise Bad("collection must be DOD-FM or K12")
+    q = str(body.get("query", "")).strip()
+    if not 3 <= len(q) <= 500:
+        raise Bad("query must be 3-500 characters")
+    helper = Path(__file__).resolve().parent / "kh_search.py"
+    r = subprocess.run([PY, str(helper), mode, coll, q], cwd=AGENT, capture_output=True, text=True, timeout=90,
+                       env={**os.environ, "KH_AGENT": str(AGENT)})
+    try:
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        return {"error": (r.stderr or r.stdout)[-600:]}
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "KnowledgeHubBridge/1.0"
 
@@ -259,6 +324,12 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, inventory())
             if p == "sources":
                 return self._send(200, {"sources": sources()})
+            if p == "downloads":
+                return self._send(200, downloads())
+            if p == "models":
+                return self._send(200, models())
+            if p == "logs":
+                return self._send(200, {"logs": [{"name": k, "exists": v.exists()} for k, v in LOGS.items()]})
             m = re.fullmatch(r"jobs/([a-z0-9-]{4,40})", p)
             if m:
                 j = JOBS.get(m.group(1))
@@ -275,13 +346,16 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._auth():
             return self._send(401, {"error": "unauthorized"})
-        if self.path.strip("/") != "jobs":
+        route = self.path.strip("/")
+        if route not in ("jobs", "search"):
             return self._send(404, {"error": "not found"})
         try:
             n = int(self.headers.get("Content-Length", "0"))
             if n > 20000:
                 return self._send(413, {"error": "too large"})
             body = json.loads(self.rfile.read(n) or b"{}")
+            if route == "search":
+                return self._send(200, search(body))
             j = start_job(str(body.get("action", "")), dict(body.get("params") or {}))
             return self._send(200, {"id": j["id"], "cmd": j["cmd"], "status": j["status"]})
         except Bad as e:
