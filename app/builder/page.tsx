@@ -138,10 +138,10 @@ function Builder() {
   const byCat = (Object.keys(CATEGORY_COLOR) as Category[]).map(c => [c, BLOCKS.filter(b => b.category === c)] as const);
 
   return (
-    <div className="flex flex-col gap-3 h-[calc(100vh-3rem)]">
+    <div className="flex flex-col gap-3 h-[calc(100vh-10rem)]">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-semibold mr-2">Agent builder</h1>
-        <select className="bg-panel2 border border-line rounded-md px-2 py-1.5 text-sm" value={tpl}
+        <div className="mr-3"><div className="hud-label"><span className="text-brand">[ 08 ]</span> AI / Agent builder</div><h1 className="text-2xl font-semibold tracking-[-0.03em]">Snap agents <span className="text-accent-grad">together</span></h1></div>
+        <select className="field py-1.5" value={tpl}
           onChange={e => { setTpl(e.target.value); const f = fromTemplate(e.target.value); setNodes(f.nodes); setEdges(f.edges); setTrace([]); setSelId(null); setTimeout(() => fitView({ padding: 0.06 }), 50); }}>
           {TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>

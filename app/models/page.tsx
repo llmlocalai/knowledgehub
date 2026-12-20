@@ -1,6 +1,9 @@
 "use client";
 import { useBridge } from "@/components/useBridge";
 import { gb } from "@/lib/format";
+import { PageHeader } from "@/components/hud/PageHeader";
+import { Panel } from "@/components/hud/Panel";
+import { RadialGauge } from "@/components/hud/RadialGauge";
 
 type M = { name: string; size?: number; vram?: number; family?: string; params?: string; quant?: string; expires?: string };
 type Models = { ollama: { installed?: M[]; loaded?: M[]; installed_error?: string; loaded_error?: string }; mlx?: { data?: { id: string }[] } | null; mlx_error?: string; contract_roles?: Record<string, string> };
@@ -27,34 +30,61 @@ export default function Models() {
   const d = live.data ?? DEMO;
   const loaded = d.ollama.loaded ?? [];
   const used = loaded.reduce((a, m) => a + (m.vram ?? m.size ?? 0), 0);
+  const installed = d.ollama.installed ?? [];
   return (
-    <div className="max-w-[1200px] flex flex-col gap-4">
-      <div><h1 className="text-2xl font-semibold">Models</h1>
-        <p className="text-sm text-mute">What is installed and what is in memory on the 96 GB Mac Studio. The memory governor holds Ollama under a {gb(CEILING)} ceiling. {live.data ? "Live." : "Demo mode: last known lineup."}</p></div>
-      <div className="card p-4">
-        <div className="flex justify-between text-sm"><span>Ollama memory in use</span><span className="text-mute">{gb(used)} of {gb(CEILING)} ceiling / {gb(RAM)} RAM</span></div>
-        <div className="h-3 bg-panel2 rounded mt-2 relative overflow-hidden">
-          <div className="h-3 bg-brand" style={{ width: `${(used / RAM) * 100}%` }} />
-          <div className="absolute top-0 h-3 border-l-2 border-warn" style={{ left: `${(CEILING / RAM) * 100}%` }} />
-        </div>
-        <div className="flex flex-wrap gap-2 mt-3">{loaded.map(m => <span key={m.name} className="chip text-text">{m.name} {gb(m.vram ?? m.size ?? 0)}</span>)}</div>
-      </div>
-      <div className="grid md:grid-cols-2 gap-4">
-        <div className="card p-4">
-          <h2 className="font-medium mb-2">Harness roles</h2>
-          {Object.entries(d.contract_roles ?? {}).map(([r, m]) => <div key={r} className="flex text-sm py-1 border-b border-line/50"><span className="w-28 text-mute">{r}</span><span className="mono text-xs">{m}</span></div>)}
-          <h2 className="font-medium mt-4 mb-2">mlx server :8082</h2>
-          {d.mlx?.data?.map(x => <div key={x.id} className="mono text-xs">{x.id}</div>) ?? <div className="text-xs text-bad">{d.mlx_error ?? "not answering"}</div>}
-        </div>
-        <div className="card p-4">
-          <h2 className="font-medium mb-2">Installed in Ollama</h2>
-          {d.ollama.installed_error && <div className="text-xs text-bad">{d.ollama.installed_error}</div>}
-          {(d.ollama.installed ?? []).map(m => (
-            <div key={m.name} className="flex items-center gap-2 text-sm py-1 border-b border-line/50">
-              <span className={`h-2 w-2 rounded-full ${loaded.some(l => l.name === m.name) ? "bg-ok" : "bg-mute"}`} />
-              <span className="mono text-xs flex-1">{m.name}</span><span className="text-xs text-mute">{m.params} {m.quant} {m.size ? gb(m.size) : ""}</span>
+    <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
+      <PageHeader
+        index="07"
+        section="AI / Models"
+        title="Local weights,"
+        accent="zero cloud"
+        description={<>What is installed and what is resident on the 96 GB Mac Studio. The memory governor holds Ollama under a {gb(CEILING)} ceiling. {live.data ? "Live." : "Demo mode: last known lineup."}</>}
+        meta={[["Installed", installed.length], ["Resident", loaded.length], ["In use", gb(used)]]}
+      />
+      <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
+        <Panel label="Unified memory" code="96 GB" status={used > CEILING ? "bad" : "ok"} bodyClassName="flex flex-col items-center gap-5 py-8">
+          <RadialGauge size={220} value={used / RAM} marker={CEILING / RAM} label={gb(used)} sub={`of ${gb(RAM)} · ceiling ${gb(CEILING)}`} />
+          <div className="flex w-full flex-col gap-1.5">
+            {loaded.map(m => (
+              <div key={m.name} className="flex items-center gap-2 text-xs">
+                <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_var(--brand)]" />
+                <span className="mono flex-1 truncate">{m.name}</span>
+                <span className="font-mono tabular-nums text-mute">{gb(m.vram ?? m.size ?? 0)}</span>
+              </div>
+            ))}
+            {loaded.length === 0 && <div className="hud-label text-center">nothing resident</div>}
+          </div>
+        </Panel>
+        <div className="flex flex-col gap-4">
+          <Panel label="Harness roles" code="contract.json">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {Object.entries(d.contract_roles ?? {}).map(([r, m]) => (
+                <div key={r} className="rounded-[4px] border border-line/70 bg-background/40 p-3">
+                  <div className="hud-label">{r}</div>
+                  <div className="mono mt-1.5 truncate text-sm text-text">{m}</div>
+                </div>
+              ))}
             </div>
-          ))}
+          </Panel>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {installed.map((m, i) => {
+              const res = loaded.some(l => l.name === m.name);
+              return (
+                <Panel key={m.name} delay={i * 0.04} label={m.family ?? "model"} status={res ? "live" : "idle"} code={res ? "RESIDENT" : "ON DISK"}>
+                  <div className="mono truncate text-sm text-text">{m.name}</div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line/60 pt-3">
+                    <div><div className="hud-label">Params</div><div className="mt-1 font-mono text-xs">{m.params ?? "·"}</div></div>
+                    <div><div className="hud-label">Quant</div><div className="mt-1 font-mono text-xs">{m.quant ?? "·"}</div></div>
+                    <div><div className="hud-label">Size</div><div className="mt-1 font-mono text-xs">{m.size ? gb(m.size) : "·"}</div></div>
+                  </div>
+                </Panel>
+              );
+            })}
+            <Panel label="mlx server" code=":8082" status={d.mlx?.data?.length ? "live" : "bad"}>
+              {d.mlx?.data?.map(x => <div key={x.id} className="mono truncate text-sm">{x.id}</div>) ?? <div className="text-xs text-bad">{d.mlx_error ?? "not answering"}</div>}
+              {d.ollama.installed_error && <div className="mt-2 text-xs text-bad">ollama: {d.ollama.installed_error}</div>}
+            </Panel>
+          </div>
         </div>
       </div>
     </div>

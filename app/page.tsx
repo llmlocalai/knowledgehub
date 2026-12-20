@@ -13,6 +13,7 @@ import { useJobs } from "@/components/JobsProvider";
 import JobConsole, { StatusDot } from "@/components/JobConsole";
 import StageTrigger from "@/components/StageTrigger";
 import { StorageChart } from "@/components/StorageChart";
+import { Panel } from "@/components/hud/Panel";
 
 const PipelineScene = dynamic(() => import("@/components/three/PipelineScene"), {
   ssr: false,
@@ -54,7 +55,7 @@ export default function Home() {
 
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-6">
-      <section className="relative h-[540px] overflow-hidden rounded-2xl border border-white/10 bg-[#05070d] shadow-2xl shadow-black/40">
+      <section className="relative h-[560px] overflow-hidden rounded-[4px] border border-white/10 bg-[#05070d] shadow-[0_40px_120px_-40px_rgba(60,90,255,.35)]">
         <PipelineScene stages={sceneStages} selected={stageId} running={runningStages} onSelect={setStageId} />
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-6">
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
@@ -103,30 +104,26 @@ export default function Home() {
         <Tile i={4} label="Runs this session" value={String(jobs.length)} sub={`${jobs.filter(j => j.status === "running").length} running · catalog ${SNAPSHOT_AT.slice(0, 10)}`} tone="var(--color-brand)" />
       </section>
 
-      <section className="card p-4">
-        <div className="flex items-baseline justify-between mb-2">
-          <h2 className="font-medium">Storage by domain</h2>
-          <span className="text-xs text-mute">GB per numbered folder: raw originals vs the indexed live bank</span>
-        </div>
+      <Panel label="Storage by domain" code="GB · RAW VS LIVE" status="live">
         <StorageChart />
-      </section>
+      </Panel>
 
       <section className="grid lg:grid-cols-[1fr_360px] gap-4">
-        <JobConsole job={job} height={300} />
+        <Panel label="Console" code={job?.action ?? "IDLE"} status={job?.status === "running" ? "live" : "idle"} flush>
+          <JobConsole job={job} height={330} />
+        </Panel>
         <div className="flex flex-col gap-3">
-          <div className="card p-4">
-            <h2 className="font-medium mb-2">Download jobs</h2>
+          <Panel label="Download jobs" code="4 STREAMS">
             <div className="flex flex-col gap-2">
               {SPECIAL_ACTIONS.map(a => (
                 <div key={a.action} className="flex items-center gap-2">
                   <div className="flex-1 min-w-0"><div className="text-sm">{a.label}</div><div className="text-xs text-mute truncate">{a.what}</div></div>
-                  <button className="btn" onClick={() => setSel(start(a.action, a.label, {}, a.demo))}><Play size={12} /></button>
+                  <button type="button" className="btn" onClick={() => setSel(start(a.action, a.label, {}, a.demo))}><Play size={12} /></button>
                 </div>
               ))}
             </div>
-          </div>
-          <div className="card p-4">
-            <h2 className="font-medium mb-2">Recent runs</h2>
+          </Panel>
+          <Panel label="Recent runs" code={`${jobs.length}`}>
             {jobs.length === 0 && <div className="text-xs text-mute">None yet.</div>}
             <div className="flex flex-col gap-1 max-h-48 overflow-auto">
               {jobs.slice(0, 12).map(j => (
@@ -135,7 +132,7 @@ export default function Home() {
                 </button>
               ))}
             </div>
-          </div>
+          </Panel>
         </div>
       </section>
     </div>

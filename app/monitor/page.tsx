@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import { useBridge } from "@/components/useBridge";
 import { useJobs } from "@/components/JobsProvider";
 import { gb } from "@/lib/format";
+import { PageHeader } from "@/components/hud/PageHeader";
+import { Panel } from "@/components/hud/Panel";
+import { RadialGauge } from "@/components/hud/RadialGauge";
 
 type DL = { items: { name: string; bytes: number; expected: number | null; modified: number; active: boolean }[]; logs: Record<string, { modified: number; last: string }>; free_gb: number };
 
@@ -40,39 +43,58 @@ export default function Monitor() {
     };
     load(); const t = setInterval(load, 5000); return () => { alive = false; clearInterval(t); };
   }, [logName, bridge.online]);
+  const sized = d.items.filter(it => it.expected);
+  const other = d.items.filter(it => !it.expected);
+  const active = d.items.filter(it => it.active).length;
   return (
-    <div className="max-w-[1400px] flex flex-col gap-4">
-      <div><h1 className="text-2xl font-semibold">Monitor</h1>
-        <p className="text-sm text-mute">Long-running downloads and collector logs on the Mac. {bridge.online ? "Live, refreshes every 10 s." : "Demo mode: last known state."} AI_DATA free: {d.free_gb} GB.</p></div>
-      <div className="card p-4">
-        <h2 className="font-medium mb-3">Downloads in progress</h2>
-        <div className="flex flex-col gap-3">
-          {d.items.length === 0 && <div className="text-sm text-mute">Nothing being written right now.</div>}
-          {d.items.map(it => {
-            const pct = it.expected ? Math.min(100, (it.bytes / it.expected) * 100) : null;
-            return (
-              <div key={it.name}>
-                <div className="flex items-center gap-2 text-sm">
-                  <span className={`h-2 w-2 rounded-full ${it.active ? "bg-brand pulse" : "bg-mute"}`} />
-                  <span className="mono text-xs truncate flex-1">{it.name}</span>
-                  <span className="text-xs text-mute">{gb(it.bytes)}{it.expected ? ` / ${gb(it.expected)}` : ""}{pct != null ? `  ${pct.toFixed(1)}%` : ""}</span>
-                </div>
-                <div className="h-1.5 bg-panel2 rounded mt-1"><div className="h-1.5 rounded bg-brand" style={{ width: `${pct ?? (it.active ? 15 : 0)}%`, opacity: pct == null ? 0.4 : 1 }} /></div>
-              </div>
-            );
-          })}
-        </div>
+    <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
+      <PageHeader
+        index="05"
+        section="Knowledge / Monitor"
+        title="Downloads in"
+        accent="flight"
+        description={<>Long-running transfers and collector logs on the Mac. {bridge.online ? "Live, refreshing every 10 seconds." : "Demo mode: last known state."}</>}
+        meta={[["Active", active], ["Transfers", d.items.length], ["Free on AI_DATA", `${d.free_gb} GB`]]}
+      />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {sized.map((it, i) => {
+          const pct = it.expected ? it.bytes / it.expected : 0;
+          return (
+            <Panel key={it.name} delay={i * 0.05} label={it.active ? "In flight" : "Queued"} status={it.active ? "live" : "idle"} bodyClassName="flex flex-col items-center gap-3 py-6">
+              <RadialGauge size={168} value={pct} label={`${(pct * 100).toFixed(1)}%`} sub={`${gb(it.bytes)} / ${gb(it.expected ?? 0)}`} color={it.active ? "var(--brand)" : "var(--muted-foreground)"} />
+              <div className="mono w-full truncate text-center text-xs text-text/85" title={it.name}>{it.name}</div>
+            </Panel>
+          );
+        })}
+        {other.map((it, i) => (
+          <Panel key={it.name} delay={(sized.length + i) * 0.05} label="Streaming" status={it.active ? "live" : "idle"} bodyClassName="flex flex-col items-center gap-3 py-6">
+            <RadialGauge size={168} value={null} label={gb(it.bytes)} sub="size unknown" color="var(--raw)" />
+            <div className="mono w-full truncate text-center text-xs text-text/85" title={it.name}>{it.name.split("/").pop()}</div>
+          </Panel>
+        ))}
       </div>
-      <div className="grid lg:grid-cols-[340px_1fr] gap-4">
-        <div className="card p-3 flex flex-col gap-1">
-          {LOGNAMES.map(n => (
-            <button key={n} onClick={() => setLogName(n)} className={`text-left rounded px-2 py-1.5 ${logName === n ? "bg-panel2" : ""}`}>
-              <div className="text-sm mono">{n}</div>
-              <div className="text-xs text-mute truncate">{d.logs[n]?.last ?? "no log yet"}</div>
-            </button>
-          ))}
-        </div>
-        <div className="card mono text-xs p-3 h-[520px] overflow-auto bg-zinc-950 text-zinc-200 whitespace-pre-wrap">{tail.join("\n")}</div>
+      <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+        <Panel label="Channels" code={`${LOGNAMES.length} LOGS`} flush>
+          <div className="flex flex-col p-1.5">
+            {LOGNAMES.map(n => (
+              <button type="button" key={n} onClick={() => setLogName(n)}
+                className={`rounded-[3px] px-3 py-2 text-left transition-colors ${logName === n ? "bg-brand/10 shadow-[inset_2px_0_0_var(--brand)]" : "hover:bg-muted/40"}`}>
+                <div className="flex items-center gap-2">
+                  <span className={`size-1.5 rounded-full ${d.logs[n] ? "bg-ok" : "bg-mute/50"}`} />
+                  <span className="font-mono text-xs uppercase tracking-wider text-text">{n}</span>
+                </div>
+                <div className="mt-0.5 truncate pl-3.5 text-[11px] text-mute">{d.logs[n]?.last ?? "no log yet"}</div>
+              </button>
+            ))}
+          </div>
+        </Panel>
+        <Panel label={`logs/${logName}`} code="TAIL -F" status={bridge.online ? "live" : "idle"} flush>
+          <div className="h-[520px] overflow-auto whitespace-pre-wrap bg-zinc-950/80 p-4 font-mono text-[12px] leading-5 text-zinc-300">
+            {tail.map((l, i) => (
+              <div key={i} className={/FAIL|ERROR|403/.test(l) ? "text-red-400" : /OK|DONE|\+ /.test(l) ? "text-emerald-300/90" : undefined}>{l}</div>
+            ))}
+          </div>
+        </Panel>
       </div>
     </div>
   );

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Check, Play } from "lucide-react";
 import { useJobs } from "@/components/JobsProvider";
 import JobConsole from "@/components/JobConsole";
+import { PageHeader } from "@/components/hud/PageHeader";
+import { Panel } from "@/components/hud/Panel";
 
 const STEPS = [
   ["Intake", "Reads the ask, finds named files and interfaces."],
@@ -30,34 +32,66 @@ export default function Harness() {
   const [run, setRun] = useState("");
   const [sel, setSel] = useState<string>();
   const job = jobs.find(j => j.id === sel) ?? jobs.find(j => j.action.startsWith("harness"));
+  // Light up the stepper from the console: each log line moves the run one step on.
+  const stepOf = (() => {
+    if (!job) return -1;
+    const text = job.log.join("\n").toLowerCase();
+    const marks = ["intake", "spec", "stop", "tests", "build", "static", "verify", "delivered", "record"];
+    let k = -1;
+    marks.forEach((m, i) => { if (text.includes(m)) k = i; });
+    return job.status === "done" && job.action === "harness.approve" ? 8 : k;
+  })();
   return (
-    <div className="max-w-[1400px] flex flex-col gap-4">
-      <div><h1 className="text-2xl font-semibold">Harness: ask to tested script</h1>
-        <p className="text-sm text-mute">apps/harness/ask2script.py. A plain-language ask goes in; one script with passing tests and evidence comes out. Nothing is called done without a passing test for every acceptance check.</p></div>
-      <div className="card p-4 overflow-x-auto">
-        <div className="flex gap-2 min-w-max">
-          {STEPS.map(([n, d], i) => (
-            <div key={n} className={`w-40 rounded-lg border p-2 ${n === "Approval" ? "border-warn" : "border-line"}`}>
-              <div className="text-xs text-mute">{i + 1}</div><div className="text-sm font-medium">{n}</div><div className="text-xs text-mute mt-1">{d}</div>
+    <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
+      <PageHeader
+        index="09"
+        section="AI / Harness"
+        title="Ask in plain words."
+        accent="Get tested code."
+        description={<><span className="mono text-text">apps/harness/ask2script.py</span>. An ask goes in; one script with passing tests and evidence comes out. Nothing is called done without a passing test for every acceptance check.</>}
+        meta={[["Steps", STEPS.length], ["Build tries", 4], ["Sandbox", "net off"]]}
+      />
+      <Panel label="Run path" code={stepOf >= 0 ? `STEP ${stepOf + 1} / 9` : "IDLE"} status={job?.status === "running" ? "live" : "idle"}>
+        <div className="relative grid grid-cols-3 gap-3 md:grid-cols-9">
+          <div className="absolute left-[5%] right-[5%] top-[18px] hidden h-px bg-line md:block" />
+          <div className="absolute left-[5%] top-[18px] hidden h-px bg-brand shadow-[0_0_8px_var(--brand)] transition-all duration-700 md:block"
+            style={{ width: `${Math.max(0, stepOf) / 8 * 90}%` }} />
+          {STEPS.map(([n, d], i) => {
+            const state = i < stepOf ? "done" : i === stepOf ? "now" : "todo";
+            return (
+              <div key={n} className="relative flex flex-col items-center text-center">
+                <div className={`relative z-10 grid size-9 place-items-center rounded-full border bg-background font-mono text-xs transition-all ${state === "done" ? "border-brand text-brand" : state === "now" ? "border-brand bg-brand text-white shadow-[0_0_18px_var(--brand)]" : n === "Approval" ? "border-warn/60 text-warn" : "border-line text-mute"}`}>
+                  {state === "done" ? <Check size={14} /> : String(i + 1).padStart(2, "0")}
+                </div>
+                <div className="mt-2 text-sm font-medium">{n}</div>
+                <div className="mt-1 text-[11px] leading-snug text-mute">{d}</div>
+              </div>
+            );
+          })}
+        </div>
+      </Panel>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel label="Mission brief" code="NEW ASK">
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-2"><span className="hud-label">Ask</span>
+              <textarea rows={5} value={ask} onChange={e => setAsk(e.target.value)} className="field resize-none leading-relaxed" /></label>
+            <button type="button" className="btn btn-primary w-fit" onClick={() => setSel(start("harness.ask", "Harness: new ask", { ask }, DEMO_ASK))}><Play size={13} />Write the spec</button>
+            <div className="flex items-end gap-2 border-t border-line/60 pt-4">
+              <label className="flex flex-1 flex-col gap-2"><span className="hud-label">Run id to approve</span>
+                <input value={run} onChange={e => setRun(e.target.value)} placeholder="20261219-105305-write-unit-cost-breach-py" className="field font-mono text-xs" /></label>
+              <button type="button" className="btn" disabled={!run} onClick={() => setSel(start("harness.approve", `Harness: approve ${run}`, { run }, DEMO_APPROVE))}><Check size={13} />Approve and build</button>
             </div>
-          ))}
-        </div>
-      </div>
-      <div className="grid lg:grid-cols-[1fr_1fr] gap-4">
-        <div className="card p-4 flex flex-col gap-3">
-          <label className="text-xs text-mute flex flex-col gap-1">Ask
-            <textarea rows={4} value={ask} onChange={e => setAsk(e.target.value)} className="bg-panel2 border border-line rounded-md p-2 text-sm text-text" /></label>
-          <button className="btn btn-primary w-fit" onClick={() => setSel(start("harness.ask", "Harness: new ask", { ask }, DEMO_ASK))}><Play size={14} />Write the spec</button>
-          <div className="border-t border-line pt-3 flex items-end gap-2">
-            <label className="text-xs text-mute flex flex-col gap-1 flex-1">Run id to approve
-              <input value={run} onChange={e => setRun(e.target.value)} placeholder="20261219-105305-write-unit-cost-breach-py" className="bg-panel2 border border-line rounded-md px-2 py-1 text-sm text-text mono" /></label>
-            <button className="btn" disabled={!run} onClick={() => setSel(start("harness.approve", `Harness: approve ${run}`, { run }, DEMO_APPROVE))}><Check size={14} />Approve and build</button>
+            <div className="grid grid-cols-2 gap-2 border-t border-line/60 pt-4">
+              {ROLES.map(([r, m]) => (
+                <div key={r} className="rounded-[4px] border border-line/70 bg-background/40 px-3 py-2"><div className="hud-label">{r}</div><div className="mono mt-1 truncate text-xs">{m}</div></div>
+              ))}
+            </div>
+            <div className="hud-label">Budgets · 4 build tries · 60 s test timeout · sandbox network off · Ollama ceiling 56 GB</div>
           </div>
-          <div className="text-xs text-mute">Roles from contract.json:
-            <div className="grid grid-cols-2 gap-x-4 mt-1">{ROLES.map(([r, m]) => <div key={r}><span className="text-text">{r}</span> {m}</div>)}</div>
-            <div className="mt-1">Budgets: 4 build tries, 60 s test timeout, sandbox network off, Ollama ceiling 56 GB.</div></div>
-        </div>
-        <JobConsole job={job} height={340} />
+        </Panel>
+        <Panel label="Console" code={job?.action ?? "IDLE"} status={job?.status === "running" ? "live" : "idle"} flush>
+          <JobConsole job={job} height={470} />
+        </Panel>
       </div>
     </div>
   );

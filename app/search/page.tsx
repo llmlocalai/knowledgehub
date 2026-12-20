@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Search as SearchIcon } from "lucide-react";
+import { motion } from "motion/react";
+import { PageHeader } from "@/components/hud/PageHeader";
 import { useJobs } from "@/components/JobsProvider";
 
 type Passage = { text: string; source: string; chunk?: number; relevance?: number | null; source_authority?: string };
@@ -41,37 +43,94 @@ export default function Search() {
   useEffect(() => { const u = new URLSearchParams(window.location.search).get("q"); if (u) { setQ(u); setFromUrl(u); } }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: run once when the ?q= value lands in the box
   useEffect(() => { if (fromUrl && q === fromUrl) { setFromUrl(undefined); run(); } }, [fromUrl, q]);
+  const hits = (res?.results?.length ?? 0) + (res?.claims?.length ?? 0);
   return (
-    <div className="max-w-[1100px] flex flex-col gap-4">
-      <div><h1 className="text-2xl font-semibold">Search the knowledge base</h1>
-        <p className="text-sm text-mute">The same tools the agents call: hybrid vector + keyword search over pgvector (search_knowledge_base), or Postgres full-text over verified claims (recall_claims). Every hit carries its source.</p></div>
-      <div className="card p-4 flex flex-col gap-3">
-        <div className="flex gap-2">
-          <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === "Enter" && run()} className="flex-1 bg-panel2 border border-line rounded-md px-3 py-2 text-sm" />
-          <button className="btn btn-primary" disabled={busy || q.length < 3} onClick={run}><SearchIcon size={14} />{busy ? "Searching" : "Search"}</button>
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
+      <PageHeader
+        index="06"
+        section="AI / Search"
+        title="Ask the bank."
+        accent="Get the source."
+        description="The same retrieval the agents use: hybrid vector plus keyword search over pgvector, or full-text over verified claims. Every hit carries its file, chunk and authority tier."
+        meta={[["Index", bridge.online ? "live" : "sample"], ["Hits", hits || "·"], ["Latency", ms ? `${(ms / 1000).toFixed(2)} s` : "·"]]}
+      />
+      <div className="card relative overflow-hidden p-1.5">
+        <div className="pointer-events-none absolute -inset-x-20 -top-24 h-48 bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--brand)_28%,transparent),transparent)]" />
+        <div className="relative flex items-center gap-3 rounded-[3px] border border-line bg-background/70 px-4 py-3 focus-within:border-brand/70 focus-within:shadow-[0_0_0_3px_color-mix(in_oklch,var(--brand)_18%,transparent)]">
+          <span className="font-mono text-sm text-brand">&gt;_</span>
+          <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === "Enter" && run()} aria-label="Question"
+            className="min-w-0 flex-1 bg-transparent text-[17px] tracking-tight text-text outline-none placeholder:text-mute/60" placeholder="When can expired appropriations be used?" />
+          <button type="button" className="btn btn-primary" disabled={busy || q.length < 3} onClick={run}>
+            <SearchIcon size={13} />{busy ? "Searching" : "Search"}
+          </button>
         </div>
-        <div className="flex gap-2 text-xs items-center">
-          {(["kb", "claims"] as const).map(m => <button key={m} onClick={() => setMode(m)} className={`btn ${mode === m ? "border-brand" : ""}`}>{m === "kb" ? "Passages (hybrid)" : "Verified claims"}</button>)}
-          {mode === "kb" && <select value={coll} onChange={e => setColl(e.target.value)} className="bg-panel2 border border-line rounded-md px-2 py-1.5"><option>DOD-FM</option><option>K12</option></select>}
-          <span className="text-mute ml-auto">{bridge.online ? "live index" : "demo: sample results"}{ms ? ` / ${(ms / 1000).toFixed(1)} s` : ""}</span>
+        <div className="relative flex flex-wrap items-center gap-2 px-2.5 pb-1.5 pt-3">
+          <div className="flex rounded-[4px] border border-line p-0.5">
+            {(["kb", "claims"] as const).map(m => (
+              <button type="button" key={m} onClick={() => setMode(m)}
+                className={`rounded-[3px] px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors ${mode === m ? "bg-brand text-white shadow-[0_0_16px_-4px_var(--brand)]" : "text-mute hover:text-text"}`}>
+                {m === "kb" ? "Passages · hybrid" : "Verified claims"}
+              </button>
+            ))}
+          </div>
+          {mode === "kb" && (
+            <select value={coll} onChange={e => setColl(e.target.value)} className="field py-1 font-mono text-xs uppercase">
+              <option>DOD-FM</option><option>K12</option>
+            </select>
+          )}
+          <span className="hud-label ml-auto">{bridge.online ? "live pgvector index" : "demo · sample results"}</span>
         </div>
       </div>
-      {res?.error && <div className="card p-3 text-sm text-bad">{res.error}</div>}
-      {res?.note && <div className="text-xs text-mute">{res.note}</div>}
-      <div className="flex flex-col gap-3">
+      {!res && !busy && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {[
+            "When can expired appropriations be used to adjust an obligation?",
+            "What does USSGL 4801 represent in budgetary reporting?",
+            "How is a Nunn-McCurdy unit cost breach measured?",
+            "What must a CARS account statement reconcile to?",
+          ].map((x, i) => (
+            <motion.button type="button" key={x} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.06 }}
+              onClick={() => setQ(x)} className="card group flex items-center gap-4 p-4 text-left">
+              <span className="font-mono text-xs text-brand">0{i + 1}</span>
+              <span className="flex-1 text-sm text-text/85 group-hover:text-text">{x}</span>
+              <span className="hud-label opacity-0 transition group-hover:opacity-100">use</span>
+            </motion.button>
+          ))}
+        </div>
+      )}
+      {busy && <div className="h-px w-full overflow-hidden bg-line"><div className="h-full w-1/3 animate-[marquee_1.2s_linear_infinite] bg-brand" /></div>}
+      {res?.error && <div className="card p-4 text-sm text-bad">{res.error}</div>}
+      {res?.note && <div className="hud-label">{res.note}</div>}
+      <div className="flex flex-col gap-4">
         {(res?.results ?? []).map((p, i) => (
-          <div key={i} className="card p-4">
-            <div className="flex items-center gap-2 text-xs"><span className="chip">{i + 1}</span><span className="mono truncate flex-1">{p.source}{p.chunk != null ? ` #${p.chunk}` : ""}</span>
-              {p.source_authority && <span className="chip text-ok border-ok">{p.source_authority}</span>}{p.relevance != null && <span className="text-mute">cos {p.relevance}</span>}</div>
-            <p className="text-sm mt-2 whitespace-pre-wrap leading-relaxed">{p.text}</p>
-          </div>
+          <motion.article key={`${p.source}-${i}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="card grid gap-4 p-5 md:grid-cols-[56px_1fr]">
+            <div className="font-mono text-3xl font-light tabular-nums text-mute/70">{String(i + 1).padStart(2, "0")}</div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                {p.source_authority && <span className="chip border-ok/40 text-ok">{p.source_authority}</span>}
+                <span className="mono min-w-0 flex-1 truncate text-xs text-text/80">{p.source}{p.chunk != null ? ` · chunk ${p.chunk}` : ""}</span>
+                {p.relevance != null && (
+                  <span className="flex items-center gap-2 font-mono text-[11px] text-mute">
+                    <span className="h-1 w-16 overflow-hidden rounded-full bg-line"><span className="block h-full bg-brand" style={{ width: `${Math.round((p.relevance ?? 0) * 100)}%` }} /></span>
+                    {p.relevance.toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-text/90">{p.text}</p>
+            </div>
+          </motion.article>
         ))}
         {(res?.claims ?? []).map((c, i) => (
-          <div key={i} className="card p-4">
-            <div className="flex items-center gap-2 text-xs"><span className="chip">{i + 1}</span><span className="mono truncate flex-1">{c.source}</span>{c.standing && <span className="chip">{c.standing}</span>}</div>
-            <p className="text-sm mt-2">{c.claim}</p>
-            {c.source_passage && <p className="text-xs text-mute mt-2 whitespace-pre-wrap">{String(c.source_passage).slice(0, 600)}</p>}
-          </div>
+          <motion.article key={`${c.source}-${i}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
+            className="card grid gap-4 p-5 md:grid-cols-[56px_1fr]">
+            <div className="font-mono text-3xl font-light tabular-nums text-mute/70">{String(i + 1).padStart(2, "0")}</div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">{c.standing && <span className="chip border-ok/40 text-ok">{c.standing}</span>}<span className="mono truncate text-xs text-text/80">{c.source}</span></div>
+              <p className="mt-3 text-[15px] leading-relaxed">{c.claim}</p>
+              {c.source_passage && <p className="mt-2 whitespace-pre-wrap border-l-2 border-line pl-3 text-xs text-mute">{String(c.source_passage).slice(0, 600)}</p>}
+            </div>
+          </motion.article>
         ))}
       </div>
     </div>

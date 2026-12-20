@@ -9,6 +9,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { isActive, NAV, NAV_GROUPS } from "@/lib/nav";
+import { Telemetry } from "./hud/Telemetry";
 import { useJobs } from "./JobsProvider";
 
 export function SiteHeader() {
@@ -18,16 +19,16 @@ export function SiteHeader() {
   const item = [...NAV].reverse().find(n => isActive(n.href, path));
   const group = NAV_GROUPS.find(g => g.items.some(i => i.href === item?.href));
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="flex w-full items-center gap-2 px-4">
+    <header className="sticky top-0 z-20 flex shrink-0 flex-col bg-background/70 backdrop-blur-xl supports-[backdrop-filter]:bg-background/50">
+      <div className="flex h-12 w-full items-center gap-2 border-b border-line/70 px-4">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
         <Breadcrumb>
           <BreadcrumbList>
-            <BreadcrumbItem className="hidden md:block">{group?.label ?? "KnowledgeHub"}</BreadcrumbItem>
+            <BreadcrumbItem className="hidden font-mono text-[11px] uppercase tracking-[0.16em] md:block">{group?.label ?? "KnowledgeHub"}</BreadcrumbItem>
             <BreadcrumbSeparator className="hidden md:block" />
             <BreadcrumbItem>
-              <BreadcrumbPage>{item?.label ?? "Page"}</BreadcrumbPage>
+              <BreadcrumbPage className="font-mono text-[11px] uppercase tracking-[0.16em]">{item?.label ?? "Page"}</BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
@@ -47,6 +48,7 @@ export function SiteHeader() {
           </Button>
         </div>
       </div>
+      <Telemetry />
     </header>
   );
 }

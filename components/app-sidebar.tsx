@@ -15,7 +15,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { isActive, NAV_GROUPS } from "@/lib/nav";
+import { isActive, NAV, NAV_GROUPS } from "@/lib/nav";
 import { useJobs } from "./JobsProvider";
 
 // shadcn sidebar-07 pattern: collapses to icons (⌘B), groups by area, bridge status in the footer.
@@ -30,12 +30,12 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                <div className="kh-logo relative flex aspect-square size-8 items-center justify-center rounded-md border border-brand/40 bg-brand/10 text-brand">
                   <BrainCircuit className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">KnowledgeHub</span>
-                  <span className="truncate text-xs text-muted-foreground">MACLLP command center</span>
+                  <span className="truncate font-semibold tracking-tight">KnowledgeHub</span>
+                  <span className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">MACLLP · Mission control</span>
                 </div>
               </Link>
             </SidebarMenuButton>
@@ -45,14 +45,15 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
       <SidebarContent>
         {NAV_GROUPS.map(g => (
           <SidebarGroup key={g.label}>
-            <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
+            <SidebarGroupLabel className="font-mono text-[10px] uppercase tracking-[0.18em]">{g.label}</SidebarGroupLabel>
             <SidebarMenu>
               {g.items.map(({ href, label, icon: Icon }) => (
                 <SidebarMenuItem key={href}>
-                  <SidebarMenuButton asChild isActive={isActive(href, path)} tooltip={label}>
+                  <SidebarMenuButton asChild isActive={isActive(href, path)} tooltip={label} className="kh-nav">
                     <Link href={href}>
                       <Icon />
-                      <span>{label}</span>
+                      <span className="flex-1">{label}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground/60 group-data-[collapsible=icon]:hidden">{String(NAV.findIndex(n => n.href === href) + 1).padStart(2, "0")}</span>
                     </Link>
                   </SidebarMenuButton>
                   {href === "/runs" && running > 0 && <SidebarMenuBadge className="text-brand">{running}</SidebarMenuBadge>}

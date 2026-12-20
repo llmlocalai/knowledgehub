@@ -7,6 +7,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { AppSidebar } from "@/components/app-sidebar";
 import Providers from "@/components/Providers";
+import { Starfield } from "@/components/hud/Starfield";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
@@ -20,13 +21,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <body>
+        <Starfield />
         <div className="kh-aurora" aria-hidden />
         <Providers>
           <SidebarProvider defaultOpen={sidebarOpen}>
             <AppSidebar />
             <SidebarInset className="min-w-0 bg-transparent">
               <SiteHeader />
-              <div className="flex-1 min-w-0 p-6">{children}</div>
+              <div className="flex-1 min-w-0 px-6 py-8 lg:px-10">{children}</div>
             </SidebarInset>
           </SidebarProvider>
         </Providers>
