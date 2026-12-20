@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "sonner";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ActionId } from "@/lib/pipeline";
 
@@ -107,6 +108,21 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
     if (mode === "live") runLive(id, action, params); else runDemo(id, demoLines, params);
     return id;
   }, [bridge.online, runDemo, runLive]);
+
+  // Toast once per status change: started, finished, failed.
+  const seen = useRef<Record<string, Job["status"]>>({});
+  useEffect(() => {
+    for (const j of jobs) {
+      const prev = seen.current[j.id];
+      if (prev === j.status) continue;
+      seen.current[j.id] = j.status;
+      if (prev === undefined && j.status !== "queued" && j.status !== "running") continue; // restored from storage
+      const tag = j.mode === "live" ? "on the Mac" : "demo";
+      if (prev === undefined) toast(`${j.label}`, { id: j.id, description: `Started (${tag})` });
+      else if (j.status === "done") toast.success(j.label, { id: j.id, description: `Finished (${tag})` });
+      else if (j.status === "failed") toast.error(j.label, { id: j.id, description: j.log.at(-1) ?? "Failed" });
+    }
+  }, [jobs]);
 
   const clear = useCallback(() => {
     Object.values(timers.current).forEach(clearInterval);

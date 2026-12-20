@@ -1,30 +1,158 @@
+/* shadcn/ui v4 theme (new-york-v4, oklch tokens) + KnowledgeHub status colors. Dark is the default. */
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @import "@xyflow/react/dist/style.css";
 
-@theme {
-  --color-ink: #0b0f17;
-  --color-panel: #121826;
-  --color-panel2: #182033;
-  --color-line: #243049;
-  --color-mute: #8a97b2;
-  --color-text: #e6ebf5;
-  --color-accent: #4f8cff;
-  --color-ok: #2fbf71;
-  --color-warn: #e8a93a;
-  --color-bad: #ef5a5a;
-  --color-raw: #a78bfa;
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* KnowledgeHub names, mapped onto the shadcn tokens so every page follows the theme. */
+  --color-ink: var(--background);
+  --color-panel: var(--card);
+  --color-panel2: var(--muted);
+  --color-line: var(--border);
+  --color-mute: var(--muted-foreground);
+  --color-text: var(--foreground);
+  --color-brand: var(--brand);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-raw: var(--raw);
 }
-html, body { background: var(--color-ink); color: var(--color-text); }
-body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.card { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 12px; }
-.btn { display:inline-flex; align-items:center; gap:.4rem; padding:.4rem .75rem; border-radius:8px; font-size:.85rem; border:1px solid var(--color-line); background: var(--color-panel2); }
-.btn:hover { border-color: var(--color-accent); }
-.btn-primary { background: var(--color-accent); border-color: var(--color-accent); color:white; }
-.btn-primary:hover { filter: brightness(1.1); }
-.btn:disabled { opacity:.45; cursor:not-allowed; }
-.chip { font-size:.7rem; padding:.1rem .45rem; border-radius:999px; border:1px solid var(--color-line); color: var(--color-mute); }
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.62 0.19 260);
+  --chart-2: oklch(0.6 0.15 160);
+  --chart-3: oklch(0.6 0.2 300);
+  --chart-4: oklch(0.75 0.15 75);
+  --chart-5: oklch(0.63 0.2 25);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --brand: oklch(0.55 0.2 262);
+  --ok: oklch(0.55 0.15 155);
+  --warn: oklch(0.65 0.15 70);
+  --bad: oklch(0.58 0.22 27);
+  --raw: oklch(0.55 0.2 295);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.371 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.7 0.16 260);
+  --chart-2: oklch(0.72 0.14 160);
+  --chart-3: oklch(0.7 0.17 300);
+  --chart-4: oklch(0.8 0.14 75);
+  --chart-5: oklch(0.7 0.18 25);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.439 0 0);
+  --brand: oklch(0.68 0.17 262);
+  --ok: oklch(0.72 0.16 155);
+  --warn: oklch(0.8 0.14 75);
+  --bad: oklch(0.7 0.19 25);
+  --raw: oklch(0.72 0.15 295);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground font-sans antialiased; font-synthesis-weight: none; }
+}
+
+/* Legacy helpers kept so pages built before the shadcn move render in the same theme. */
+@layer components {
+  .mono { font-family: var(--font-mono), ui-monospace, monospace; }
+  .card { @apply rounded-xl border bg-card text-card-foreground shadow-xs; }
+  .btn { @apply inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50; }
+  .btn-primary { @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground; }
+  .chip { @apply inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground; }
+}
+
 .react-flow__node { font-size: 12px; }
-.react-flow__attribution { display:none; }
-@keyframes pulse-dot { 0%,100% {opacity:1} 50% {opacity:.3} }
+.react-flow__attribution { display: none; }
+@keyframes pulse-dot { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
 .pulse { animation: pulse-dot 1.2s ease-in-out infinite; }

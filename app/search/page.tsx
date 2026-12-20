@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search as SearchIcon } from "lucide-react";
 import { useJobs } from "@/components/JobsProvider";
 
@@ -36,6 +36,11 @@ export default function Search() {
     } catch (e) { setRes({ error: String(e) }); }
     setMs(Date.now() - t); setBusy(false);
   };
+  // Arriving from the command palette with ?q=... runs that query once.
+  const [fromUrl, setFromUrl] = useState<string>();
+  useEffect(() => { const u = new URLSearchParams(window.location.search).get("q"); if (u) { setQ(u); setFromUrl(u); } }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run once when the ?q= value lands in the box
+  useEffect(() => { if (fromUrl && q === fromUrl) { setFromUrl(undefined); run(); } }, [fromUrl, q]);
   return (
     <div className="max-w-[1100px] flex flex-col gap-4">
       <div><h1 className="text-2xl font-semibold">Search the knowledge base</h1>
@@ -46,7 +51,7 @@ export default function Search() {
           <button className="btn btn-primary" disabled={busy || q.length < 3} onClick={run}><SearchIcon size={14} />{busy ? "Searching" : "Search"}</button>
         </div>
         <div className="flex gap-2 text-xs items-center">
-          {(["kb", "claims"] as const).map(m => <button key={m} onClick={() => setMode(m)} className={`btn ${mode === m ? "border-accent" : ""}`}>{m === "kb" ? "Passages (hybrid)" : "Verified claims"}</button>)}
+          {(["kb", "claims"] as const).map(m => <button key={m} onClick={() => setMode(m)} className={`btn ${mode === m ? "border-brand" : ""}`}>{m === "kb" ? "Passages (hybrid)" : "Verified claims"}</button>)}
           {mode === "kb" && <select value={coll} onChange={e => setColl(e.target.value)} className="bg-panel2 border border-line rounded-md px-2 py-1.5"><option>DOD-FM</option><option>K12</option></select>}
           <span className="text-mute ml-auto">{bridge.online ? "live index" : "demo: sample results"}{ms ? ` / ${(ms / 1000).toFixed(1)} s` : ""}</span>
         </div>

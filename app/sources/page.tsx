@@ -26,7 +26,7 @@ export default function Sources() {
       </div>
       <div className="flex gap-2">
         <input placeholder="filter: ndaa, crs, ussgl, sar ..." value={q} onChange={e => setQ(e.target.value)} className="bg-panel2 border border-line rounded-md px-3 py-1.5 text-sm w-80" />
-        {["all", "raw", "live"].map(z => <button key={z} onClick={() => setZone(z)} className={`btn ${zone === z ? "border-accent" : ""}`}>{z}</button>)}
+        {["all", "raw", "live"].map(z => <button key={z} onClick={() => setZone(z)} className={`btn ${zone === z ? "border-brand" : ""}`}>{z}</button>)}
       </div>
       <div className="card overflow-auto">
         <table className="w-full text-sm">

@@ -1,29 +1,21 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useJobs } from "./JobsProvider";
 
-// GET a bridge route while the bridge is online; refresh every `every` ms. Returns null in demo mode.
+// GET a bridge route while the bridge is online and refetch every `every` ms.
+// Returns null data in demo mode so pages fall back to their snapshot.
 export function useBridge<T>(path: string, every = 15000): { data: T | null; error?: string; loading: boolean } {
   const { bridge } = useJobs();
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(false);
-  useEffect(() => {
-    if (!bridge.online) { setData(null); return; }
-    let alive = true;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const r = await fetch(`/api/bridge/${path}`, { cache: "no-store" });
-        const d = await r.json();
-        if (!alive) return;
-        if (!r.ok) setError(d.error ?? `HTTP ${r.status}`); else { setData(d); setError(undefined); }
-      } catch (e) { if (alive) setError(String(e)); }
-      finally { if (alive) setLoading(false); }
-    };
-    load();
-    const t = setInterval(load, every);
-    return () => { alive = false; clearInterval(t); };
-  }, [bridge.online, path, every]);
-  return { data, error, loading };
+  const q = useQuery<T>({
+    queryKey: ["bridge", path],
+    enabled: bridge.online,
+    refetchInterval: every,
+    queryFn: async ({ signal }) => {
+      const r = await fetch(`/api/bridge/${path}`, { cache: "no-store", signal });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
+      return d as T;
+    },
+  });
+  return { data: bridge.online ? (q.data ?? null) : null, error: q.error ? String(q.error.message) : undefined, loading: q.isFetching };
 }

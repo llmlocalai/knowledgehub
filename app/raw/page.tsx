@@ -23,11 +23,11 @@ export default function Raw() {
           <div key={d.path} className="card p-4">
             <div className="flex items-baseline justify-between"><div className="font-medium text-raw">{d.path}</div><div className="text-xs text-mute">{num(d.files)} files / {gb(d.bytes)}</div></div>
             <div className="mt-2 flex flex-col gap-1">
-              {RAW.filter(r => r.path.startsWith(d.path + "/")).sort((a, b) => b.bytes - a.bytes).slice(0, 12).map(r => (
+              {RAW.filter(r => r.path.startsWith(`${d.path}/`)).sort((a, b) => b.bytes - a.bytes).slice(0, 12).map(r => (
                 <div key={r.path} className="flex items-center gap-2 text-xs">
                   <span className="mono truncate flex-1">{r.path.slice(d.path.length + 1)}</span>
                   <span className="text-mute">{num(r.files)} / {gb(r.bytes)}</span>
-                  <button title="Promote to live (starts extraction on next kb_sync)" className="text-mute hover:text-accent"
+                  <button title="Promote to live (starts extraction on next kb_sync)" className="text-mute hover:text-brand"
                     onClick={() => start("promote.raw", `Promote ${r.path}`, { path: r.path }, promote.demo)}><ArrowUpRight size={14} /></button>
                 </div>
               ))}

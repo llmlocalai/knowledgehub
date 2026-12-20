@@ -4,6 +4,21 @@ The command center for the MACLLP local AI stack on the Mac Studio (`/Volumes/AI
 One front end for every AI preparation step: collection, the raw store, promotion, extraction,
 embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-style agent flows.
 
+## Stack (December 2026)
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 16.5 (App Router, Turbopack, React Compiler, typed routes, `proxy.ts` for auth) |
+| UI runtime | React 19.3, TypeScript 7 |
+| Components | shadcn/ui new-york-v4 (radix-ui, `cn`, class-variance-authority), vendored in `components/ui` from the shadcn-ui/ui repo |
+| Layout | shadcn sidebar-07 pattern: collapsible icon sidebar (Cmd+B), breadcrumb header, sidebar state kept in a cookie |
+| Styling | Tailwind CSS 4.3, tw-animate-css, shadcn oklch tokens, next-themes dark/light, Geist Sans and Mono |
+| Data | TanStack Query 5 for every bridge read (polling, refetch on focus, cancel on unmount) |
+| Interaction | cmdk CommandDialog (Cmd+K), Sonner toasts for job start/finish/fail, Motion 15 |
+| Charts | shadcn Charts on Recharts 3 |
+| Flow editor | React Flow (@xyflow/react) 13 |
+| Lint/format | Biome 2.6 (`npm run lint`, `npm run format`) |
+
 ## Pages
 
 | Page | What it does |

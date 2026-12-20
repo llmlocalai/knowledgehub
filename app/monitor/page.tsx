@@ -53,11 +53,11 @@ export default function Monitor() {
             return (
               <div key={it.name}>
                 <div className="flex items-center gap-2 text-sm">
-                  <span className={`h-2 w-2 rounded-full ${it.active ? "bg-accent pulse" : "bg-mute"}`} />
+                  <span className={`h-2 w-2 rounded-full ${it.active ? "bg-brand pulse" : "bg-mute"}`} />
                   <span className="mono text-xs truncate flex-1">{it.name}</span>
                   <span className="text-xs text-mute">{gb(it.bytes)}{it.expected ? ` / ${gb(it.expected)}` : ""}{pct != null ? `  ${pct.toFixed(1)}%` : ""}</span>
                 </div>
-                <div className="h-1.5 bg-panel2 rounded mt-1"><div className="h-1.5 rounded bg-accent" style={{ width: `${pct ?? (it.active ? 15 : 0)}%`, opacity: pct == null ? 0.4 : 1 }} /></div>
+                <div className="h-1.5 bg-panel2 rounded mt-1"><div className="h-1.5 rounded bg-brand" style={{ width: `${pct ?? (it.active ? 15 : 0)}%`, opacity: pct == null ? 0.4 : 1 }} /></div>
               </div>
             );
           })}
@@ -72,7 +72,7 @@ export default function Monitor() {
             </button>
           ))}
         </div>
-        <div className="card mono text-xs p-3 h-[520px] overflow-auto bg-[#0a0e16] whitespace-pre-wrap">{tail.join("\n")}</div>
+        <div className="card mono text-xs p-3 h-[520px] overflow-auto bg-zinc-950 text-zinc-200 whitespace-pre-wrap">{tail.join("\n")}</div>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 // Server-side proxy to the Mac bridge. The token lives only in server env (BRIDGE_TOKEN);
 // the browser never sees it. Only the routes below are forwarded.
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 

@@ -1,7 +1,10 @@
-export default function Architecture() {
-  const Box = ({ t, s, c }: { t: string; s: string; c?: string }) => (
+function Box({ t, s, c }: { t: string; s: string; c?: string }) {
+  return (
     <div className="rounded-lg border p-3 text-sm" style={{ borderColor: c ?? "var(--color-line)" }}><div className="font-medium">{t}</div><div className="text-xs text-mute mt-1">{s}</div></div>
   );
+}
+
+export default function Architecture() {
   return (
     <div className="max-w-[1100px] flex flex-col gap-5">
       <div><h1 className="text-2xl font-semibold">Architecture</h1>
@@ -9,7 +12,7 @@ export default function Architecture() {
       <div className="grid md:grid-cols-5 gap-2 items-center">
         <Box t="Browser" s="This hub. Holds no secrets." />
         <div className="text-center text-mute">→ HTTPS (Basic auth when HUB_PASS is set)</div>
-        <Box t="Vercel: Next.js" s="/api/bridge proxy adds BRIDGE_TOKEN server-side; forwards 6 routes only; refuses live POSTs without HUB_PASS." c="var(--color-accent)" />
+        <Box t="Vercel: Next.js" s="/api/bridge proxy adds BRIDGE_TOKEN server-side; forwards 6 routes only; refuses live POSTs without HUB_PASS." c="var(--color-brand)" />
         <div className="text-center text-mute">→ Tailscale Funnel :10000</div>
         <Box t="Mac: knowledgehub_bridge.py" s="Bearer token check. Whitelisted actions map to fixed argv lists. No shell, no free-form commands." c="var(--color-ok)" />
       </div>

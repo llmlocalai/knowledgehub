@@ -34,7 +34,7 @@ export default function Models() {
       <div className="card p-4">
         <div className="flex justify-between text-sm"><span>Ollama memory in use</span><span className="text-mute">{gb(used)} of {gb(CEILING)} ceiling / {gb(RAM)} RAM</span></div>
         <div className="h-3 bg-panel2 rounded mt-2 relative overflow-hidden">
-          <div className="h-3 bg-accent" style={{ width: `${(used / RAM) * 100}%` }} />
+          <div className="h-3 bg-brand" style={{ width: `${(used / RAM) * 100}%` }} />
           <div className="absolute top-0 h-3 border-l-2 border-warn" style={{ left: `${(CEILING / RAM) * 100}%` }} />
         </div>
         <div className="flex flex-wrap gap-2 mt-3">{loaded.map(m => <span key={m.name} className="chip text-text">{m.name} {gb(m.vram ?? m.size ?? 0)}</span>)}</div>

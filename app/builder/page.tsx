@@ -16,18 +16,18 @@ type KNode = Node<NodeData, "block">;
 function BlockNode({ data, selected }: NodeProps<KNode>) {
   const def = blockByKind(data.kind);
   const color = CATEGORY_COLOR[def.category];
-  const ring = data.state === "running" ? "ring-2 ring-accent" : data.state === "done" || data.state === "dispatched" ? "ring-1 ring-ok" : data.state === "error" ? "ring-2 ring-bad" : selected ? "ring-1 ring-mute" : "";
+  const ring = data.state === "running" ? "ring-2 ring-brand" : data.state === "done" || data.state === "dispatched" ? "ring-1 ring-ok" : data.state === "error" ? "ring-2 ring-bad" : selected ? "ring-1 ring-mute" : "";
   return (
     <div className={`rounded-lg border border-line bg-panel w-52 overflow-hidden ${ring}`}>
       {def.inputs.length > 0 && <Handle type="target" position={Position.Left} style={{ background: color, width: 10, height: 10 }} />}
-      <div className="px-2 py-1 text-[10px] uppercase tracking-wide flex items-center gap-1" style={{ background: color + "33", color }}>
+      <div className="px-2 py-1 text-[10px] uppercase tracking-wide flex items-center gap-1" style={{ background: `${color}33`, color }}>
         {def.category}{def.live && <span className="ml-auto chip" style={{ color, borderColor: color }}>live</span>}
       </div>
       <div className="px-2 py-1.5">
         <div className="text-[13px] font-medium text-text">{def.label}</div>
         <div className="text-[10px] text-mute truncate">{def.backing}</div>
         {data.result && <div className={`text-[11px] mt-1 ${data.state === "error" ? "text-bad" : "text-ok"}`}>{data.result}</div>}
-        {data.state === "running" && <div className="text-[11px] mt-1 text-accent pulse">running ...</div>}
+        {data.state === "running" && <div className="text-[11px] mt-1 text-brand pulse">running ...</div>}
       </div>
       {def.outputs.length > 0 && <Handle type="source" position={Position.Right} style={{ background: color, width: 10, height: 10 }} />}
     </div>
@@ -65,6 +65,7 @@ function Builder() {
   const { start, bridge } = useJobs();
   const sel = nodes.find(n => n.id === selId);
   const panelOpen = !!sel;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refit when the config panel opens or closes
   useEffect(() => { const t = setTimeout(() => fitView({ padding: 0.06, duration: 200 }), 60); return () => clearTimeout(t); }, [panelOpen, fitView]);
   const log = (s: string) => setTrace(t => [...t, `${new Date().toLocaleTimeString()}  ${s}`]);
 
@@ -172,14 +173,14 @@ function Builder() {
           <div ref={wrap} className="flex-1 card overflow-hidden" onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
             <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
               onConnect={onConnect} isValidConnection={isValidConnection} onNodeClick={(_, n) => setSelId(n.id)} onPaneClick={() => setSelId(null)}
-              fitView fitViewOptions={{ padding: 0.06 }} minZoom={0.3} colorMode="dark"
+              fitView fitViewOptions={{ padding: 0.06 }} minZoom={0.3} forceColorMode="dark"
               defaultEdgeOptions={{ style: { stroke: "#56688f", strokeWidth: 1.5 } }}>
               <Background gap={20} color="#1d2740" />
               <Controls />
               <MiniMap pannable zoomable style={{ width: 140, height: 90 }} nodeColor={n => CATEGORY_COLOR[blockByKind((n.data as NodeData).kind).category]} maskColor="#0b0f17cc" />
             </ReactFlow>
           </div>
-          <div className="card mono text-xs p-3 h-36 overflow-auto bg-[#0a0e16]">
+          <div className="card mono text-xs p-3 h-36 overflow-auto bg-zinc-950 text-zinc-200">
             {trace.length === 0 ? <span className="text-mute">Run trace appears here. Blocks run in waves: every block whose inputs are finished runs in parallel.</span> : trace.map((t, i) => <div key={i}>{t}</div>)}
           </div>
         </div>

@@ -8,6 +8,7 @@ import { gb, num } from "@/lib/format";
 import { useJobs } from "@/components/JobsProvider";
 import JobConsole, { StatusDot } from "@/components/JobConsole";
 import StageTrigger from "@/components/StageTrigger";
+import { StorageChart } from "@/components/StorageChart";
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
@@ -48,13 +49,13 @@ export default function Home() {
         <Tile label="Live knowledge bank" value={gb(live.bytes)} sub={`${num(live.files)} files in the indexed tree`} />
         <Tile label="Registered sources" value={String(SOURCES.length)} sub={Object.entries(health).map(([k, v]) => `${v} ${k}`).join(" / ")} />
         <Tile label="Learned atoms" value="5.77M" sub="48,958 verified claims (audit 2026-12-13)" tone="var(--color-ok)" />
-        <Tile label="Runs this session" value={String(jobs.length)} sub={`${jobs.filter(j => j.status === "running").length} running`} tone="var(--color-accent)" />
+        <Tile label="Runs this session" value={String(jobs.length)} sub={`${jobs.filter(j => j.status === "running").length} running`} tone="var(--color-brand)" />
       </section>
 
       <section className="card p-4">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-medium">Knowledge pipeline</h2>
-          <Link href="/pipeline" className="text-xs text-accent flex items-center gap-1">stage detail <ArrowRight size={12} /></Link>
+          <Link href="/pipeline" className="text-xs text-brand flex items-center gap-1">stage detail <ArrowRight size={12} /></Link>
         </div>
         <div className="flex items-stretch gap-1 overflow-x-auto pb-2">
           {STAGES.map((s, i) => {
@@ -63,7 +64,7 @@ export default function Home() {
             return (
               <div key={s.id} className="flex items-center gap-1">
                 <button onClick={() => setStageId(s.id)}
-                  className={`text-left rounded-lg border px-3 py-2 w-36 shrink-0 ${active ? "border-accent bg-panel2" : "border-line hover:border-mute"} ${s.id === "raw" ? "border-dashed" : ""}`}>
+                  className={`text-left rounded-lg border px-3 py-2 w-36 shrink-0 ${active ? "border-brand bg-panel2" : "border-line hover:border-mute"} ${s.id === "raw" ? "border-dashed" : ""}`}>
                   <div className="flex items-center gap-2 text-xs text-mute">{s.n}{last && <StatusDot s={last.status} />}{!s.action && <span className="ml-auto">auto</span>}</div>
                   <div className="text-sm font-medium" style={{ color: s.id === "raw" ? "var(--color-raw)" : undefined }}>{s.name}</div>
                   <div className="text-xs text-mute">{s.short}</div>
@@ -82,6 +83,14 @@ export default function Home() {
           </div>
           <div className="min-w-64"><StageTrigger stage={stage} onStarted={setSel} /></div>
         </div>
+      </section>
+
+      <section className="card p-4">
+        <div className="flex items-baseline justify-between mb-2">
+          <h2 className="font-medium">Storage by domain</h2>
+          <span className="text-xs text-mute">GB per numbered folder: raw originals vs the indexed live bank</span>
+        </div>
+        <StorageChart />
       </section>
 
       <section className="grid lg:grid-cols-[1fr_360px] gap-4">
