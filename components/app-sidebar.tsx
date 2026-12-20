@@ -53,7 +53,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                     <Link href={href}>
                       <Icon />
                       <span className="flex-1">{label}</span>
-                      <span className="font-mono text-[10px] text-muted-foreground/60 group-data-[collapsible=icon]:hidden">{String(NAV.findIndex(n => n.href === href) + 1).padStart(2, "0")}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground group-data-[collapsible=icon]:hidden">{String(NAV.findIndex(n => n.href === href) + 1).padStart(2, "0")}</span>
                     </Link>
                   </SidebarMenuButton>
                   {href === "/runs" && running > 0 && <SidebarMenuBadge className="text-brand">{running}</SidebarMenuBadge>}

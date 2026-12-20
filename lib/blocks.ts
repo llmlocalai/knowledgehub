@@ -20,8 +20,9 @@ export type BlockDef = {
 };
 
 export const CATEGORY_COLOR: Record<Category, string> = {
-  Trigger: "#4f8cff", Data: "#a78bfa", Knowledge: "#2fbf71", Model: "#e8a93a",
-  Tool: "#22b8cf", Control: "#ef5a5a", Output: "#cbd5e1",
+  // Theme tokens, so the canvas follows light and dark mode.
+  Trigger: "var(--brand)", Data: "var(--raw)", Knowledge: "var(--ok)", Model: "var(--warn)",
+  Tool: "var(--chart-2)", Control: "var(--bad)", Output: "var(--accent-2)",
 };
 
 export const BLOCKS: BlockDef[] = [

@@ -51,9 +51,9 @@ export default function Pipeline() {
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-mute">{s.what}</p>
                   <dl className="mt-4 grid gap-x-8 gap-y-2 border-t border-line/60 pt-3 text-xs md:grid-cols-2">
-                    <div><dt className="hud-label">Runs</dt><dd className="mono mt-1 text-text/90">{s.runsOn}</dd></div>
-                    <div><dt className="hud-label">Output</dt><dd className="mt-1 text-text/90">{s.output}</dd></div>
-                    {s.guard && <div className="md:col-span-2"><dt className="hud-label">Guard</dt><dd className="mt-1 text-text/90">{s.guard}</dd></div>}
+                    <div><dt className="hud-label">Runs</dt><dd className="mono mt-1 text-text">{s.runsOn}</dd></div>
+                    <div><dt className="hud-label">Output</dt><dd className="mt-1 text-text">{s.output}</dd></div>
+                    {s.guard && <div className="md:col-span-2"><dt className="hud-label">Guard</dt><dd className="mt-1 text-text">{s.guard}</dd></div>}
                   </dl>
                   <div className="mt-4"><StageTrigger stage={s} compact onStarted={setFocus} /></div>
                 </div>

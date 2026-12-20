@@ -60,7 +60,7 @@ export default function Harness() {
             const state = i < stepOf ? "done" : i === stepOf ? "now" : "todo";
             return (
               <div key={n} className="relative flex flex-col items-center text-center">
-                <div className={`relative z-10 grid size-9 place-items-center rounded-full border bg-background font-mono text-xs transition-all ${state === "done" ? "border-brand text-brand" : state === "now" ? "border-brand bg-brand text-white shadow-[0_0_18px_var(--brand)]" : n === "Approval" ? "border-warn/60 text-warn" : "border-line text-mute"}`}>
+                <div className={`relative z-10 grid size-9 place-items-center rounded-full border bg-background font-mono text-xs transition-all ${state === "done" ? "border-brand text-brand" : state === "now" ? "border-brand bg-brand text-primary-foreground shadow-[0_0_18px_var(--brand)]" : n === "Approval" ? "border-warn/60 text-warn" : "border-line text-mute"}`}>
                   {state === "done" ? <Check size={14} /> : String(i + 1).padStart(2, "0")}
                 </div>
                 <div className="mt-2 text-sm font-medium">{n}</div>

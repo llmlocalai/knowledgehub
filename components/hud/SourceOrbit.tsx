@@ -38,7 +38,7 @@ export function SourceOrbit({ sources, active, onDomain }: { sources: Source[]; 
             const x = C + R * Math.cos(a), y = C + R * Math.sin(a);
             const on = !active || active === d;
             return (
-              <g key={d} opacity={on ? 1 : 0.25} style={{ transition: "opacity .3s" }}>
+              <g key={d} opacity={on ? 1 : 0.45} style={{ transition: "opacity .3s" }}>
                 <line x1={C} y1={C} x2={x} y2={y} stroke="var(--brand)" strokeOpacity={active === d ? 0.7 : 0.18} className={active === d ? "kh-flow" : undefined} />
                 {list.map((s, j) => {
                   const b = (j / list.length) * Math.PI * 2 + i;

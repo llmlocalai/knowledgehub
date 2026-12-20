@@ -59,7 +59,7 @@ export default function Search() {
         <div className="relative flex items-center gap-3 rounded-[10px] border border-line bg-background/70 px-4 py-3 focus-within:border-brand/70 focus-within:shadow-[0_0_0_3px_color-mix(in_oklch,var(--brand)_18%,transparent)]">
           <span className="font-mono text-sm text-brand">&gt;_</span>
           <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === "Enter" && run()} aria-label="Question"
-            className="min-w-0 flex-1 bg-transparent text-[17px] tracking-tight text-text outline-none placeholder:text-mute/60" placeholder="When can expired appropriations be used?" />
+            className="min-w-0 flex-1 bg-transparent text-[17px] tracking-tight text-text outline-none placeholder:text-mute" placeholder="When can expired appropriations be used?" />
           <button type="button" className="btn btn-primary" disabled={busy || q.length < 3} onClick={run}>
             <SearchIcon size={13} />{busy ? "Searching" : "Search"}
           </button>
@@ -68,7 +68,7 @@ export default function Search() {
           <div className="flex rounded-[12px] border border-line p-0.5">
             {(["kb", "claims"] as const).map(m => (
               <button type="button" key={m} onClick={() => setMode(m)}
-                className={`rounded-[10px] px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors ${mode === m ? "bg-brand text-white shadow-[0_0_16px_-4px_var(--brand)]" : "text-mute hover:text-text"}`}>
+                className={`rounded-[10px] px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors ${mode === m ? "bg-brand text-primary-foreground shadow-[0_0_16px_-4px_var(--brand)]" : "text-mute hover:text-text"}`}>
                 {m === "kb" ? "Passages · hybrid" : "Verified claims"}
               </button>
             ))}
@@ -92,7 +92,7 @@ export default function Search() {
             <motion.button type="button" key={x} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.06 }}
               onClick={() => setQ(x)} className="card group flex items-center gap-4 p-4 text-left">
               <span className="font-mono text-xs text-brand">0{i + 1}</span>
-              <span className="flex-1 text-sm text-text/85 group-hover:text-text">{x}</span>
+              <span className="flex-1 text-sm text-text group-hover:text-text">{x}</span>
               <span className="hud-label opacity-0 transition group-hover:opacity-100">use</span>
             </motion.button>
           ))}
@@ -105,11 +105,11 @@ export default function Search() {
         {(res?.results ?? []).map((p, i) => (
           <motion.article key={`${p.source}-${i}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="card grid gap-4 p-5 md:grid-cols-[56px_1fr]">
-            <div className="font-mono text-3xl font-light tabular-nums text-mute/70">{String(i + 1).padStart(2, "0")}</div>
+            <div className="font-mono text-3xl font-light tabular-nums text-mute">{String(i + 1).padStart(2, "0")}</div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 {p.source_authority && <span className="chip border-ok/40 text-ok">{p.source_authority}</span>}
-                <span className="mono min-w-0 flex-1 truncate text-xs text-text/80">{p.source}{p.chunk != null ? ` · chunk ${p.chunk}` : ""}</span>
+                <span className="mono min-w-0 flex-1 truncate text-xs text-text">{p.source}{p.chunk != null ? ` · chunk ${p.chunk}` : ""}</span>
                 {p.relevance != null && (
                   <span className="flex items-center gap-2 font-mono text-[11px] text-mute">
                     <span className="h-1 w-16 overflow-hidden rounded-full bg-line"><span className="block h-full bg-brand" style={{ width: `${Math.round((p.relevance ?? 0) * 100)}%` }} /></span>
@@ -117,16 +117,16 @@ export default function Search() {
                   </span>
                 )}
               </div>
-              <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-text/90">{p.text}</p>
+              <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-text">{p.text}</p>
             </div>
           </motion.article>
         ))}
         {(res?.claims ?? []).map((c, i) => (
           <motion.article key={`${c.source}-${i}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
             className="card grid gap-4 p-5 md:grid-cols-[56px_1fr]">
-            <div className="font-mono text-3xl font-light tabular-nums text-mute/70">{String(i + 1).padStart(2, "0")}</div>
+            <div className="font-mono text-3xl font-light tabular-nums text-mute">{String(i + 1).padStart(2, "0")}</div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">{c.standing && <span className="chip border-ok/40 text-ok">{c.standing}</span>}<span className="mono truncate text-xs text-text/80">{c.source}</span></div>
+              <div className="flex items-center gap-2">{c.standing && <span className="chip border-ok/40 text-ok">{c.standing}</span>}<span className="mono truncate text-xs text-text">{c.source}</span></div>
               <p className="mt-3 text-[15px] leading-relaxed">{c.claim}</p>
               {c.source_passage && <p className="mt-2 whitespace-pre-wrap border-l-2 border-line pl-3 text-xs text-mute">{String(c.source_passage).slice(0, 600)}</p>}
             </div>

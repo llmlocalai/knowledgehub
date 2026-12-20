@@ -18,14 +18,14 @@ function BlockNode({ data, selected }: NodeProps<KNode>) {
   const color = CATEGORY_COLOR[def.category];
   const ring = data.state === "running" ? "ring-2 ring-brand" : data.state === "done" || data.state === "dispatched" ? "ring-1 ring-ok" : data.state === "error" ? "ring-2 ring-bad" : selected ? "ring-1 ring-mute" : "";
   return (
-    <div className={`rounded-lg border border-line bg-panel w-52 overflow-hidden ${ring}`}>
+    <div className={`w-52 overflow-hidden rounded-[12px] border border-line bg-popover text-popover-foreground shadow-sm ${ring}`}>
       {def.inputs.length > 0 && <Handle type="target" position={Position.Left} style={{ background: color, width: 10, height: 10 }} />}
-      <div className="px-2 py-1 text-[10px] uppercase tracking-wide flex items-center gap-1" style={{ background: `${color}33`, color }}>
+      <div className="flex items-center gap-1 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wide" style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color }}>
         {def.category}{def.live && <span className="ml-auto chip" style={{ color, borderColor: color }}>live</span>}
       </div>
       <div className="px-2 py-1.5">
-        <div className="text-[13px] font-medium text-text">{def.label}</div>
-        <div className="text-[10px] text-mute truncate">{def.backing}</div>
+        <div className="text-[13px] font-semibold text-text">{def.label}</div>
+        <div className="truncate font-mono text-[10px] text-mute">{def.backing}</div>
         {data.result && <div className={`text-[11px] mt-1 ${data.state === "error" ? "text-bad" : "text-ok"}`}>{data.result}</div>}
         {data.state === "running" && <div className="text-[11px] mt-1 text-brand pulse">running ...</div>}
       </div>
@@ -104,7 +104,7 @@ function Builder() {
       if (!ready.length) { log("stopped: a cycle or unreachable block"); break; }
       wave++;
       log(`wave ${wave}: ${ready.map(id => blockByKind(nodes.find(n => n.id === id)!.data.kind).label).join(" | ")}`);
-      setEdges(es => es.map(e => (ready.includes(e.target) ? { ...e, animated: true, style: { stroke: "#4f8cff" } } : e)));
+      setEdges(es => es.map(e => (ready.includes(e.target) ? { ...e, animated: true, style: { stroke: "var(--brand)" } } : e)));
       await Promise.all(ready.map(async id => {
         const n = nodes.find(x => x.id === id)!; const def = blockByKind(n.data.kind);
         setNodeData(id, d => ({ ...d, state: "running" }));
@@ -123,7 +123,7 @@ function Builder() {
         }
         done.add(id); pending.delete(id);
       }));
-      setEdges(es => es.map(e => (ready.includes(e.target) ? { ...e, animated: false, style: { stroke: "#2fbf71" } } : e)));
+      setEdges(es => es.map(e => (ready.includes(e.target) ? { ...e, animated: false, style: { stroke: "var(--ok)" } } : e)));
     }
     log("run complete");
     setRunning(false);
@@ -173,14 +173,14 @@ function Builder() {
           <div ref={wrap} className="flex-1 card overflow-hidden" onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
             <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
               onConnect={onConnect} isValidConnection={isValidConnection} onNodeClick={(_, n) => setSelId(n.id)} onPaneClick={() => setSelId(null)}
-              fitView fitViewOptions={{ padding: 0.06 }} minZoom={0.3} forceColorMode="dark"
-              defaultEdgeOptions={{ style: { stroke: "#56688f", strokeWidth: 1.5 } }}>
-              <Background gap={20} color="#1d2740" />
+              fitView fitViewOptions={{ padding: 0.06 }} minZoom={0.3} 
+              defaultEdgeOptions={{ style: { stroke: "var(--accent-2)", strokeWidth: 1.5 } }}>
+              <Background gap={20} color="var(--border)" />
               <Controls />
-              <MiniMap pannable zoomable style={{ width: 140, height: 90 }} nodeColor={n => CATEGORY_COLOR[blockByKind((n.data as NodeData).kind).category]} maskColor="#0b0f17cc" />
+              <MiniMap pannable zoomable style={{ width: 140, height: 90 }} nodeColor={n => CATEGORY_COLOR[blockByKind((n.data as NodeData).kind).category]} maskColor="color-mix(in srgb, var(--background) 75%, transparent)" />
             </ReactFlow>
           </div>
-          <div className="card mono text-xs p-3 h-36 overflow-auto bg-zinc-950 text-zinc-200">
+          <div className="card mono text-xs p-3 h-36 overflow-auto console">
             {trace.length === 0 ? <span className="text-mute">Run trace appears here. Blocks run in waves: every block whose inputs are finished runs in parallel.</span> : trace.map((t, i) => <div key={i}>{t}</div>)}
           </div>
         </div>

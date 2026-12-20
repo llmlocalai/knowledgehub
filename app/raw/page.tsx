@@ -85,9 +85,9 @@ export default function Raw() {
             <div className="flex flex-col">
               {RAW.filter(r => r.path.startsWith(`${d.path}/`)).sort((a, b) => b.bytes - a.bytes).slice(0, 10).map(r => (
                 <div key={r.path} className="group flex items-center gap-2 border-b border-line/30 py-1.5 text-xs last:border-0">
-                  <span className="mono flex-1 truncate text-text/85">{r.path.slice(d.path.length + 1)}</span>
+                  <span className="mono flex-1 truncate text-text">{r.path.slice(d.path.length + 1)}</span>
                   <span className="font-mono tabular-nums text-mute">{num(r.files)} · {gb(r.bytes)}</span>
-                  <button type="button" title="Promote to live (starts extraction on next kb_sync)" className="text-mute opacity-40 transition hover:text-brand group-hover:opacity-100"
+                  <button type="button" title="Promote to live (starts extraction on next kb_sync)" className="text-brand transition hover:text-brand-2"
                     onClick={() => start("promote.raw", `Promote ${r.path}`, { path: r.path }, promote.demo)}>
                     <ArrowUpRight size={14} />
                   </button>

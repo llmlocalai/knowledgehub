@@ -33,16 +33,16 @@ export function Telemetry() {
   ];
   const tape = items.map(([k, v]) => (
     <span key={k} className="flex shrink-0 items-center gap-2 pr-8">
-      <span className="text-mute/70">{k}</span>
-      <span className="text-text/85">{v}</span>
-      <span className="text-line">/</span>
+      <span className="text-mute">{k}</span>
+      <span className="text-text">{v}</span>
+      <span className="text-faint">/</span>
     </span>
   ));
   return (
     <div className="relative flex h-7 items-center overflow-hidden border-b border-line/70 bg-background/60 font-mono text-[10.5px] uppercase tracking-[0.14em] backdrop-blur">
       <div className="z-10 flex h-full shrink-0 items-center gap-3 border-r border-line/70 bg-background/90 px-4">
         <span className={`size-1.5 rounded-full ${bridge.online ? "bg-ok" : "bg-warn"} pulse`} />
-        <span className="text-text/85">{bridge.online ? (bridge.writable ? "LINK UP" : "LINK · READ-ONLY") : "SIM"}</span>
+        <span className="text-text">{bridge.online ? (bridge.writable ? "LINK UP" : "LINK · READ-ONLY") : "SIM"}</span>
         <span className="tabular-nums text-mute">{now ? `${now.toISOString().slice(11, 19)} UTC` : "--:--:-- UTC"}</span>
       </div>
       <div className="flex min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_4%,black_96%,transparent)]">

@@ -8,13 +8,13 @@ export default function PipelineFallback({ stages, selected, onSelect }: { stage
   const W = 1000, pts = stages.map((_, i) => ({ x: 60 + (i * (W - 120)) / (stages.length - 1), y: 190 + Math.sin((i / (stages.length - 1)) * Math.PI * 2) * 40 }));
   return (
     <svg viewBox={`0 0 ${W} 380`} className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid meet">
-      <polyline points={pts.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#ffb27a" strokeOpacity={0.5} strokeWidth={1.5} className="kh-flow" />
+      <polyline points={pts.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--brand)" strokeOpacity={0.7} strokeWidth={1.5} className="kh-flow" />
       {stages.map((s, i) => (
         <g key={s.id} onClick={() => onSelect(s.id)} style={{ cursor: "pointer" }}>
-          <circle cx={pts[i].x} cy={pts[i].y} r={s.id === selected ? 26 : 20} fill="#0a0d14" stroke={C[s.kind]} strokeWidth={s.id === selected ? 2.5 : 1.5} style={{ filter: `drop-shadow(0 0 10px ${C[s.kind]})` }} />
+          <circle cx={pts[i].x} cy={pts[i].y} r={s.id === selected ? 26 : 20} fill="var(--background)" stroke={C[s.kind]} strokeWidth={s.id === selected ? 2.5 : 1.5} style={{ filter: `drop-shadow(0 0 10px ${C[s.kind]})` }} />
           <circle cx={pts[i].x} cy={pts[i].y} r={7} fill={C[s.kind]} />
-          <text x={pts[i].x} y={pts[i].y + 46} textAnchor="middle" className="fill-[#e9edf5] text-[14px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{s.name}</text>
-          <text x={pts[i].x} y={pts[i].y + 62} textAnchor="middle" className="fill-[#707b91] text-[10px]">{s.short}</text>
+          <text x={pts[i].x} y={pts[i].y + 46} textAnchor="middle" className="fill-[var(--foreground)] text-[14px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{s.name}</text>
+          <text x={pts[i].x} y={pts[i].y + 62} textAnchor="middle" className="fill-[var(--foreground)] text-[10px] font-semibold">{s.short}</text>
         </g>
       ))}
     </svg>

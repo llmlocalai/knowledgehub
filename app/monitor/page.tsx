@@ -62,14 +62,14 @@ export default function Monitor() {
           return (
             <Panel key={it.name} delay={i * 0.05} label={it.active ? "In flight" : "Queued"} status={it.active ? "live" : "idle"} bodyClassName="flex flex-col items-center gap-3 py-6">
               <RadialGauge size={168} value={pct} label={`${(pct * 100).toFixed(1)}%`} sub={`${gb(it.bytes)} / ${gb(it.expected ?? 0)}`} color={it.active ? "var(--brand)" : "var(--muted-foreground)"} />
-              <div className="mono w-full truncate text-center text-xs text-text/85" title={it.name}>{it.name}</div>
+              <div className="mono w-full truncate text-center text-xs text-text" title={it.name}>{it.name}</div>
             </Panel>
           );
         })}
         {other.map((it, i) => (
           <Panel key={it.name} delay={(sized.length + i) * 0.05} label="Streaming" status={it.active ? "live" : "idle"} bodyClassName="flex flex-col items-center gap-3 py-6">
             <RadialGauge size={168} value={null} label={gb(it.bytes)} sub="size unknown" color="var(--raw)" />
-            <div className="mono w-full truncate text-center text-xs text-text/85" title={it.name}>{it.name.split("/").pop()}</div>
+            <div className="mono w-full truncate text-center text-xs text-text" title={it.name}>{it.name.split("/").pop()}</div>
           </Panel>
         ))}
       </div>
@@ -89,9 +89,9 @@ export default function Monitor() {
           </div>
         </Panel>
         <Panel label={`logs/${logName}`} code="TAIL -F" status={bridge.online ? "live" : "idle"} flush>
-          <div className="h-[520px] overflow-auto whitespace-pre-wrap bg-zinc-950/80 p-4 font-mono text-[12px] leading-5 text-zinc-300">
+          <div className="h-[520px] overflow-auto whitespace-pre-wrap console p-4 font-mono text-[12px] leading-5">
             {tail.map((l, i) => (
-              <div key={i} className={/FAIL|ERROR|403/.test(l) ? "text-red-400" : /OK|DONE|\+ /.test(l) ? "text-emerald-300/90" : undefined}>{l}</div>
+              <div key={i} className={/FAIL|ERROR|403/.test(l) ? "text-bad" : /OK|DONE|\+ /.test(l) ? "text-ok/90" : undefined}>{l}</div>
             ))}
           </div>
         </Panel>

@@ -5,6 +5,7 @@
 import { Environment, Float, Html, Lightformer, MeshTransmissionMaterial, Sparkles } from "@react-three/drei";
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
+import { useTheme } from "next-themes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
@@ -23,11 +24,11 @@ function useCurve(count: number) {
   }, [count]);
 }
 
-function Path({ curve }: { curve: THREE.CatmullRomCurve3 }) {
+function Path({ curve, light }: { curve: THREE.CatmullRomCurve3; light: boolean }) {
   const geo = useMemo(() => new THREE.TubeGeometry(curve, 400, 0.018, 8, false), [curve]);
   return (
     <mesh geometry={geo}>
-      <meshBasicMaterial color={new THREE.Color("#ffb27a").multiplyScalar(1.2)} transparent opacity={0.55} toneMapped={false} />
+      <meshBasicMaterial color={light ? new THREE.Color("#c2410c") : new THREE.Color("#ffb27a").multiplyScalar(1.2)} transparent opacity={light ? 0.7 : 0.55} toneMapped={false} />
     </mesh>
   );
 }
@@ -199,7 +200,7 @@ function Rig({ focusX }: { focusX: number }) {
   return null;
 }
 
-function Scene({ stages, selected, running, onSelect, reduced }: Props & { reduced: boolean }) {
+function Scene({ stages, selected, running, onSelect, reduced, light }: Props & { reduced: boolean; light: boolean }) {
   const curve = useCurve(stages.length);
   const points = useMemo(() => stages.map((_, i) => curve.getPoint(i / (stages.length - 1))), [curve, stages]);
   const focusX =
@@ -219,9 +220,9 @@ function Scene({ stages, selected, running, onSelect, reduced }: Props & { reduc
   }, []);
   return (
     <>
-      <color attach="background" args={["#0a0d14"]} />
-      <fog attach="fog" args={["#0a0d14", 12, 26]} />
-      <ambientLight intensity={0.25} />
+      <color attach="background" args={[light ? "#f7f5f0" : "#0a0d14"]} />
+      <fog attach="fog" args={[light ? "#f7f5f0" : "#0a0d14", 12, 26]} />
+      <ambientLight intensity={light ? 0.9 : 0.25} />
       <directionalLight position={[4, 6, 5]} intensity={1.2} />
       <pointLight position={[-6, 2, 2]} intensity={12} color="#ff7a45" distance={12} />
       <pointLight position={[6, -1, 2]} intensity={12} color="#8b9cff" distance={12} />
@@ -230,16 +231,16 @@ function Scene({ stages, selected, running, onSelect, reduced }: Props & { reduc
         <Lightformer form="rect" intensity={1} position={[-6, 0, 2]} rotation-y={Math.PI / 2} scale={[6, 2, 1]} color="#c4b5fd" />
         <Lightformer form="ring" intensity={1.2} position={[6, 2, 1]} scale={2} color="#5eead4" />
       </Environment>
-      <Path curve={curve} />
+      <Path curve={curve} light={light} />
       <Flow curve={curve} speed={speed} />
       {stages.map((s, i) => (
         <Stage key={s.id} s={s} position={points[i]} selected={s.id === selected} running={running.includes(s.id)} onSelect={onSelect} labels={labels} />
       ))}
-      {!reduced && <Sparkles count={160} scale={[22, 7, 8]} size={1.6} speed={0.25} opacity={0.5} color="#aab3c5" />}
+      {!reduced && <Sparkles count={160} scale={[22, 7, 8]} size={1.6} speed={0.25} opacity={0.5} color={light ? "#3730a3" : "#e9edf5"} />}
       <Rig focusX={focusX} />
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={1.25} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />
-        <Vignette eskil={false} offset={0.18} darkness={0.85} />
+        <Bloom mipmapBlur intensity={light ? 0.55 : 1.25} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />
+        <Vignette eskil={false} offset={0.18} darkness={light ? 0.25 : 0.85} />
       </EffectComposer>
     </>
   );
@@ -251,6 +252,8 @@ export default function PipelineScene(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
   const [reduced, setReduced] = useState(false);
+  const { resolvedTheme } = useTheme();
+  const light = resolvedTheme === "light";
   useEffect(() => {
     setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const el = wrap.current;
@@ -268,7 +271,7 @@ export default function PipelineScene(props: Props) {
         gl={{ antialias: false, powerPreference: "high-performance" }}
         onPointerMissed={() => (document.body.style.cursor = "")}
       >
-        <Scene {...props} reduced={reduced} />
+        <Scene {...props} reduced={reduced} light={light} />
       </Canvas>
     </div>
   );

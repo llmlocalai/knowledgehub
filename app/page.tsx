@@ -20,7 +20,7 @@ import { Panel } from "@/components/hud/Panel";
 
 const PipelineScene = dynamic(() => import("@/components/three/PipelineScene"), {
   ssr: false,
-  loading: () => <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_center,#141a27,#0a0d14_70%)]" />,
+  loading: () => <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_center,var(--secondary),var(--background)_70%)]" />,
 });
 
 function Tile({ label, value, sub, tone, i }: { label: string; value: React.ReactNode; sub?: string; tone?: string; i: number }) {
@@ -61,7 +61,7 @@ export default function Home() {
 
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-6">
-      <section className="relative h-[560px] overflow-hidden rounded-[24px] border border-white/10 bg-[#0a0d14] shadow-[0_40px_120px_-40px_rgba(255,122,69,.28)]">
+      <section className="relative h-[560px] overflow-hidden rounded-[24px] border border-line bg-background shadow-[0_40px_120px_-40px_color-mix(in_oklch,var(--brand)_35%,transparent)]">
         {gl === false ? (
           <PipelineFallback stages={sceneStages} selected={stageId} onSelect={setStageId} />
         ) : (
@@ -71,18 +71,18 @@ export default function Home() {
         )}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-6">
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
-            <div className="eyebrow text-white/50">MACLLP · Mac Studio M3 Ultra · /Volumes/AI_DATA</div>
-            <h1 className="mt-2 text-3xl text-white">
+            <div className="eyebrow">MACLLP · Mac Studio M3 Ultra · /Volumes/AI_DATA</div>
+            <h1 className="mt-2 text-3xl">
               Knowledge <span className="text-accent-grad">pipeline</span>
             </h1>
-            <p className="mt-2 max-w-md text-sm text-white/60">From 84 public sources to cited answers. Every stage is a real script on the Mac. Pick one and run it.</p>
+            <p className="mt-2 max-w-md text-[15px] font-medium text-text">From 84 public sources to cited answers. Every stage is a real script on the Mac. Pick one and run it.</p>
           </motion.div>
-          <div className="glass flex items-center gap-2 rounded-full px-3 py-1.5 text-xs text-white/80">
+          <div className="glass flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold text-text">
             <span className={`size-2 rounded-full ${bridge.online ? "bg-ok shadow-[0_0_12px_var(--ok)]" : "bg-warn shadow-[0_0_12px_var(--warn)]"}`} />
             {bridge.online ? (bridge.writable ? "Live: Mac bridge" : "Live · read-only") : "Demo mode"}
           </div>
         </div>
-        <div className="pointer-events-none absolute bottom-[132px] left-6 flex items-center gap-1.5 text-[11px] text-white/40">
+        <div className="pointer-events-none absolute bottom-[132px] left-6 flex items-center gap-1.5 text-[11px] font-semibold text-text">
           <MousePointerClick className="size-3.5" /> click a stage · move to orbit
         </div>
         <motion.div
@@ -90,19 +90,19 @@ export default function Home() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="glass absolute inset-x-4 bottom-4 grid gap-4 rounded-xl p-4 text-white lg:grid-cols-[1fr_auto]"
+          className="glass absolute inset-x-4 bottom-4 grid gap-4 rounded-xl p-4 text-text lg:grid-cols-[1fr_auto]"
         >
           <div className="min-w-0 text-sm">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-white/50">{String(stage.n).padStart(2, "0")}</span>
+              <span className="font-mono text-xs font-bold text-brand">{String(stage.n).padStart(2, "0")}</span>
               <span className="font-semibold">{stage.name}</span>
-              <span className="rounded-full border border-white/15 px-2 py-0.5 text-[10px] uppercase tracking-wide text-white/60">{stage.action ? "trigger" : "automatic"}</span>
+              <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-text">{stage.action ? "trigger" : "automatic"}</span>
               <Link href="/pipeline" className="pointer-events-auto ml-auto flex items-center gap-1 text-xs text-brand-2 hover:underline">stage detail <ArrowRight size={12} /></Link>
             </div>
-            <p className="mt-1 line-clamp-2 text-white/70">{stage.what}</p>
-            <div className="mt-1.5 truncate font-mono text-[11px] text-white/45">{stage.runsOn}</div>
+            <p className="mt-1 line-clamp-2 text-text">{stage.what}</p>
+            <div className="mt-1.5 truncate font-mono text-[11px] text-text">{stage.runsOn}</div>
           </div>
-          <div className="min-w-64 [&_.btn]:border-white/15 [&_.btn]:bg-white/10 [&_.btn]:text-white [&_label]:text-white/60 [&_select]:border-white/15 [&_select]:bg-white/5 [&_input]:border-white/15 [&_input]:bg-white/5 [&_.chip]:border-white/15 [&_.chip]:text-white/60">
+          <div className="min-w-64">
             <StageTrigger stage={stage} onStarted={setSel} compact />
           </div>
         </motion.div>

@@ -80,69 +80,71 @@
 :root {
   --radius: 16px;
   --background: #f7f5f0;
-  --foreground: #191714;
-  --card: #ffffffb3;
-  --card-foreground: #191714;
+  --foreground: #0b0a08;
+  --card: #ffffffd9;
+  --card-foreground: #0b0a08;
   --popover: #ffffff;
-  --popover-foreground: #191714;
-  --primary: #d9541f;
+  --popover-foreground: #0b0a08;
+  --primary: #c2410c;
   --primary-foreground: #ffffff;
   --secondary: #efece5;
-  --secondary-foreground: #191714;
+  --secondary-foreground: #0b0a08;
   --muted: #efece5;
-  --muted-foreground: #4f4a42;
-  --text-3: #8a8378;
+  --muted-foreground: #14120e;
+  --text-3: #3730a3;
   --accent: #e7e3da;
-  --accent-foreground: #191714;
-  --destructive: #d7364f;
-  --border: #1816121a;
-  --input: #18161233;
+  --accent-foreground: #0b0a08;
+  --destructive: #be123c;
+  --border: #18161226;
+  --input: #1816124d;
   --ring: #d9541f80;
-  --chart-1: #d9541f;
-  --chart-2: #0e7fb8;
-  --chart-3: #7c4ddb;
-  --chart-4: #0f9d63;
-  --chart-5: #b7791f;
+  --chart-1: #9a3412;
+  --chart-2: #075985;
+  --chart-3: #5b21b6;
+  --chart-4: #065f46;
+  --chart-5: #854d0e;
   --sidebar: #efece5;
-  --sidebar-foreground: #191714;
+  --sidebar-foreground: #0b0a08;
   --sidebar-primary: #d9541f;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e7e3da;
-  --sidebar-accent-foreground: #191714;
+  --sidebar-accent-foreground: #0b0a08;
   --sidebar-border: #1816121a;
   --sidebar-ring: #d9541f80;
-  --brand: #d9541f;
-  --brand-2: #b4581f;
-  --accent-2: #4f5bd5;
-  --ok: #0f9d63;
-  --warn: #b7791f;
-  --bad: #d7364f;
-  --raw: #7c4ddb;
-  --code-bg: #1b1a17;
-  --code-text: #ece7dd;
+  --brand: #c2410c;
+  --brand-2: #9a3412;
+  --accent-2: #3730a3;
+  --ok: #047857;
+  --warn: #a16207;
+  --bad: #be123c;
+  --raw: #6d28d9;
+  --code-bg: #ffffff;
+  --code-text: #0b0a08;
+  --glass: #ffffffe0;
+  --label-shadow: none;
   --shadow-sm: 0 4px 14px -8px #281e0a40;
 }
 
 /* Dark (reference default) */
 .dark {
   --background: #0a0d14;
-  --foreground: #e9edf5;
-  --card: #ffffff09;
-  --card-foreground: #e9edf5;
+  --foreground: #ffffff;
+  --card: #ffffff0b;
+  --card-foreground: #ffffff;
   --popover: #121826;
-  --popover-foreground: #e9edf5;
+  --popover-foreground: #ffffff;
   --primary: #ff7a45;
   --primary-foreground: #1a0c04;
   --secondary: #141a27;
-  --secondary-foreground: #e9edf5;
+  --secondary-foreground: #ffffff;
   --muted: #141a27;
-  --muted-foreground: #aab3c5;
-  --text-3: #707b91;
+  --muted-foreground: #f1f4fb;
+  --text-3: #b9c4ff;
   --accent: #ffffff11;
-  --accent-foreground: #e9edf5;
+  --accent-foreground: #ffffff;
   --destructive: #ff6b81;
-  --border: #ffffff14;
-  --input: #ffffff29;
+  --border: #ffffff1f;
+  --input: #ffffff33;
   --ring: #ff7a4580;
   --chart-1: #ff7a45;
   --chart-2: #38bdf8;
@@ -150,11 +152,11 @@
   --chart-4: #34d399;
   --chart-5: #fbbf24;
   --sidebar: #0f131d;
-  --sidebar-foreground: #e9edf5;
+  --sidebar-foreground: #ffffff;
   --sidebar-primary: #ff7a45;
   --sidebar-primary-foreground: #1a0c04;
   --sidebar-accent: #ffffff0d;
-  --sidebar-accent-foreground: #e9edf5;
+  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #ffffff14;
   --sidebar-ring: #ff7a4580;
   --brand: #ff7a45;
@@ -165,7 +167,9 @@
   --bad: #ff6b81;
   --raw: #a78bfa;
   --code-bg: #070a11;
-  --code-text: #dfe6f3;
+  --code-text: #ffffff;
+  --glass: #0a0d14d9;
+  --label-shadow: 0 1px 8px rgb(0 0 0 / .85);
   --shadow-sm: 0 4px 14px -6px #00000080;
 }
 
@@ -187,12 +191,13 @@
   /* Section label: reference h4 (JetBrains Mono 11.2px, 700, .12em, uppercase, text-3) */
   .hud-label { font-family: var(--font-mono); font-size: 11.2px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); line-height: 1.2; }
   /* Eyebrow: reference .eyebrow (12.16px mono, uppercase, text-3) */
-  .eyebrow { font-family: var(--font-mono); font-size: 12.16px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+  .eyebrow { font-family: var(--font-mono); font-size: 12.16px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
   /* Lede: reference .lede (19.52px / 1.6, text-2) */
   .lede { font-size: 19.52px; line-height: 1.6; color: var(--muted-foreground); }
   .text-accent-grad { background: linear-gradient(120deg, var(--brand) 0%, var(--brand-2) 45%, var(--accent-2) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .text-gradient { background: linear-gradient(120deg, var(--brand), var(--brand-2) 45%, var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .glass { background: color-mix(in oklch, #0a0d14 62%, transparent); backdrop-filter: blur(18px) saturate(140%); border: 1px solid #ffffff17; }
+  .glass { background: var(--glass); backdrop-filter: blur(18px) saturate(140%); border: 1px solid var(--border); color: var(--foreground); }
+  .console { background: var(--code-bg); color: var(--code-text); }
 
   /* Card: reference .card (surface, 1px border, 16px radius, soft shadow) + cursor spotlight */
   .card {
@@ -220,10 +225,10 @@
   .btn:hover { border-color: color-mix(in oklch, var(--brand) 55%, transparent); background: #ffffff11; }
   .btn:active { transform: translateY(1px); }
   .btn:disabled { pointer-events: none; opacity: .5; }
-  .btn-primary { border-color: transparent; color: #1a0c04; background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 60%, var(--brand-2))); box-shadow: 0 10px 28px -12px var(--brand); }
+  .btn-primary { border-color: transparent; color: var(--primary-foreground); background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 60%, var(--brand-2))); box-shadow: 0 10px 28px -12px var(--brand); }
   .btn-primary:hover { border-color: transparent; filter: brightness(1.06); background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 60%, var(--brand-2))); }
-  .chip { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--border); padding: .12rem .55rem; font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); line-height: 1.4; }
-  .field { @apply rounded-[12px] border border-line bg-background/60 px-3 py-2 text-sm text-text outline-none transition-colors placeholder:text-faint focus:border-brand/70 focus:ring-2 focus:ring-brand/20; }
+  .chip { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--border); padding: .12rem .55rem; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--foreground); line-height: 1.4; }
+  .field { @apply rounded-[12px] border border-line bg-background/60 px-3 py-2 text-sm text-text outline-none transition-colors placeholder:text-mute focus:border-brand/70 focus:ring-2 focus:ring-brand/20; }
 }
 
 .react-flow__node { font-size: 12px; }
@@ -257,9 +262,9 @@
 @keyframes dash { to { stroke-dashoffset: -40 } }
 .kh-flow { stroke-dasharray: 4 8; animation: dash 1.2s linear infinite; }
 
-.kh-stage-label { display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; font-family: var(--font-sans); color: rgb(233 237 245 / .75); transition: color .3s, transform .3s; text-shadow: 0 1px 8px rgb(0 0 0 / .8); user-select: none; }
-.kh-stage-label.is-selected { color: #fff; transform: scale(1.08); }
-.kh-stage-n { font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; opacity: .6; }
+.kh-stage-label { display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; font-family: var(--font-sans); color: var(--foreground); transition: color .3s, transform .3s; text-shadow: var(--label-shadow); user-select: none; }
+.kh-stage-label.is-selected { color: var(--brand); transform: scale(1.08); }
+.kh-stage-n { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--text-3); }
 .kh-stage-name { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
-.kh-stage-short { font-size: 10.5px; opacity: .6; }
+.kh-stage-short { font-size: 10.5px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .kh-marquee, .kh-logo::after, .kh-flow { animation: none; } }
