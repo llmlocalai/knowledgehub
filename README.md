@@ -1,1 +1,45 @@
-# knowledgehub
+# KnowledgeHub
+
+The command center for the MACLLP local AI stack on the Mac Studio (`/Volumes/AI_DATA`).
+One front end for every AI preparation step: collection, the raw store, promotion, extraction,
+embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-style agent flows.
+
+## Pages
+
+| Page | What it does |
+|---|---|
+| Command center | Live totals (raw store, live bank, sources, atoms), the 9-stage pipeline map, a trigger for the selected stage, download jobs, run console |
+| Knowledge pipeline | Each stage with what it runs, its output, its guard rule and its trigger |
+| Sources | The 84-source collector registry with health, files and last run; run any source |
+| Raw store | Raw files by domain and folder; promote a folder to live (starts extraction on the next kb_sync) |
+| Agent builder | Drag blocks onto a canvas, connect typed ports, run the flow in waves. Templates: CVN 79 cost capture loop, grounded FM answer, new source to served knowledge, ask to tested script |
+| Harness | The nine ask2script stages; write a spec from an ask, approve a run to build and verify |
+| Runs | Every trigger with its full log (local storage) |
+| Architecture | How a click becomes a job, and the guard at each hop |
+
+## Modes
+
+* **Demo** (default): no bridge configured. Triggers play simulations built from the real stage logs over the real catalog snapshot (`lib/snapshot.json`).
+* **Live**: `BRIDGE_URL`, `BRIDGE_TOKEN` and `HUB_PASS` set on Vercel and the bridge reachable. Triggers start real jobs on the Mac; the console polls the job log.
+
+## Security
+
+* The browser never holds the bridge token. `/api/bridge/*` adds it server-side and forwards 6 routes only.
+* Live POSTs are refused unless `HUB_PASS` is set; `HUB_PASS` turns on HTTP Basic auth for the whole hub.
+* The bridge (`bridge/knowledgehub_bridge.py`) listens on 127.0.0.1, checks a bearer token in constant time, and runs only whitelisted actions as fixed argv lists (no shell). Parameters are validated: source ids against `sources.json` (manual-only refused), raw paths against `^\d\d-...` with no `..`, run ids against the harness pattern, kb_sync minutes clamped to 1-120, at most 3 jobs at once.
+* Promote copies, never moves, and never overwrites.
+
+## Go live
+
+1. On the Mac, copy `bridge/` to `/Volumes/AI_DATA/apps/knowledgehub-bridge/` (already done if this came from the MACLLP session) and double-click `Start-KnowledgeHub-Bridge.command`. It creates `bridge.env` with a random token, starts the bridge on :8790 and opens Tailscale Funnel on :10000.
+2. In Vercel, project `knowledgehub`, add env vars `BRIDGE_URL` (the Funnel URL), `BRIDGE_TOKEN` (from `bridge.env`) and `HUB_PASS`, then redeploy.
+
+## Develop
+
+```
+npm install
+npm run dev        # demo mode
+npm run build
+```
+
+Refresh the catalog snapshot from the Mac by regenerating `lib/snapshot.json` (sources, raw and live inventory).

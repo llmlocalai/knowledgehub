@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""knowledgehub_bridge.py - the Mac side of KnowledgeHub. Stdlib only.
+
+Listens on 127.0.0.1:8790 (expose it with Tailscale Funnel). Every request needs
+`Authorization: Bearer <KH_BRIDGE_TOKEN>`. Only the actions in ACTIONS can run, each as a
+fixed argv list (no shell). Parameters are validated before they reach argv.
+
+  GET  /health            bridge + host status
+  GET  /inventory         raw and live file counts by domain (cached 5 min)
+  GET  /sources           collector registry with per-source health
+  GET  /jobs/<id>         status + last 200 log lines
+  GET  /logs/<name>       tail of a known log (gap, statute, usaspending, collector, sam, large)
+  POST /jobs              {"action": "...", "params": {...}} -> {"id": ...}
+"""
+from __future__ import annotations
+
+import hmac, json, os, re, shutil, subprocess, sys, threading, time, uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
+BANK = AI / "knowledge-bank/DOD-FM-Knowledge-Bank"
+RAW = BANK / "_raw"
+COLL = BANK / "_collector"
+AGENT = AI / "apps/agent-server"
+HARNESS = AI / "apps/harness"
+VENV_PY = AGENT / "venv/bin/python3"
+PY = str(VENV_PY) if VENV_PY.exists() else "/usr/bin/python3"
+SYS_PY = "/usr/bin/python3"
+JOBLOG = AI / "logs/hub-jobs"
+TOKEN = os.environ.get("KH_BRIDGE_TOKEN", "")
+PORT = int(os.environ.get("KH_BRIDGE_PORT", "8790"))
+MAX_RUNNING = 3
+
+LOGS = {
+    "gap": AI / "logs/gap-download-20261219.log",
+    "statute": AI / "logs/statute-cars-tfm-download-20261219.log",
+    "remaining": AI / "logs/remaining-download-20261219.log",
+    "usaspending": AI / "logs/usaspending-backfill-raw.log",
+    "database": AI / "logs/usaspending-database-download.log",
+    "collector": AI / "logs/collector.log",
+    "sam": AI / "logs/sam-collect.log",
+    "large": AI / "logs/fetch-large.log",
+    "daily": AI / "logs/daily-cycle.log",
+}
+
+JOBS: dict[str, dict] = {}
+LOCK = threading.Lock()
+
+
+def sources() -> list[dict]:
+    s = json.loads((COLL / "sources.json").read_text())
+    try:
+        st = json.loads((COLL / "state.json").read_text()).get("sources", {})
+    except Exception:
+        st = {}
+    out = []
+    for x in s["sources"]:
+        h = st.get(x["id"], {})
+        out.append({"id": x["id"], "title": x["title"], "dest": x["dest"], "method": x["method"], "cadence": x.get("cadence"),
+                    "manual": bool(x.get("manual_only")), "raw": x["dest"].startswith("_raw/"), "health": h.get("health"),
+                    "last_run": h.get("last_run"), "total_files": h.get("total_files")})
+    return out
+
+
+_inv_cache: dict = {"t": 0, "v": None}
+
+
+def inventory() -> dict:
+    if time.time() - _inv_cache["t"] < 300 and _inv_cache["v"]:
+        return _inv_cache["v"]
+    def walk(root: Path, depth: int):
+        acc: dict[str, list[int]] = {}
+        for d, dn, fn in os.walk(root):
+            dn[:] = [x for x in dn if not x.startswith(".") and x not in ("_collector", "__pycache__", "hermesagentwork", "_archive", "_raw")]
+            rel = Path(d).relative_to(root).parts
+            if not rel:
+                continue
+            k = "/".join(rel[:depth])
+            for f in fn:
+                if f.startswith("."):
+                    continue
+                try:
+                    a = acc.setdefault(k, [0, 0]); a[0] += 1; a[1] += os.path.getsize(os.path.join(d, f))
+                except OSError:
+                    pass
+        return [{"path": k, "files": v[0], "bytes": v[1]} for k, v in sorted(acc.items())]
+    v = {"raw": walk(RAW, 2), "live": walk(BANK, 1), "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    _inv_cache.update(t=time.time(), v=v)
+    return v
+
+
+# ---------------------------------------------------------------- actions
+class Bad(Exception):
+    pass
+
+
+def _source_id(p):
+    sid = str(p.get("source", ""))
+    ok = {s["id"]: s for s in sources()}
+    if sid not in ok:
+        raise Bad("unknown source id")
+    if ok[sid]["manual"]:
+        raise Bad("that source is manual_only")
+    return sid
+
+
+def _minutes(p):
+    try:
+        m = float(p.get("minutes", 10))
+    except Exception:
+        raise Bad("minutes must be a number")
+    return str(max(1, min(120, m)))
+
+
+def _ask(p):
+    a = str(p.get("ask", "")).strip()
+    if not 10 <= len(a) <= 2000:
+        raise Bad("ask must be 10-2000 characters")
+    return a
+
+
+def _run_id(p):
+    r = str(p.get("run", ""))
+    if not re.fullmatch(r"\d{8}-\d{6}-[a-z0-9-]{1,80}", r):
+        raise Bad("bad run id")
+    return r
+
+
+def _raw_path(p):
+    rel = str(p.get("path", "")).strip("/")
+    if not re.fullmatch(r"\d\d-[A-Za-z0-9-]+(/[A-Za-z0-9._ ()-]+)*", rel) or ".." in rel:
+        raise Bad("path must be a raw domain path like 01-Regulations/Treasury-CARS")
+    src = RAW / rel
+    if not src.exists():
+        raise Bad("raw path not found")
+    return rel
+
+
+USA_FYS = [a for fy in range(2008, 2021) for a in ("--fy", str(fy))]
+
+ACTIONS = {
+    "collect.source": lambda p: ([SYS_PY, str(COLL / "collect.py"), "--only", _source_id(p), "--force"], BANK),
+    "collect.daily": lambda p: ([SYS_PY, str(COLL / "collect.py"), "--cadence", "daily"], BANK),
+    "fetch.large": lambda p: ([SYS_PY, str(COLL / "fetch_large.py")], BANK),
+    "sam.collect": lambda p: ([SYS_PY, str(COLL / "sam_collect.py")], BANK),
+    "usaspending.backfill": lambda p: ([SYS_PY, str(BANK / "usaspending_collect.py"), "--base", str(RAW / "04-Reference-Data/USAspending"), "--only", "awards", *USA_FYS], BANK),
+    "kb.sync": lambda p: ([PY, str(AGENT / "kb_sync.py"), "--max-minutes", _minutes(p)], AGENT),
+    "eval.quiz": lambda p: ([PY, str(AGENT / "nightly/agent_quiz.py"), "--write"], AGENT),
+    "harness.ask": lambda p: ([PY, str(HARNESS / "ask2script.py"), "--ask", _ask(p)], HARNESS),
+    "harness.approve": lambda p: ([PY, str(HARNESS / "ask2script.py"), "--run", _run_id(p), "--approve"], HARNESS),
+    # internal (run in a thread, logged like the others)
+    "raw.inventory": "internal",
+    "promote.raw": "internal",
+}
+
+
+def _internal(job, action, params, log):
+    if action == "raw.inventory":
+        _inv_cache["t"] = 0
+        v = inventory()
+        for r in v["raw"]:
+            log.write(f"{r['path']:70s} {r['files']:8d} files {r['bytes']/1e9:8.2f} GB\n")
+        return 0
+    if action == "promote.raw":
+        rel = _raw_path(params)
+        src, dst = RAW / rel, BANK / rel
+        n = skipped = 0
+        items = [src] if src.is_file() else [Path(d) / f for d, _, fs in os.walk(src) for f in fs if not f.startswith(".")]
+        for f in items:
+            target = dst if src.is_file() else dst / f.relative_to(src)
+            if target.exists():
+                skipped += 1
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, target)
+            n += 1
+            if n % 100 == 0:
+                log.write(f"  copied {n}\n"); log.flush()
+        log.write(f"promoted {rel}: copied {n}, skipped {skipped} already present. Next kb_sync will extract them.\n")
+        return 0
+    return 1
+
+
+def start_job(action: str, params: dict) -> dict:
+    if action not in ACTIONS:
+        raise Bad("action not allowed")
+    with LOCK:
+        if sum(1 for j in JOBS.values() if j["status"] == "running") >= MAX_RUNNING:
+            raise Bad(f"{MAX_RUNNING} jobs already running")
+    jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+    JOBLOG.mkdir(parents=True, exist_ok=True)
+    path = JOBLOG / f"{jid}.log"
+    spec = ACTIONS[action]
+    job = {"id": jid, "action": action, "params": params, "status": "running", "started": time.time(), "log": str(path), "rc": None}
+    if spec == "internal":
+        _internal_check = {"promote.raw": _raw_path}.get(action)
+        if _internal_check:
+            _internal_check(params)
+        job["cmd"] = action
+        def runner():
+            with open(path, "w") as log:
+                try:
+                    rc = _internal(job, action, params, log)
+                except Exception as e:  # noqa: BLE001
+                    log.write(f"ERROR {e}\n"); rc = 1
+            job.update(status="done" if rc == 0 else "failed", rc=rc, finished=time.time())
+        threading.Thread(target=runner, daemon=True).start()
+    else:
+        argv, cwd = spec(params)
+        job["cmd"] = " ".join(a if len(a) < 80 else a[:77] + "..." for a in argv[1:])
+        log = open(path, "w")
+        proc = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                env={**os.environ, "PYTHONUNBUFFERED": "1"})
+        def waiter():
+            rc = proc.wait(); log.close()
+            job.update(status="done" if rc == 0 else "failed", rc=rc, finished=time.time())
+        threading.Thread(target=waiter, daemon=True).start()
+    with LOCK:
+        JOBS[jid] = job
+    return job
+
+
+def tail(path: Path, n: int = 200) -> list[str]:
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2); size = f.tell(); f.seek(max(0, size - 64000))
+            return [l.replace("\r", "") for l in f.read().decode("utf-8", "replace").splitlines()[-n:]]
+    except OSError:
+        return []
+
+
+class H(BaseHTTPRequestHandler):
+    server_version = "KnowledgeHubBridge/1.0"
+
+    def _send(self, code, obj):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
+        self.end_headers(); self.wfile.write(b)
+
+    def _auth(self):
+        h = self.headers.get("Authorization", "")
+        return bool(TOKEN) and hmac.compare_digest(h, f"Bearer {TOKEN}")
+
+    def log_message(self, fmt, *a):
+        sys.stderr.write("%s %s\n" % (time.strftime("%H:%M:%S"), fmt % a))
+
+    def do_GET(self):
+        if not self._auth():
+            return self._send(401, {"error": "unauthorized"})
+        p = self.path.split("?")[0].strip("/")
+        try:
+            if p == "health":
+                du = shutil.disk_usage(AI)
+                return self._send(200, {"ok": True, "host": os.uname().nodename, "ai_data_free_gb": round(du.free / 1e9),
+                                        "running": [j["action"] for j in JOBS.values() if j["status"] == "running"]})
+            if p == "inventory":
+                return self._send(200, inventory())
+            if p == "sources":
+                return self._send(200, {"sources": sources()})
+            m = re.fullmatch(r"jobs/([a-z0-9-]{4,40})", p)
+            if m:
+                j = JOBS.get(m.group(1))
+                if not j:
+                    return self._send(404, {"error": "no such job"})
+                return self._send(200, {**{k: v for k, v in j.items() if k != "log"}, "tail": tail(Path(j["log"]))})
+            m = re.fullmatch(r"logs/([a-z0-9-]{2,40})", p)
+            if m and m.group(1) in LOGS:
+                return self._send(200, {"name": m.group(1), "tail": tail(LOGS[m.group(1)])})
+            return self._send(404, {"error": "not found"})
+        except Exception as e:  # noqa: BLE001
+            return self._send(500, {"error": str(e)})
+
+    def do_POST(self):
+        if not self._auth():
+            return self._send(401, {"error": "unauthorized"})
+        if self.path.strip("/") != "jobs":
+            return self._send(404, {"error": "not found"})
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if n > 20000:
+                return self._send(413, {"error": "too large"})
+            body = json.loads(self.rfile.read(n) or b"{}")
+            j = start_job(str(body.get("action", "")), dict(body.get("params") or {}))
+            return self._send(200, {"id": j["id"], "cmd": j["cmd"], "status": j["status"]})
+        except Bad as e:
+            return self._send(400, {"error": str(e)})
+        except Exception as e:  # noqa: BLE001
+            return self._send(500, {"error": str(e)})
+
+
+if __name__ == "__main__":
+    if len(TOKEN) < 24:
+        sys.exit("KH_BRIDGE_TOKEN missing or shorter than 24 characters")
+    print(f"KnowledgeHub bridge on 127.0.0.1:{PORT}  AI_DATA={AI}  python={PY}")
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
