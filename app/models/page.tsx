@@ -28,6 +28,7 @@ const DEMO: Models = {
 export default function Models() {
   const live = useBridge<Models>("models", 10000);
   const d = live.data ?? DEMO;
+  const off = !!d.ollama.installed_error;
   const loaded = d.ollama.loaded ?? [];
   const used = loaded.reduce((a, m) => a + (m.vram ?? m.size ?? 0), 0);
   const installed = d.ollama.installed ?? [];
@@ -35,9 +36,12 @@ export default function Models() {
     <div className="page">
       <PageHeader section="System / Models" title="The models that" accent="do the work"
         description={`Every model runs on the Mac Studio. Ollama may hold ${gb(CEILING)} of its ${gb(RAM)}. ${live.data ? "Read from the Mac now." : "The Mac is not connected, so this is the last known set."}`}
-        meta={[["Installed", installed.length], ["Loaded", loaded.length], ["Memory in use", gb(used)]]} />
+        meta={[["Installed", off ? "not known" : installed.length], ["Loaded", loaded.length], ["Memory in use", gb(used)]]} />
+      {off && (
+        <p className="card border-l-[9px] !border-l-[var(--bad)] p-4" role="alert"><b>The models are off.</b> The Mac answers, but Ollama does not. Open <b>Start AI Local Server</b> on the Mac's desktop, then wait a minute. No mission can run until then.</p>
+      )}
       <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-        <Panel label="Memory" status={used > CEILING ? "bad" : "ok"} bodyClassName="flex flex-col items-center gap-4">
+        <Panel label="Memory" status={off || used > CEILING ? "bad" : "ok"} bodyClassName="flex flex-col items-center gap-4">
           <RadialGauge size={210} value={used / RAM} marker={CEILING / RAM} label={gb(used)} sub={`of ${gb(RAM)}. The red mark is the ${gb(CEILING)} limit.`} />
           <ul className="grid w-full gap-1.5 text-sm">
             {loaded.map(m => <li key={m.name} className="flex gap-3"><span className="mono min-w-0 flex-1 break-words text-xs">{m.name}</span><span>{gb(m.vram ?? m.size ?? 0)}</span></li>)}

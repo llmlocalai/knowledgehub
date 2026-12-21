@@ -22,6 +22,8 @@ export function SiteHeader() {
   const flows = useBridge<{ flows: Flow[] }>("flows", 15000).data?.flows ?? [];
   const runs = useBridge<{ runs: Run[] }>("runs", 15000).data?.runs ?? [];
   const waiting = flows.filter(f => f.status === "waiting").length + runs.filter(r => r.status === "awaiting_approval" && !r.flow).length;
+  const models = useBridge<{ ollama?: { installed_error?: string } }>("models", 30000).data;
+  const asleep = mode.live && !!models?.ollama?.installed_error;
   useEffect(() => {
     setReady(true);
     const el = ref.current;
@@ -58,7 +60,7 @@ export function SiteHeader() {
         <Link className="btn" {...tab(HELP.href)}>{HELP.label}</Link>
       </nav>
       <div className="kh-tools">
-        <span className="kh-mode" style={{ color: mode.live ? "var(--ok)" : "var(--mag)" }} title={bridge.detail}>{mode.label}</span>
+        <Link href="/models" className="kh-mode" style={{ color: asleep ? "var(--bad)" : mode.live ? "var(--ok)" : "var(--mag)" }} title={asleep ? "The Mac is connected. Its model server is off." : bridge.detail}>{asleep ? "Live, models off" : mode.label}</Link>
         <button type="button" className="btn" aria-label="Search or run a command" title="Search or run a command (⌘K)" onClick={() => window.dispatchEvent(new Event("kh:palette"))}><Search size={14} /></button>
         <button type="button" className="btn" onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? "Light" : "Dark"}</button>
         {bridge.login && <form method="post" action="/logout"><button type="submit" className="btn">Sign out</button></form>}
