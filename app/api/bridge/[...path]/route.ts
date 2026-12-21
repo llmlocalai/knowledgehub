@@ -15,7 +15,7 @@ async function forward(req: NextRequest, path: string[]) {
   const base = process.env.BRIDGE_URL;
   const token = process.env.BRIDGE_TOKEN;
   if (!base || !token) {
-    return NextResponse.json({ ok: false, mode: "demo", writable: false, detail: "BRIDGE_URL / BRIDGE_TOKEN not set: demo mode" }, { status: sub === "health" ? 200 : 503 });
+    return NextResponse.json({ ok: false, mode: "demo", writable: false, login: !!process.env.HUB_PASS, detail: "BRIDGE_URL / BRIDGE_TOKEN not set: demo mode" }, { status: sub === "health" ? 200 : 503 });
   }
   if (req.method === "POST" && !POST_OK.some(r => r.test(sub))) return NextResponse.json({ error: "method not allowed" }, { status: 405 });
   // The browser sends the saved password with every request, so another site must not be able to post on the owner's behalf.
@@ -39,13 +39,13 @@ async function forward(req: NextRequest, path: string[]) {
     if (sub === "health" && r.ok) {
       // Tell the browser whether live triggers are allowed on this deployment.
       try {
-        return NextResponse.json({ ...JSON.parse(text), writable: !!process.env.HUB_PASS });
+        return NextResponse.json({ ...JSON.parse(text), writable: !!process.env.HUB_PASS, login: !!process.env.HUB_PASS });
       } catch {}
     }
     return new NextResponse(text, { status: r.status, headers: { "Content-Type": "application/json" } });
   } catch (e) {
     const why = ctrl.signal.aborted ? "timed out" : String(e);
-    return NextResponse.json({ ok: false, mode: "offline", writable: false, error: `bridge unreachable: ${why}`, detail: `bridge unreachable: ${why}` }, { status: sub === "health" ? 200 : 502 });
+    return NextResponse.json({ ok: false, mode: "offline", writable: false, login: !!process.env.HUB_PASS, error: `bridge unreachable: ${why}`, detail: `bridge unreachable: ${why}` }, { status: sub === "health" ? 200 : 502 });
   } finally {
     clearTimeout(t);
   }

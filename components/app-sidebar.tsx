@@ -1,5 +1,5 @@
 "use client";
-import { Activity, BrainCircuit } from "lucide-react";
+import { Activity, BrainCircuit, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -65,6 +65,13 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
+          {bridge.login && (
+            <SidebarMenuItem>
+              <form method="post" action="/logout">
+                <SidebarMenuButton type="submit" tooltip="Sign out"><LogOut /><span>Sign out</span></SidebarMenuButton>
+              </form>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" tooltip={bridge.online ? "Live: Mac bridge" : "Demo mode"} className="cursor-default">
               <Activity className={bridge.online ? "text-ok" : "text-warn"} />

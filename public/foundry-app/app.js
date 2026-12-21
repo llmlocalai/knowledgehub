@@ -19,10 +19,11 @@ const fits = k => SOCKETS.filter(s => !D.placed[s.id] && spare(k).in.includes(s.
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {} };
 
 // ---------- the bridge
-async function api(path, body) { const r = await fetch("/api/bridge/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" }); let j; try { j = await r.json(); } catch { throw new Error("The bridge gave no answer."); } if (!r.ok) throw new Error(j.error ? j.error[0].toUpperCase() + j.error.slice(1) + "." : `The bridge answered ${r.status}.`); return j; }
+async function api(path, body) { const r = await fetch("/api/bridge/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" }); let j; try { j = await r.json(); } catch { throw new Error("The bridge gave no answer."); } if (r.status === 401 && j.signin) top.location = "/login"; if (!r.ok) throw new Error(j.error ? j.error[0].toUpperCase() + j.error.slice(1) + "." : `The bridge answered ${r.status}.`); return j; }
 async function health() {
   let h = null; try { h = await api("health"); } catch {} const was = L.on; L.health = h; L.on = !!(h?.ok && h.flows); L.write = L.on && h.writable !== false;
   $("mode").textContent = L.on ? (L.write ? "Live on the Mac" : "Live, read only") : h?.ok ? "Bridge needs the update" : "Rehearsal"; $("mode").style.color = L.on ? "var(--ok)" : "var(--mag)";
+  $("out").hidden = !h?.login;
   if (L.on) { await lists2(); if (!was) { for (const x of [...BLOCKS, ...SPARES, ...LOOPS]) if (x.state === "new") x.state = "wired"; LAB.new = "Has a button"; try { L.sources = (await api("sources")).sources; } catch {} const f = L.flows.find(f => ["running", "waiting", "paused"].includes(f.status)); if (f && !L.flow) follow(f.id); refresh(); } }
 }
 async function lists2() { const g = async (k, p, f) => { try { L[k] = f(await api(p)); } catch {} }; await Promise.all([g("flows", "flows", x => x.flows), g("runs", "runs", x => x.runs), g("scores", "scores", x => x), g("models", "models", x => x), g("lab", "lab", x => x)]); if (L.lab) SOL = L.lab.solutions; const n = L.flows.filter(f => f.status === "waiting").length + loose().length; $("nWait").textContent = n ? `(${n})` : ""; if (["missions", "solutions", "tuning", "improve"].includes(page) && !document.activeElement?.closest?.("#page")) body(); if (tab === "tele") pane(); }

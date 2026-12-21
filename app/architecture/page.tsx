@@ -19,7 +19,7 @@ const JOBS = [
 ];
 const GUARDS = [
   ["No secrets in the browser", "BRIDGE_TOKEN lives only in Vercel env; the proxy adds it server-side."],
-  ["No live action without a password", "POSTs are refused unless HUB_PASS is set; Basic auth guards every page."],
+  ["No live action without a password", "POSTs are refused unless HUB_PASS is set; a sign-in guards every page."],
   ["Ten routes, nothing else", "The proxy forwards health, jobs, inventory, sources, logs, downloads, models and search."],
   ["No shell", "Each action maps to a fixed argv list. Inputs are validated against regexes and the source registry."],
   ["Bounded work", "At most 3 jobs at once; kb_sync capped at 120 minutes; promote copies, never overwrites."],

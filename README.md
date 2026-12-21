@@ -69,7 +69,7 @@ Rehearse starts nothing. "Run on the Mac" appears when `/api/bridge/health` repo
 ## Security
 
 * The browser never holds the bridge token. `/api/bridge/*` adds it server-side and forwards only the routes in its allowlist. It refuses a POST that comes from another site.
-* Live POSTs are refused unless `HUB_PASS` is set; `HUB_PASS` turns on HTTP Basic auth for the whole hub.
+* Live POSTs are refused unless `HUB_PASS` is set; `HUB_PASS` turns on the sign-in page (`/login`) for the whole hub. The cookie is signed with `HUB_PASS`, so changing it signs every browser out.
 * The bridge (`bridge/knowledgehub_bridge.py`) listens on 127.0.0.1, checks a bearer token in constant time, and runs only whitelisted actions as fixed argv lists (no shell). Parameters are validated: source ids against `sources.json` (manual-only refused), raw paths against `^\d\d-...` with no `..`, run ids against the harness pattern, kb_sync minutes clamped to 1-120, at most 3 jobs at once.
 * Promote copies, never moves, and never overwrites.
 

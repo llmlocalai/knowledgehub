@@ -19,7 +19,7 @@ export type Job = {
 };
 
 // online: the bridge answers. writable: the deployment allows live triggers (HUB_PASS is set).
-type BridgeState = { online: boolean; writable: boolean; checked: boolean; host?: string; detail?: string };
+type BridgeState = { online: boolean; writable: boolean; checked: boolean; login?: boolean; host?: string; detail?: string };
 
 type Ctx = {
   jobs: Job[];
@@ -66,7 +66,8 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
     try {
       const r = await fetch("/api/bridge/health", { cache: "no-store" });
       const d = await r.json();
-      setBridge({ online: !!d.ok, writable: !!d.ok && d.writable !== false, checked: true, host: d.host, detail: d.detail });
+      if (r.status === 401 && d.signin) { window.top?.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
+      setBridge({ online: !!d.ok, writable: !!d.ok && d.writable !== false, checked: true, login: !!d.login, host: d.host, detail: d.detail });
     } catch (e) {
       setBridge({ online: false, writable: false, checked: true, detail: String(e) });
     }
