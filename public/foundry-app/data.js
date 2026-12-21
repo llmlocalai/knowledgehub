@@ -4,7 +4,7 @@
 const STATES = {
   wired: { name: "Has a button", note: "The hub already has a trigger for this. It runs for real once the Mac bridge is connected." },
   built: { name: "Runs, no button", note: "It works on the Mac today. The front end cannot start it yet." },
-  new: { name: "Code ready", note: "Written and tested on a stand-in on December 21. It has not run on the Mac yet. It starts working when the new bridge is installed." },
+  new: { name: "Code ready", note: "Written and tested on a stand-in on December 21. It has not run with real models yet. It starts working once this site is connected to the Mac." },
   part: { name: "Partly built", note: "Some of it exists. See the gap below." },
   none: { name: "Not built", note: "Design only. The outline marks where it goes." },
 };
@@ -56,7 +56,7 @@ const BLOCKS = [
   { id: "spec", room: "harness", seq: 1, shape: "drafting", name: "Spec", state: "built", in: "text", out: "text",
     what: "The worker writes the spec and its acceptance checks. The checker reviews it.", mac: "ask2script.py, spec stage" },
   { id: "approve", room: "harness", seq: 2, shape: "gate", name: "Your approval", state: "wired", gate: true, in: "text", out: "signal",
-    what: "The run stops here until you approve the spec or send it back.", mac: "ask2script.py --run <id> --approve", call: { action: "harness.approve", params: { run: "<run id>" } }, gap: "Finding the run, reading its spec and sending it back are new code. They work after the bridge update." },
+    what: "The run stops here until you approve the spec or send it back.", mac: "ask2script.py --run <id> --approve", call: { action: "harness.approve", params: { run: "<run id>" } }, gap: "Finding the run, reading its spec and sending it back are new code. They work once the Mac is connected." },
   { id: "build", room: "harness", seq: 3, shape: "arm", name: "Build", state: "built", in: "signal, text", out: "script",
     what: "The code agent writes the script against the tests.", mac: "ask2script.py, up to 4 tries" },
   { id: "verify", room: "harness", seq: 4, shape: "chamber", name: "Verify", state: "built", in: "script", out: "verdict",

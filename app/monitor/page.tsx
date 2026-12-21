@@ -1,15 +1,17 @@
 "use client";
+import { Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBridge } from "@/components/useBridge";
 import { useJobs } from "@/components/JobsProvider";
 import { gb } from "@/lib/format";
+import { SPECIAL_ACTIONS } from "@/lib/pipeline";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
 import { RadialGauge } from "@/components/hud/RadialGauge";
 
 type DL = { items: { name: string; bytes: number; expected: number | null; modified: number; active: boolean }[]; logs: Record<string, { modified: number; last: string }>; free_gb: number };
 
-// What the downloads looked like at the last snapshot, shown in demo mode.
+// The transfers as they stood on December 19, shown while the Mac is not connected.
 const DEMO: DL = {
   free_gb: 901,
   items: [
@@ -30,13 +32,14 @@ const DEMO: DL = {
 const LOGNAMES = ["gap", "sar", "statute", "remaining", "usaspending", "database", "large", "sam", "collector", "daily"];
 
 export default function Monitor() {
-  const { bridge } = useJobs();
+  const { bridge, mode, start } = useJobs();
   const live = useBridge<DL>("downloads", 10000);
+  const real = !!live.data; // otherwise the December 19 figures, and the page says so
   const d = live.data ?? DEMO;
   const [logName, setLogName] = useState("gap");
   const [tail, setTail] = useState<string[]>([]);
   useEffect(() => {
-    if (!bridge.online) { setTail([`demo mode: connect the bridge to tail logs/${logName}`]); return; }
+    if (!bridge.online) { setTail([`The Mac is not connected, so logs/${logName} cannot be read.`]); return; }
     let alive = true;
     const load = async () => {
       try { const r = await (await fetch(`/api/bridge/logs/${logName}`, { cache: "no-store" })).json(); if (alive) setTail(r.tail ?? [r.error]); } catch {}
@@ -47,52 +50,39 @@ export default function Monitor() {
   const other = d.items.filter(it => !it.expected);
   const active = d.items.filter(it => it.active).length;
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
-      <PageHeader
-        index="06"
-        section="Knowledge / Monitor"
-        title="Downloads in"
-        accent="flight"
-        description={<>Long-running transfers and collector logs on the Mac. {bridge.online ? "Live, refreshing every 10 seconds." : "Demo mode: last known state."}</>}
-        meta={[["Active", active], ["Transfers", d.items.length], ["Free on AI_DATA", `${d.free_gb} GB`]]}
-      />
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {sized.map((it, i) => {
-          const pct = it.expected ? it.bytes / it.expected : 0;
-          return (
-            <Panel key={it.name} delay={i * 0.05} label={it.active ? "In flight" : "Queued"} status={it.active ? "live" : "idle"} bodyClassName="flex flex-col items-center gap-3 py-6">
-              <RadialGauge size={168} value={pct} label={`${(pct * 100).toFixed(1)}%`} sub={`${gb(it.bytes)} / ${gb(it.expected ?? 0)}`} color={it.active ? "var(--brand)" : "var(--muted-foreground)"} />
-              <div className="mono w-full truncate text-center text-xs text-text" title={it.name}>{it.name}</div>
-            </Panel>
-          );
-        })}
-        {other.map((it, i) => (
-          <Panel key={it.name} delay={(sized.length + i) * 0.05} label="Streaming" status={it.active ? "live" : "idle"} bodyClassName="flex flex-col items-center gap-3 py-6">
-            <RadialGauge size={168} value={null} label={gb(it.bytes)} sub="size unknown" color="var(--raw)" />
-            <div className="mono w-full truncate text-center text-xs text-text" title={it.name}>{it.name.split("/").pop()}</div>
+    <div className="page">
+      <PageHeader section="System / Downloads" title="What the Mac is" accent="downloading"
+        description={real ? "Long transfers and collector logs, read from the Mac every 10 seconds." : `${bridge.online ? "Waiting for the Mac to answer." : "The Mac is not connected."} These are the transfers as they stood on December 19.`}
+        meta={[["Active", real ? active : "not known"], ["Transfers", d.items.length], ["Free on AI_DATA", `${d.free_gb} GB`]]} />
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        {[...sized, ...other].map(it => (
+          <Panel key={it.name} label={!real ? "On December 19" : it.active ? "Downloading" : "Waiting"} status={real && it.active ? "live" : "idle"} bodyClassName="flex flex-col items-center gap-3">
+            <RadialGauge value={it.expected ? it.bytes / it.expected : null} label={it.expected ? `${((it.bytes / it.expected) * 100).toFixed(1)}%` : gb(it.bytes)} sub={it.expected ? `${gb(it.bytes)} of ${gb(it.expected)}` : "size not known"} />
+            <div className="mono w-full break-all text-center text-xs" title={it.name}>{it.name.split("/").pop()}</div>
           </Panel>
         ))}
+        {d.items.length === 0 && <p>No transfer is on record.</p>}
       </div>
-      <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
-        <Panel label="Channels" code={`${LOGNAMES.length} LOGS`} flush>
-          <div className="flex flex-col p-1.5">
-            {LOGNAMES.map(n => (
-              <button type="button" key={n} onClick={() => setLogName(n)}
-                className={`rounded-[10px] px-3 py-2 text-left transition-colors ${logName === n ? "bg-brand/10 shadow-[inset_2px_0_0_var(--brand)]" : "hover:bg-muted/40"}`}>
-                <div className="flex items-center gap-2">
-                  <span className={`size-1.5 rounded-full ${d.logs[n] ? "bg-ok" : "bg-mute/50"}`} />
-                  <span className="font-mono text-xs uppercase tracking-wider text-text">{n}</span>
-                </div>
-                <div className="mt-0.5 truncate pl-3.5 text-[11px] text-mute">{d.logs[n]?.last ?? "no log yet"}</div>
-              </button>
-            ))}
-          </div>
+      <Panel label="Start a download" flush>
+        <div className="overflow-x-auto"><table className="tb min-w-[560px]"><tbody>
+          {SPECIAL_ACTIONS.map(a => (
+            <tr key={a.action}><td className="font-semibold">{a.label}</td><td>{a.what}</td>
+              <td className="!text-right"><button type="button" className="btn" onClick={() => start(a.action, a.label, {}, a.demo)}><Play size={13} />{mode.canRun ? "Start" : "Rehearse"}</button></td></tr>
+          ))}
+        </tbody></table></div>
+      </Panel>
+      <div className="grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <Panel label="Logs" flush>
+          {LOGNAMES.map(n => (
+            <button type="button" key={n} onClick={() => setLogName(n)} aria-pressed={logName === n} className={`block w-full border-b border-line px-4 py-2.5 text-left last:border-0 ${logName === n ? "sel" : "hover:bg-ink"}`}>
+              <span className="block text-sm font-semibold">{n}</span>
+              <span className="block truncate text-xs text-mute">{d.logs[n]?.last ?? "No log yet"}</span>
+            </button>
+          ))}
         </Panel>
-        <Panel label={`logs/${logName}`} code="TAIL -F" status={bridge.online ? "live" : "idle"} flush>
-          <div className="h-[520px] overflow-auto whitespace-pre-wrap console p-4 font-mono text-[12px] leading-5">
-            {tail.map((l, i) => (
-              <div key={i} className={/FAIL|ERROR|403/.test(l) ? "text-bad" : /OK|DONE|\+ /.test(l) ? "text-ok/90" : undefined}>{l}</div>
-            ))}
+        <Panel label={`logs/${logName}`} status={bridge.online ? "live" : "idle"} flush>
+          <div className="console max-h-[560px] min-h-[200px] overflow-auto whitespace-pre-wrap break-words p-4">
+            {tail.map((l, i) => <div key={i} className={/FAIL|ERROR|403/.test(l) ? "text-bad" : /OK|DONE|\+ /.test(l) ? "text-ok" : undefined}>{l}</div>)}
           </div>
         </Panel>
       </div>

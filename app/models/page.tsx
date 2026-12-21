@@ -32,59 +32,38 @@ export default function Models() {
   const used = loaded.reduce((a, m) => a + (m.vram ?? m.size ?? 0), 0);
   const installed = d.ollama.installed ?? [];
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
-      <PageHeader
-        index="08"
-        section="AI / Models"
-        title="Local weights,"
-        accent="zero cloud"
-        description={<>What is installed and what is resident on the 96 GB Mac Studio. The memory governor holds Ollama under a {gb(CEILING)} ceiling. {live.data ? "Live." : "Demo mode: last known lineup."}</>}
-        meta={[["Installed", installed.length], ["Resident", loaded.length], ["In use", gb(used)]]}
-      />
-      <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
-        <Panel label="Unified memory" code="96 GB" status={used > CEILING ? "bad" : "ok"} bodyClassName="flex flex-col items-center gap-5 py-8">
-          <RadialGauge size={220} value={used / RAM} marker={CEILING / RAM} label={gb(used)} sub={`of ${gb(RAM)} · ceiling ${gb(CEILING)}`} />
-          <div className="flex w-full flex-col gap-1.5">
-            {loaded.map(m => (
-              <div key={m.name} className="flex items-center gap-2 text-xs">
-                <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_var(--brand)]" />
-                <span className="mono flex-1 truncate">{m.name}</span>
-                <span className="font-mono tabular-nums text-mute">{gb(m.vram ?? m.size ?? 0)}</span>
-              </div>
-            ))}
-            {loaded.length === 0 && <div className="hud-label text-center">nothing resident</div>}
-          </div>
+    <div className="page">
+      <PageHeader section="System / Models" title="The models that" accent="do the work"
+        description={`Every model runs on the Mac Studio. Ollama may hold ${gb(CEILING)} of its ${gb(RAM)}. ${live.data ? "Read from the Mac now." : "The Mac is not connected, so this is the last known set."}`}
+        meta={[["Installed", installed.length], ["Loaded", loaded.length], ["Memory in use", gb(used)]]} />
+      <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <Panel label="Memory" status={used > CEILING ? "bad" : "ok"} bodyClassName="flex flex-col items-center gap-4">
+          <RadialGauge size={210} value={used / RAM} marker={CEILING / RAM} label={gb(used)} sub={`of ${gb(RAM)}. The red mark is the ${gb(CEILING)} limit.`} />
+          <ul className="grid w-full gap-1.5 text-sm">
+            {loaded.map(m => <li key={m.name} className="flex gap-3"><span className="mono min-w-0 flex-1 break-words text-xs">{m.name}</span><span>{gb(m.vram ?? m.size ?? 0)}</span></li>)}
+            {loaded.length === 0 && <li>No model is loaded.</li>}
+          </ul>
         </Panel>
-        <div className="flex flex-col gap-4">
-          <Panel label="Harness roles" code="contract.json">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {Object.entries(d.contract_roles ?? {}).map(([r, m]) => (
-                <div key={r} className="rounded-[12px] border border-line/70 bg-background/40 p-3">
-                  <div className="hud-label">{r}</div>
-                  <div className="mono mt-1.5 truncate text-sm text-text">{m}</div>
-                </div>
-              ))}
-            </div>
+        <div className="grid gap-6">
+          <Panel label="Who does what" flush>
+            <div className="overflow-x-auto"><table className="tb min-w-[480px]">
+              <thead><tr><th>Role in the harness</th><th>Model</th></tr></thead>
+              <tbody>{Object.entries(d.contract_roles ?? {}).map(([r, m]) => <tr key={r}><td className="font-semibold first-letter:uppercase">{r}</td><td className="mono text-xs">{m}</td></tr>)}</tbody>
+            </table></div>
           </Panel>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {installed.map((m, i) => {
-              const res = loaded.some(l => l.name === m.name);
-              return (
-                <Panel key={m.name} delay={i * 0.04} label={m.family ?? "model"} status={res ? "live" : "idle"} code={res ? "RESIDENT" : "ON DISK"}>
-                  <div className="mono truncate text-sm text-text">{m.name}</div>
-                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line/60 pt-3">
-                    <div><div className="hud-label">Params</div><div className="mt-1 font-mono text-xs">{m.params ?? "·"}</div></div>
-                    <div><div className="hud-label">Quant</div><div className="mt-1 font-mono text-xs">{m.quant ?? "·"}</div></div>
-                    <div><div className="hud-label">Size</div><div className="mt-1 font-mono text-xs">{m.size ? gb(m.size) : "·"}</div></div>
-                  </div>
-                </Panel>
-              );
-            })}
-            <Panel label="mlx server" code=":8082" status={d.mlx?.data?.length ? "live" : "bad"}>
-              {d.mlx?.data?.map(x => <div key={x.id} className="mono truncate text-sm">{x.id}</div>) ?? <div className="text-xs text-bad">{d.mlx_error ?? "not answering"}</div>}
-              {d.ollama.installed_error && <div className="mt-2 text-xs text-bad">ollama: {d.ollama.installed_error}</div>}
-            </Panel>
-          </div>
+          <Panel label="On the disk" flush>
+            <div className="overflow-x-auto"><table className="tb min-w-[620px]">
+              <thead><tr><th>Model</th><th>Served by</th><th>Parameters</th><th>Format</th><th>Size</th><th>State</th></tr></thead>
+              <tbody>
+                {installed.map(m => {
+                  const on = loaded.some(l => l.name === m.name);
+                  return <tr key={m.name}><td className="mono text-xs">{m.name}</td><td>Ollama</td><td>{m.params ?? ""}</td><td>{m.quant ?? ""}</td><td className="whitespace-nowrap">{m.size ? gb(m.size) : ""}</td><td><span className={`chip ${on ? "text-ok" : "text-mute"}`}>{on ? "loaded" : "on disk"}</span></td></tr>;
+                })}
+                {d.mlx?.data?.map(x => <tr key={x.id}><td className="mono text-xs">{x.id}</td><td>MLX, port 8082</td><td /><td /><td /><td><span className="chip text-ok">answering</span></td></tr>)}
+              </tbody>
+            </table></div>
+            {(d.ollama.installed_error || !d.mlx?.data) && <p className="p-4 text-sm text-bad">{d.ollama.installed_error ? `Ollama: ${d.ollama.installed_error}. ` : ""}{!d.mlx?.data ? `MLX: ${d.mlx_error ?? "not answering"}.` : ""}</p>}
+          </Panel>
         </div>
       </div>
     </div>

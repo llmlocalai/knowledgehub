@@ -1,120 +1,66 @@
 "use client";
-import { motion } from "motion/react";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
+import { useJobs } from "@/components/JobsProvider";
 
-const NODES = [
-  { id: "browser", x: 110, y: 150, t: "Browser", s: "This hub. Holds no secrets.", c: "var(--muted-foreground)" },
-  { id: "vercel", x: 340, y: 150, t: "Vercel · Next.js 16", s: "proxy adds BRIDGE_TOKEN server-side", c: "var(--brand)" },
-  { id: "funnel", x: 570, y: 150, t: "Tailscale Funnel", s: "HTTPS :10000 → 127.0.0.1:8790", c: "var(--raw)" },
-  { id: "bridge", x: 795, y: 150, t: "knowledgehub_bridge.py", s: "bearer token · whitelisted argv", c: "var(--ok)" },
+const HOPS = [
+  ["Your browser", "You press a button. The browser holds no secrets, only a sign-in cookie."],
+  ["Vercel", "Checks the sign-in and adds the bridge token on the server."],
+  ["Tailscale Funnel", "Carries the request over HTTPS to port 10000 on the Mac."],
+  ["The bridge", "Checks the token and the inputs. Runs one action from a fixed list."],
 ];
-const JOBS = [
-  ["collect.py", "84 sources · collector lock · raw-first"],
-  ["kb_sync.py", "extract · embed (nomic) · index (pgvector)"],
-  ["ask2script.py", "spec approval · tests · sandboxed verify"],
-  ["fetch_large.py", "streamed downloads into _raw"],
-  ["usaspending_collect.py", "award archives · account files"],
-  ["agent_quiz.py", "75-item eval · baseline vs atoms"],
+const WORK = [
+  ["Missions", "kh_flows.py, kh_lab.py", "Steps, gates and loops. Local models do the work, one large model at a time."],
+  ["Collect", "collect.py", "Registered sources, one collector at a time, originals first."],
+  ["Index", "kb_sync.py", "Extract, embed and index new files."],
+  ["Write a script", "ask2script.py", "Spec approval, tests, then a sandboxed check."],
+  ["Large files", "fetch_large.py, usaspending_collect.py", "Streamed downloads into the raw store."],
+  ["Score", "agent_quiz.py", "75 questions against the serving path."],
 ];
 const GUARDS = [
-  ["No secrets in the browser", "BRIDGE_TOKEN lives only in Vercel env; the proxy adds it server-side."],
-  ["No live action without a password", "POSTs are refused unless HUB_PASS is set; a sign-in guards every page."],
-  ["Ten routes, nothing else", "The proxy forwards health, jobs, inventory, sources, logs, downloads, models and search."],
-  ["No shell", "Each action maps to a fixed argv list. Inputs are validated against regexes and the source registry."],
-  ["Bounded work", "At most 3 jobs at once; kb_sync capped at 120 minutes; promote copies, never overwrites."],
-  ["Timing-safe auth", "Token compared with hmac.compare_digest; at least 24 characters."],
+  ["No secrets in the browser", "The bridge token lives in the Vercel settings. The server adds it to each request."],
+  ["Sign-in on every page", "Pages and data need the password. Without one set, no live action can start."],
+  ["Fixed routes", "The site forwards only the routes on its list. Anything else is refused."],
+  ["No shell", "Each action is a fixed command. Inputs are checked against patterns and the source registry."],
+  ["Bounded work", "Three jobs at once at most. Indexing stops at 120 minutes. Promote copies and never overwrites."],
+  ["No request from another site", "A page elsewhere cannot start a job with your sign-in."],
 ];
 
 export default function Architecture() {
+  const { bridge, mode } = useJobs();
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
-      <PageHeader
-        index="12"
-        section="Operations / Architecture"
-        title="From one click"
-        accent="to one job"
-        description="How a press on Vercel becomes a whitelisted job on the Mac Studio, and every gate that stops it from becoming anything else."
-        meta={[["Hops", 4], ["Routes", 10], ["Actions", 11]]}
-      />
-      <Panel label="Signal path" code="LIVE MODE" status="live" bodyClassName="p-0">
-        <div className="overflow-x-auto">
-          <svg viewBox="0 0 900 470" className="min-w-[820px]">
-            {NODES.slice(0, -1).map((n, i) => {
-              const m = NODES[i + 1];
-              return (
-                <g key={n.id}>
-                  <line x1={n.x + 96} y1={n.y} x2={m.x - 96} y2={m.y} stroke="var(--border)" strokeWidth={1} />
-                  <line x1={n.x + 96} y1={n.y} x2={m.x - 96} y2={m.y} stroke={m.c} strokeWidth={1.5} className="kh-flow" style={{ filter: `drop-shadow(0 0 4px ${m.c})` }} />
-                  <circle r={3} fill={m.c}>
-                    <animateMotion dur={`${1.6 + i * 0.2}s`} repeatCount="indefinite" path={`M ${n.x + 96} ${n.y} L ${m.x - 96} ${m.y}`} />
-                  </circle>
-                </g>
-              );
-            })}
-            {JOBS.map(([t], i) => {
-              const x = 90 + i * 144;
-              return (
-                <g key={t}>
-                  <path d={`M 795 180 C 795 280, ${x} 270, ${x} 350`} fill="none" stroke="var(--ok)" strokeOpacity={0.25} />
-                  <path d={`M 795 180 C 795 280, ${x} 270, ${x} 350`} fill="none" stroke="var(--ok)" strokeWidth={1.2} className="kh-flow" strokeOpacity={0.8} />
-                </g>
-              );
-            })}
-            {NODES.map(n => (
-              <g key={n.id}>
-                <rect x={n.x - 96} y={n.y - 30} width={192} height={60} rx={4} fill="var(--background)" stroke={n.c} strokeOpacity={0.8} />
-                <text x={n.x} y={n.y - 4} textAnchor="middle" className="fill-[var(--foreground)] text-[12px] font-semibold">{n.t}</text>
-                <text x={n.x} y={n.y + 13} textAnchor="middle" className="fill-[var(--muted-foreground)] font-mono text-[8.5px]">{n.s}</text>
-              </g>
-            ))}
-            {JOBS.map(([t, s], i) => {
-              const x = 90 + i * 144, y = 380;
-              return (
-                <g key={t}>
-                  <rect x={x - 66} y={y - 28} width={132} height={64} rx={4} fill="var(--background)" stroke="var(--border)" />
-                  <text x={x} y={y - 4} textAnchor="middle" className="fill-[var(--foreground)] font-mono text-[9.5px]">{t}</text>
-                  <foreignObject x={x - 62} y={y + 4} width={124} height={30}>
-                    <div className="text-center text-[8.5px] leading-tight text-mute">{s}</div>
-                  </foreignObject>
-                </g>
-              );
-            })}
-            <text x={110} y={70} textAnchor="middle" className="hud-label fill-[var(--muted-foreground)]">CLIENT</text>
-            <text x={340} y={70} textAnchor="middle" className="hud-label fill-[var(--muted-foreground)]">EDGE</text>
-            <text x={570} y={70} textAnchor="middle" className="hud-label fill-[var(--muted-foreground)]">TUNNEL</text>
-            <text x={795} y={70} textAnchor="middle" className="hud-label fill-[var(--muted-foreground)]">MAC STUDIO</text>
-          </svg>
-        </div>
+    <div className="page">
+      <PageHeader section="System / Connections" title="From one click" accent="to one job"
+        description="How a button on this site becomes a job on the Mac Studio, and what stops it from becoming anything else." />
+      <Panel label="Right now" status={mode.live ? "ok" : bridge.online ? "warn" : "idle"}>
+        <p><b>{mode.label}.</b> {mode.canRun ? `Buttons start real jobs on ${bridge.host ?? "the Mac Studio"}.` : "Buttons play an example log and start nothing."}</p>
+        {!mode.live && bridge.detail && <p className="mt-2 text-sm">The site reports: <code className="mono">{bridge.detail}</code></p>}
       </Panel>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {GUARDS.map(([t, s], i) => (
-          <motion.div key={t} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.5 }} className="card p-5">
-            <div className="hud-label text-brand">guard {String(i + 1).padStart(2, "0")}</div>
-            <div className="mt-2 text-base font-semibold tracking-tight">{t}</div>
-            <p className="mt-1.5 text-sm leading-relaxed text-mute">{s}</p>
-          </motion.div>
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel label="Modes">
-          <div className="flex flex-col gap-3 text-sm">
-            <div className="flex gap-3"><span className="chip h-fit border-warn/50 text-warn">demo</span><p className="text-mute">BRIDGE_URL or BRIDGE_TOKEN unset, or the bridge unreachable. Every trigger plays a simulation built from the real stage logs, over the real catalog snapshot.</p></div>
-            <div className="flex gap-3"><span className="chip h-fit border-ok/50 text-ok">live</span><p className="text-mute">Bridge healthy and HUB_PASS set. Triggers start real jobs; the console polls the job log on the Mac every 2.5 s.</p></div>
-          </div>
-        </Panel>
-        <Panel label="Go live" code="ONE TIME">
-          <ol className="flex flex-col gap-3 text-sm">
-            {[
-              <>On the Mac, open <span className="mono text-text">Start-KnowledgeHub-Bridge.command</span>. It writes a token to <span className="mono text-text">bridge.env</span>, starts the bridge on 127.0.0.1:8790 and opens Tailscale Funnel on :10000.</>,
-              <>In Vercel project settings, add <span className="mono text-text">BRIDGE_URL</span>, <span className="mono text-text">BRIDGE_TOKEN</span> and <span className="mono text-text">HUB_PASS</span>, then redeploy.</>,
-              <>The header link light turns green: <span className="mono text-text">LINK UP</span>.</>,
-            ].map((x, i) => (
-              <li key={i} className="flex gap-3"><span className="font-mono text-xs text-brand">0{i + 1}</span><span className="text-mute">{x}</span></li>
-            ))}
-          </ol>
-        </Panel>
-      </div>
+      <Panel label="The path" flush>
+        <ol className="grid md:grid-cols-2 xl:grid-cols-4">
+          {HOPS.map(([t, s], i) => (
+            <li key={t} className="border-line p-4 not-last:border-b md:border-r xl:border-b-0 xl:last:border-r-0">
+              <div className="num text-brand">{i + 1}</div><h3 className="mt-1 text-lg">{t}</h3><p className="mt-1 text-sm">{s}</p>
+            </li>
+          ))}
+        </ol>
+      </Panel>
+      <Panel label="What the bridge can start" flush>
+        <div className="overflow-x-auto"><table className="tb min-w-[640px]">
+          <thead><tr><th>Work</th><th>Script</th><th>What it does</th></tr></thead>
+          <tbody>{WORK.map(([a, b, c]) => <tr key={a}><td className="font-semibold">{a}</td><td className="mono text-xs">{b}</td><td>{c}</td></tr>)}</tbody>
+        </table></div>
+      </Panel>
+      <Panel label="Safeguards">
+        <div className="grid gap-x-8 gap-y-5 md:grid-cols-2 xl:grid-cols-3">{GUARDS.map(([t, s]) => <div key={t}><h3 className="text-lg">{t}</h3><p className="mt-1 text-sm">{s}</p></div>)}</div>
+      </Panel>
+      <Panel label="Connect the Mac">
+        <ol className="grid list-decimal gap-2 pl-5">
+          <li>On the Mac, open <code className="mono text-sm">bridge/Start-KnowledgeHub-Bridge.command</code>. It starts Tailscale and the bridge, and prints the address.</li>
+          <li>In Vercel, set <code className="mono text-sm">BRIDGE_URL</code> to that address, <code className="mono text-sm">BRIDGE_TOKEN</code> to the value in <code className="mono text-sm">bridge.env</code>, and <code className="mono text-sm">HUB_PASS</code> to a password. Then redeploy.</li>
+          <li>The status at the top of every page changes to <b>Live on the Mac</b>.</li>
+        </ol>
+      </Panel>
     </div>
   );
 }

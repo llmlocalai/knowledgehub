@@ -14,7 +14,7 @@ export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const router = useRouter();
-  const { start, bridge } = useJobs();
+  const { start, mode } = useJobs();
   const { sources: SOURCES } = useCatalog();
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function CommandPalette() {
     setOpen(false);
     setQ("");
   };
-  const mode = bridge.online && bridge.writable ? "live on the Mac" : "demo";
+  const where = mode.canRun ? "on the Mac" : "rehearsal";
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title="Command palette" description="Go to a page, run a trigger, or search the knowledge base" className="sm:max-w-2xl">
@@ -54,7 +54,7 @@ export default function CommandPalette() {
           ))}
         </CommandGroup>
         <CommandSeparator />
-        <CommandGroup heading={`Run (${mode})`}>
+        <CommandGroup heading={`Run (${where})`}>
           {STAGES.filter(s => s.action && s.action !== "collect.source").map(s => (
             <CommandItem
               key={s.id}

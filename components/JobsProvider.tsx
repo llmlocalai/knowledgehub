@@ -19,11 +19,12 @@ export type Job = {
 };
 
 // online: the bridge answers. writable: the deployment allows live triggers (HUB_PASS is set).
-type BridgeState = { online: boolean; writable: boolean; checked: boolean; login?: boolean; host?: string; detail?: string };
+type BridgeState = { online: boolean; writable: boolean; checked: boolean; flows?: boolean; login?: boolean; host?: string; detail?: string };
 
 type Ctx = {
   jobs: Job[];
   bridge: BridgeState;
+  mode: { live: boolean; canRun: boolean; label: string }; // the one status every page shows
   refreshBridge: () => Promise<void>;
   start: (action: ActionId, label: string, params: Record<string, string | number>, demoLines: string[]) => string;
   clear: () => void;
@@ -67,7 +68,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
       const r = await fetch("/api/bridge/health", { cache: "no-store" });
       const d = await r.json();
       if (r.status === 401 && d.signin) { window.top?.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
-      setBridge({ online: !!d.ok, writable: !!d.ok && d.writable !== false, checked: true, login: !!d.login, host: d.host, detail: d.detail });
+      setBridge({ online: !!d.ok, writable: !!d.ok && d.writable !== false, checked: true, flows: !!d.flows, login: !!d.login, host: d.host, detail: d.detail });
     } catch (e) {
       setBridge({ online: false, writable: false, checked: true, detail: String(e) });
     }
@@ -76,7 +77,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
 
   const runDemo = useCallback((id: string, lines: string[], params: Record<string, string | number>) => {
     const p = String(Object.values(params)[0] ?? "");
-    const script = (lines.length ? lines : ["started", "working ...", "done"]).map(l => l.replaceAll("{p}", p));
+    const script = ["REHEARSAL: nothing runs on the Mac. The lines below are an example of the log.", ...(lines.length ? lines : ["started", "working ...", "done"])].map(l => l.replaceAll("{p}", p));
     let i = 0;
     patch(id, j => ({ ...j, status: "running" }));
     timers.current[id] = setInterval(() => {
@@ -164,7 +165,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
       const prev = seen.current[j.id];
       if (prev === j.status) continue;
       seen.current[j.id] = j.status;
-      const tag = j.mode === "live" ? "on the Mac" : "demo";
+      const tag = j.mode === "live" ? "on the Mac" : "rehearsal";
       if (prev === undefined) toast(`${j.label}`, { id: j.id, description: `Started (${tag})` });
       else if (j.status === "done") toast.success(j.label, { id: j.id, description: `Finished (${tag})` });
       else if (j.status === "failed") toast.error(j.label, { id: j.id, description: j.log.at(-1) ?? "Failed" });
@@ -176,7 +177,15 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
     setJobs([]);
   }, []);
 
-  return <JobsCtx.Provider value={{ jobs, bridge, refreshBridge, start, clear }}>{children}</JobsCtx.Provider>;
+  // The same words and the same test as the command center.
+  const live = bridge.online && !!bridge.flows;
+  const mode = {
+    live,
+    canRun: bridge.online && bridge.writable,
+    label: !bridge.checked ? "Checking" : live ? (bridge.writable ? "Live on the Mac" : "Live, read only") : bridge.online ? "Bridge needs the update" : "Rehearsal",
+  };
+
+  return <JobsCtx.Provider value={{ jobs, bridge, mode, refreshBridge, start, clear }}>{children}</JobsCtx.Provider>;
 }
 
 export function useJobs() {

@@ -1,37 +1,33 @@
 "use client";
-import { useState } from "react";
 import { Play } from "lucide-react";
+import { useState } from "react";
 import type { Stage } from "@/lib/pipeline";
-import { useCatalog } from "./useCatalog";
 import { useJobs } from "./JobsProvider";
+import { useCatalog } from "./useCatalog";
 
-export default function StageTrigger({ stage, onStarted, compact }: { stage: Stage; onStarted?: (id: string) => void; compact?: boolean }) {
-  const { start, bridge } = useJobs();
-  const { sources: SOURCES } = useCatalog();
-  const [vals, setVals] = useState<Record<string, string | number>>(
-    Object.fromEntries((stage.params ?? []).map(p => [p.key, p.default ?? ""])),
-  );
-  if (!stage.action) return <span className="chip">observe only: runs inside {stage.id === "learn" ? "the nightly cycle" : "kb_sync"}</span>;
+export default function StageTrigger({ stage, onStarted }: { stage: Stage; onStarted?: (id: string) => void }) {
+  const { start, mode } = useJobs();
+  const { sources } = useCatalog();
+  const [vals, setVals] = useState<Record<string, string | number>>(Object.fromEntries((stage.params ?? []).map(p => [p.key, p.default ?? ""])));
+  if (!stage.action) return <p className="text-sm">No button. It runs inside {stage.id === "learn" ? "the nightly cycle" : stage.id === "serve" ? "the agent server" : "Index"}.</p>;
+  const action = stage.action;
   return (
-    <div className={`flex ${compact ? "flex-row items-end" : "flex-col"} gap-2`}>
+    <div className="flex flex-wrap items-end gap-2">
       {(stage.params ?? []).map(p => (
-        <label key={p.key} className="text-xs text-mute flex flex-col gap-1">
-          {p.label}
+        <label key={p.key} className="flex min-w-0 max-w-full flex-col gap-1.5">
+          <span className="hud-label">{p.label}</span>
           {p.kind === "source" ? (
-            <select className="bg-panel2 border border-line rounded-md px-2 py-1 text-text text-sm max-w-xs"
-              value={String(vals[p.key])} onChange={e => setVals(v => ({ ...v, [p.key]: e.target.value }))}>
-              {SOURCES.filter(s => !s.manual).map(s => <option key={s.id} value={s.id}>{s.id}{s.raw ? "  (raw)" : ""}</option>)}
+            <select className="field max-w-72" value={String(vals[p.key])} onChange={e => setVals(v => ({ ...v, [p.key]: e.target.value }))}>
+              {sources.filter(s => !s.manual).map(s => <option key={s.id} value={s.id}>{s.id}{s.raw ? "  (raw)" : ""}</option>)}
             </select>
           ) : (
-            <input className="bg-panel2 border border-line rounded-md px-2 py-1 text-text text-sm"
-              type={p.kind === "number" ? "number" : "text"} value={String(vals[p.key])}
+            <input className="field max-w-72" type={p.kind === "number" ? "number" : "text"} value={String(vals[p.key])}
               onChange={e => setVals(v => ({ ...v, [p.key]: p.kind === "number" ? Number(e.target.value) : e.target.value }))} />
           )}
         </label>
       ))}
-      <button className="btn btn-primary w-fit"
-        onClick={() => { const id = start(stage.action!, `${stage.name}: ${stage.actionLabel}`, vals, stage.demo); onStarted?.(id); }}>
-        <Play size={14} />{stage.actionLabel}{bridge.online && bridge.writable ? "" : " (demo)"}
+      <button type="button" className="btn btn-primary" onClick={() => onStarted?.(start(action, `${stage.name}: ${stage.actionLabel}`, vals, stage.demo))}>
+        <Play size={13} />{mode.canRun ? stage.actionLabel : `Rehearse: ${stage.actionLabel}`}
       </button>
     </div>
   );

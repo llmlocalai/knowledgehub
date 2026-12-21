@@ -1,19 +1,17 @@
 "use client";
-import { Play, Search } from "lucide-react";
+import { Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
-import { domainOf, SourceOrbit } from "@/components/hud/SourceOrbit";
+import { domainOf, healthColor, healthName, SourceMap } from "@/components/hud/SourceMap";
 import { useJobs } from "@/components/JobsProvider";
 import { useBridge } from "@/components/useBridge";
 import { SOURCES as SNAP, SNAPSHOT_AT, type Source } from "@/lib/data";
 import { ago, num } from "@/lib/format";
 import { STAGES } from "@/lib/pipeline";
 
-const HC: Record<string, string> = { ok: "var(--ok)", degraded: "var(--warn)", barren: "var(--warn)", quiet: "var(--muted-foreground)", failing: "var(--bad)" };
-
 export default function Sources() {
-  const { start } = useJobs();
+  const { start, mode } = useJobs();
   const live = useBridge<{ sources: Source[] }>("sources", 60000);
   const SOURCES = live.data?.sources ?? SNAP;
   const [q, setQ] = useState("");
@@ -33,68 +31,37 @@ export default function Sources() {
   const healthy = SOURCES.filter(s => s.health === "ok").length;
   const files = SOURCES.reduce((a, s) => a + (s.total_files ?? 0), 0);
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
-      <PageHeader
-        index="03"
-        section="Knowledge / Sources"
-        title="Every public source,"
-        accent="on one orbit"
-        description={<>The collector registry in <span className="mono text-text">_collector/sources.json</span>. Run any source now; it waits its turn on the collector lock. {live.data ? "Live from the Mac." : `Snapshot ${SNAPSHOT_AT.slice(0, 16).replace("T", " ")}.`}</>}
-        meta={[["Sources", SOURCES.length], ["Raw-first", SOURCES.filter(s => s.raw).length], ["Healthy", healthy], ["Files held", num(files)]]}
-      />
-      <div className="grid gap-6 xl:grid-cols-[560px_1fr]">
-        <Panel label="Collector orbit" code="84 NODES" status="live">
-          <SourceOrbit sources={SOURCES} active={domain} onDomain={setDomain} />
+    <div className="page">
+      <PageHeader section="Library / Sources" title="Every public source" accent="the Mac collects"
+        description={`Run any source now. It waits its turn, because one collector runs at a time. ${live.data ? "Read from the Mac now." : `Counts are from ${SNAPSHOT_AT.slice(0, 10)}.`}`}
+        meta={[["Sources", SOURCES.length], ["Into the raw store", SOURCES.filter(s => s.raw).length], ["Healthy", healthy], ["Files held", num(files)]]} />
+      <div className="grid items-start gap-6 2xl:grid-cols-[460px_minmax(0,1fr)]">
+        <Panel label="By domain" code="Pick one to filter the list">
+          <SourceMap sources={SOURCES} active={domain} onDomain={setDomain} />
         </Panel>
-        <Panel label="Registry" code={`${rows.length} SHOWN`} flush
-          actions={
-            <>
-              {domain && <button type="button" onClick={() => setDomain(undefined)} className="chip text-brand">domain {domain.slice(0, 2)} ×</button>}
-              {["all", "raw", "live"].map(z => (
-                <button type="button" key={z} onClick={() => setZone(z)} className={`chip ${zone === z ? "border-brand text-brand" : ""}`}>{z}</button>
-              ))}
-            </>
-          }>
-          <div className="border-b border-line/70 p-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-mute" />
-              <input placeholder="filter: ndaa, crs, ussgl, sar ..." value={q} onChange={e => setQ(e.target.value)} className="field w-full pl-9" />
-            </div>
+        <Panel label="All sources" code={`${rows.length} shown`} flush
+          actions={["all", "raw", "live"].map(z => <button type="button" key={z} onClick={() => setZone(z)} aria-pressed={zone === z} className="btn">{z === "all" ? "All" : z === "raw" ? "Raw store" : "Live library"}</button>)}>
+          <div className="border-b border-line p-3">
+            <input placeholder="Filter by name: ndaa, crs, ussgl, sar" aria-label="Filter sources" value={q} onChange={e => setQ(e.target.value)} className="field w-full" />
           </div>
-          <div className="max-h-[620px] overflow-auto">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-                <tr className="border-b border-line/70 text-left">
-                  {["Source", "Lands in", "Cadence", "Health", "Files", "Last run", ""].map(h => <th key={h} className="hud-label px-3 py-2.5 font-normal">{h}</th>)}
-                </tr>
-              </thead>
+          <div className="max-h-[760px] overflow-auto">
+            <table className="tb min-w-[820px]">
+              <thead className="sticky top-0 z-10 bg-panel2"><tr>{["Source", "Goes to", "Runs", "Health", "Files", "Last run", ""].map(h => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>
-                {rows.map(s => {
-                  const h = s.manual ? "manual" : s.health ?? "not run";
-                  return (
-                    <tr key={s.id} className="group border-b border-line/40 transition-colors hover:bg-brand/[0.04]">
-                      <td className="max-w-[260px] px-3 py-2.5"><div className="mono truncate text-xs text-text">{s.id}</div><div className="truncate text-xs text-mute">{s.title}</div></td>
-                      <td className="max-w-[230px] px-3 py-2.5 text-xs"><span className={`block truncate ${s.raw ? "text-raw" : "text-text"}`} title={s.dest}>{s.dest.replace(/^_raw\//, "raw / ")}</span></td>
-                      <td className="px-3 py-2.5 font-mono text-[11px] uppercase text-mute">{s.cadence}</td>
-                      <td className="px-3 py-2.5">
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase" style={{ color: s.manual ? "var(--raw)" : HC[s.health ?? ""] ?? "var(--muted-foreground)" }}>
-                          <span className="size-1.5 rounded-full bg-current" />{h}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 font-mono text-xs tabular-nums">{s.total_files != null ? num(s.total_files) : "·"}</td>
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-mute">{ago(s.last_run)}</td>
-                      <td className="px-3 py-2.5 text-right">
-                        {!s.manual && (
-                          <button type="button" className="btn" onClick={() => start("collect.source", `Collect ${s.id}`, { source: s.id }, demo)}>
-                            <Play size={11} />Run
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
+                {rows.map(s => (
+                  <tr key={s.id}>
+                    <td className="max-w-[300px]"><div className="font-semibold">{s.title}</div><div className="mono text-xs text-mute">{s.id}</div></td>
+                    <td className="max-w-[240px] break-words">{s.dest.replace(/^_raw\//, "Raw: ")}</td>
+                    <td>{s.cadence}</td>
+                    <td className="whitespace-nowrap font-semibold" style={{ color: healthColor(s) }}>{healthName(s)}</td>
+                    <td>{s.total_files != null ? num(s.total_files) : ""}</td>
+                    <td className="whitespace-nowrap">{ago(s.last_run)}</td>
+                    <td className="!text-right">{!s.manual && <button type="button" className="btn" onClick={() => start("collect.source", `Collect ${s.id}`, { source: s.id }, demo)}><Play size={13} />{mode.canRun ? "Run" : "Rehearse"}</button>}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
+            {rows.length === 0 && <p className="p-4 text-sm">No source matches this filter.</p>}
           </div>
         </Panel>
       </div>

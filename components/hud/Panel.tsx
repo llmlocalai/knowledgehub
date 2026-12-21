@@ -1,33 +1,23 @@
-"use client";
-import { motion } from "motion/react";
 import { cn } from "cn";
 
-// HUD panel: corner brackets (from .card), a mono header strip with an optional code and status light.
-export function Panel({
-  label, code, status, actions, children, className, bodyClassName, delay = 0, flush,
-}: {
+// A flat, square panel with a serif title and an optional note beside it.
+export function Panel({ label, code, status, actions, children, className, bodyClassName, flush }: {
   label?: React.ReactNode; code?: string; status?: "ok" | "warn" | "bad" | "idle" | "live"; actions?: React.ReactNode;
-  children: React.ReactNode; className?: string; bodyClassName?: string; delay?: number; flush?: boolean;
+  children: React.ReactNode; className?: string; bodyClassName?: string; flush?: boolean;
 }) {
-  const dot = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", idle: "bg-mute", live: "bg-brand" }[status ?? "idle"];
+  const dot = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", idle: "bg-mute", live: "bg-link" }[status ?? "idle"];
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay }}
-      className={cn("card flex min-w-0 flex-col", className)}
-    >
+    <section className={cn("card flex min-w-0 flex-col", className)}>
       {(label || actions) && (
-        <div className="flex items-center gap-3 border-b border-line/70 px-4 py-2.5">
-          {status && <span className={cn("size-1.5 rounded-full shadow-[0_0_10px_currentColor]", dot, status === "live" && "pulse")} />}
-          <span className="hud-label text-mute">{label}</span>
-          {code && <span className="hud-label font-medium text-faint">{code}</span>}
-          <div className="ml-auto flex items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
+          {status && <span className={cn("size-[9px] shrink-0 rounded-full", dot)} />}
+          <h2 className="min-w-0 break-words text-xl">{label}</h2>
+          {code && <span className="text-sm text-mute">{code}</span>}
+          {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
       <div className={cn(!flush && "p-4", "min-h-0 flex-1", bodyClassName)}>{children}</div>
-    </motion.section>
+    </section>
   );
 }
 
@@ -35,8 +25,8 @@ export function Stat({ label, value, sub, tone }: { label: string; value: React.
   return (
     <div className="min-w-0">
       <div className="hud-label">{label}</div>
-      <div className="font-display mt-1.5 text-2xl font-extrabold tabular-nums tracking-[-0.03em]" style={{ color: tone }}>{value}</div>
-      {sub && <div className="mt-1 text-xs leading-relaxed text-mute">{sub}</div>}
+      <div className="num mt-1" style={{ color: tone }}>{value}</div>
+      {sub && <div className="mt-1 text-sm">{sub}</div>}
     </div>
   );
 }

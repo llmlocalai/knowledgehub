@@ -1,4 +1,4 @@
-# KnowledgeHub
+# MACLLP command center (KnowledgeHub)
 
 The command center for the MACLLP local AI stack on the Mac Studio (`/Volumes/AI_DATA`).
 One front end for every AI preparation step: collection, the raw store, promotion, extraction,
@@ -10,20 +10,23 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 |---|---|
 | Framework | Next.js 16.5 (App Router, Turbopack, React Compiler, typed routes, `proxy.ts` for auth) |
 | UI runtime | React 19.3, TypeScript 7 |
-| Components | shadcn/ui new-york-v4 (radix-ui, `cn`, class-variance-authority), vendored in `components/ui` from the shadcn-ui/ui repo |
-| Layout | shadcn sidebar-07 pattern: collapsible icon sidebar (Cmd+B), breadcrumb header, sidebar state kept in a cookie |
-| Styling | Tailwind CSS 4.3, tw-animate-css, shadcn oklch tokens, next-themes dark/light, Geist Sans and Mono |
-| Data | TanStack Query 5 for every bridge read (polling, refetch on focus, cancel on unmount) |
-| Interaction | cmdk CommandDialog (Cmd+K), Sonner toasts for job start/finish/fail, Motion 15 |
-| Charts | shadcn Charts on Recharts 3 |
-| 3D | React Three Fiber 9, drei 10 (glass transmission, Lightformer environment, Html labels), postprocessing bloom, three.js 0.187 |
-| Observability | Vercel Analytics and Speed Insights in the root layout |
-| Flow editor | React Flow (@xyflow/react) 13 |
-| Lint/format | Biome 2.6 (`npm run lint`, `npm run format`) |
+| Design | One theme file, `public/foundry-app/theme.css`: colors for light and dark, three fonts, eight text sizes. The command center, every page and the sign-in page read it |
+| Components | A few shadcn/ui parts in `components/ui` (menu, command box, dialog, chart, toast), restyled by the theme |
+| Styling | Tailwind CSS 4.3, next-themes for light and dark |
+| Data | TanStack Query 5 for every bridge read |
+| Charts | Recharts 3 |
+| 3D | three.js 0.170 in `public/foundry-app/three` |
+| Lint | Biome 2.6 (`npm run lint`), `npm run check:design` |
+
+## One design
+
+* Change a color, font or text size in `theme.css` and it changes everywhere. `npm run check:design` fails when a page brings its own.
+* The header, the menu and the status words are in `components/site-header.tsx` and `lib/nav.ts`. The status is one of: Live on the Mac, Live read only, Bridge needs the update, Rehearsal.
+* The command center runs in one frame (`components/CommandFrame.tsx`) that stays loaded while you visit other pages. Each of its views has an address: `/`, `/map`, `/solutions`, `/tuning`, `/improve`, `/missions`, `/guide`.
 
 ## Command center (3D)
 
-`/` shows the building in `public/foundry-app/` (plain ES modules, three.js 0.170 copied into the folder, no build step). The earlier home page is at `/status`.
+`/` shows the building in `public/foundry-app/` (plain ES modules, three.js 0.170 copied into the folder, no build step).
 
 | File | Holds |
 |---|---|
@@ -50,21 +53,24 @@ Rehearse starts nothing. "Run on the Mac" appears when `/api/bridge/health` repo
 
 ## Pages
 
-| Page | What it does |
-|---|---|
-| Command center | Live totals (raw store, live bank, sources, atoms), the 9-stage pipeline map, a trigger for the selected stage, download jobs, run console |
-| Knowledge pipeline | Each stage with what it runs, its output, its guard rule and its trigger |
-| Sources | The 84-source collector registry with health, files and last run; run any source |
-| Raw store | Raw files by domain and folder; promote a folder to live (starts extraction on the next kb_sync) |
-| Agent builder | Drag blocks onto a canvas, connect typed ports, run the flow in waves. Templates: CVN 79 cost capture loop, grounded FM answer, new source to served knowledge, ask to tested script |
-| Harness | The nine ask2script stages; write a spec from an ask, approve a run to build and verify |
-| Runs | Every trigger with its full log (local storage) |
-| Architecture | How a click becomes a job, and the guard at each hop |
+| Menu | Page | What it does | Bridge route |
+|---|---|---|---|
+| Library | Search | The agents' own search, over passages or verified claims | `POST /search` |
+| Library | Sources | The collector registry with health, files and last run. Run any source | `GET /sources` |
+| Library | Raw store | Original files by domain and folder. Promote a folder to the live library | `GET /inventory`, `GET /raw-inventory` |
+| Library | J-books | Budget justification books checked against their catalog | `GET /raw-inventory` |
+| Library | Pipeline | The nine stages, what each runs, its safety rule and its button | `POST /jobs` |
+| System | Downloads | Transfers in progress, four download jobs, collector logs | `GET /downloads`, `GET /logs/<name>` |
+| System | Models | Loaded and installed models, memory against the 56 GB limit, harness roles | `GET /models` |
+| System | Job log | Jobs started from this browser, kept on the device | |
+| System | Connections | How a click becomes a job, and the safeguards | `GET /health` |
+
+Pipeline status, Agent builder and Harness were removed on December 21, 2026. The building, Solutions and Missions do their work. Old addresses redirect.
 
 ## Modes
 
-* **Demo** (default): no bridge configured. Triggers play simulations built from the real stage logs over the real catalog snapshot (`lib/snapshot.json`).
-* **Live**: `BRIDGE_URL`, `BRIDGE_TOKEN` and `HUB_PASS` set on Vercel and the bridge reachable. Triggers start real jobs on the Mac; the console polls the job log.
+* **Rehearsal** (default): the Mac is not connected. Buttons play an example log, marked as a rehearsal, over the saved catalog (`lib/snapshot.json`).
+* **Live on the Mac**: `BRIDGE_URL`, `BRIDGE_TOKEN` and `HUB_PASS` are set on Vercel and the bridge answers. Buttons start real jobs.
 
 ## Security
 
@@ -82,18 +88,10 @@ Rehearse starts nothing. "Run on the Mac" appears when `/api/bridge/health` repo
 
 ```
 npm install
-npm run dev        # demo mode
+npm run dev        # rehearsal
 npm run build
 ```
 
 Refresh the catalog snapshot from the Mac by regenerating `lib/snapshot.json` (sources, raw and live inventory).
 
-## Round 2 pages
-
-| Page | What it shows | Bridge route |
-|---|---|---|
-| Monitor | Downloads in progress with progress bars (USAspending DB zips against their known sizes, every `.part` file), last line of each collector log, live tail of any log | `GET /downloads`, `GET /logs/<name>` |
-| Search | The agents' own retrieval: `search_knowledge_base` (hybrid pgvector + keyword, with authority tier) or `recall_claims` (verified claims) | `POST /search` (read-only, query 3-500 chars, collection DOD-FM or K12) |
-| Models | Ollama installed and loaded models, memory used against the 56 GB governor ceiling, mlx server on :8082, harness roles from `contract.json` | `GET /models` |
-
-Sources and Raw store now read live from the bridge when it is online (`/sources` every minute, `/inventory` every 5 minutes) and fall back to the snapshot otherwise. Search runs through `bridge/kh_search.py` with the agent-server venv, so the bridge itself stays stdlib.
+Search runs through `bridge/kh_search.py` with the agent-server environment, so the bridge itself uses only the Python standard library.

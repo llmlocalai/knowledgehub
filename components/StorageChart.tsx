@@ -4,8 +4,8 @@ import { type ChartConfig, ChartContainer, ChartLegend, ChartLegendContent, Char
 import { type Inv, LIVE, RAW } from "@/lib/data";
 
 const config = {
-  raw: { label: "Raw store (GB)", color: "var(--raw)" },
-  live: { label: "Live bank (GB)", color: "var(--brand)" },
+  raw: { label: "Raw store", color: "var(--chart-1)" },
+  live: { label: "Live library", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
 // GB per numbered domain, raw originals next to what the indexer already sees.
@@ -34,8 +34,8 @@ export function StorageChart({ raw = RAW, live = LIVE }: { raw?: Inv[]; live?: I
         <YAxis tickLine={false} axisLine={false} width={56} unit=" GB" />
         <ChartTooltip cursor={false} content={<ChartTooltipContent labelFormatter={(_, p) => p?.[0]?.payload?.name ?? ""} />} />
         <ChartLegend content={<ChartLegendContent />} />
-        <Bar dataKey="live" fill="var(--color-live)" radius={4} />
-        <Bar dataKey="raw" fill="var(--color-raw)" radius={4} />
+        <Bar dataKey="live" fill="var(--color-live)" />
+        <Bar dataKey="raw" fill="var(--color-raw)" />
       </BarChart>
     </ChartContainer>
   );

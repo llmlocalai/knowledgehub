@@ -15,7 +15,7 @@ async function forward(req: NextRequest, path: string[]) {
   const base = process.env.BRIDGE_URL;
   const token = process.env.BRIDGE_TOKEN;
   if (!base || !token) {
-    return NextResponse.json({ ok: false, mode: "demo", writable: false, login: !!process.env.HUB_PASS, detail: "BRIDGE_URL / BRIDGE_TOKEN not set: demo mode" }, { status: sub === "health" ? 200 : 503 });
+    return NextResponse.json({ ok: false, mode: "demo", writable: false, login: !!process.env.HUB_PASS, detail: "BRIDGE_URL / BRIDGE_TOKEN not set on this deployment" }, { status: sub === "health" ? 200 : 503 });
   }
   if (req.method === "POST" && !POST_OK.some(r => r.test(sub))) return NextResponse.json({ error: "method not allowed" }, { status: 405 });
   // The browser sends the saved password with every request, so another site must not be able to post on the owner's behalf.

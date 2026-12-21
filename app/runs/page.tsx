@@ -1,47 +1,37 @@
 "use client";
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
-import JobConsole, { StatusDot } from "@/components/JobConsole";
+import JobConsole, { modeName, StatusDot } from "@/components/JobConsole";
 import { useJobs } from "@/components/JobsProvider";
 
 export default function Runs() {
   const { jobs, clear } = useJobs();
-  const [sel, setSel] = useState<string | undefined>();
+  const [sel, setSel] = useState<string>();
   const job = jobs.find(j => j.id === sel) ?? jobs[0];
   const count = (s: string) => jobs.filter(j => j.status === s).length;
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
-      <PageHeader
-        index="11"
-        section="Operations / Runs"
-        title="Flight"
-        accent="recorder"
-        description="Every trigger from this browser, live or simulated, with its full log. Kept in local storage on this device."
-        meta={[["Total", jobs.length], ["Done", count("done")], ["Failed", count("failed")], ["Running", count("running")]]}
-        actions={<button type="button" className="btn" onClick={clear}><Trash2 size={12} />Clear history</button>}
-      />
-      <div className="grid items-start gap-4 lg:grid-cols-[420px_1fr]">
-        <Panel label="Runs" code={`${jobs.length} ENTRIES`} flush>
-          {jobs.length === 0 && <div className="p-6 text-center"><div className="hud-label">no runs yet</div><p className="mt-2 text-sm text-mute">Press any trigger or ⌘K to start one.</p></div>}
-          <div className="max-h-[620px] overflow-auto">
+    <div className="page">
+      <PageHeader section="System / Job log" title="Every job started" accent="from this browser"
+        description={<>Kept on this device only. Missions keep their own record on the Mac, on the <Link href={"/missions" as "/"} className="text-link underline underline-offset-4">Missions</Link> page.</>}
+        meta={[["Jobs", jobs.length], ["Done", count("done")], ["Failed", count("failed")], ["Running", count("running")]]}
+        actions={jobs.length > 0 && <button type="button" className="btn" onClick={clear}><Trash2 size={13} />Clear the list</button>} />
+      <div className="grid items-start gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
+        <Panel label="Jobs" flush>
+          {jobs.length === 0 && <p className="p-4 text-sm">No jobs yet. Start one from Pipeline, Sources or Downloads.</p>}
+          <div className="max-h-[640px] overflow-auto">
             {jobs.map(j => (
-              <button type="button" key={j.id} onClick={() => setSel(j.id)}
-                className={`flex w-full items-center gap-3 border-b border-line/40 px-4 py-3 text-left transition-colors ${job?.id === j.id ? "bg-brand/10 shadow-[inset_2px_0_0_var(--brand)]" : "hover:bg-muted/40"}`}>
+              <button type="button" key={j.id} onClick={() => setSel(j.id)} className={`flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left ${job?.id === j.id ? "sel" : "hover:bg-ink"}`}>
                 <StatusDot s={j.status} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm text-text">{j.label}</div>
-                  <div className="mono truncate text-[11px] text-mute">{j.action} {JSON.stringify(j.params)}</div>
-                </div>
-                <div className="text-right font-mono text-[10.5px] uppercase text-mute">{j.mode}<br />{new Date(j.started).toLocaleTimeString()}</div>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{j.label}</span><span className="block text-xs text-mute">{modeName(j.mode)}</span></span>
+                <span className="text-xs">{new Date(j.started).toLocaleTimeString()}</span>
               </button>
             ))}
           </div>
         </Panel>
-        <Panel label="Console" code={job ? job.action : "IDLE"} status={job?.status === "running" ? "live" : "idle"} flush>
-          <JobConsole job={job} height={600} />
-        </Panel>
+        <Panel label="Log" flush><JobConsole job={job} height={600} /></Panel>
       </div>
     </div>
   );

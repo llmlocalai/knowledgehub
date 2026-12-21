@@ -1,54 +1,68 @@
 "use client";
-import { Moon, Search, Sun } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Badge } from "@/components/ui/badge";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
-import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
-import { isActive, NAV, NAV_GROUPS } from "@/lib/nav";
-import { Telemetry } from "./hud/Telemetry";
+import { useEffect, useRef, useState } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { HELP, isActive, MAIN, MENUS, NAV } from "@/lib/nav";
 import { useJobs } from "./JobsProvider";
+import { useBridge } from "./useBridge";
 
+type Flow = { status: string };
+type Run = { status: string; flow?: string };
+
+// The one header. Every page has it, the command center included.
 export function SiteHeader() {
   const path = usePathname();
-  const { bridge } = useJobs();
+  const { bridge, mode } = useJobs();
   const { resolvedTheme, setTheme } = useTheme();
-  const item = [...NAV].reverse().find(n => isActive(n.href, path));
-  const group = NAV_GROUPS.find(g => g.items.some(i => i.href === item?.href));
+  const [ready, setReady] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const flows = useBridge<{ flows: Flow[] }>("flows", 15000).data?.flows ?? [];
+  const runs = useBridge<{ runs: Run[] }>("runs", 15000).data?.runs ?? [];
+  const waiting = flows.filter(f => f.status === "waiting").length + runs.filter(r => r.status === "awaiting_approval" && !r.flow).length;
+  useEffect(() => {
+    setReady(true);
+    const el = ref.current;
+    if (!el) return;
+    const o = new ResizeObserver(() => document.documentElement.style.setProperty("--hd", `${el.offsetHeight}px`));
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  const dark = ready && resolvedTheme === "dark";
+  const tab = (href: string) => ({ href: href as "/", "aria-current": isActive(href, path) ? ("page" as const) : undefined });
   return (
-    <header className="sticky top-0 z-20 flex shrink-0 flex-col bg-background/70 backdrop-blur-xl supports-[backdrop-filter]:bg-background/50">
-      <div className="flex h-12 w-full items-center gap-2 border-b border-line/70 px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem className="hidden font-mono text-[11px] uppercase tracking-[0.16em] md:block">{group?.label ?? "KnowledgeHub"}</BreadcrumbItem>
-            <BreadcrumbSeparator className="hidden md:block" />
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-mono text-[11px] uppercase tracking-[0.16em]">{item?.label ?? "Page"}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <div className="ml-auto flex items-center gap-2">
-          <Button variant="outline" size="sm" aria-label="Search or run" className="justify-start text-muted-foreground md:w-56" onClick={() => window.dispatchEvent(new Event("kh:palette"))}>
-            <Search />
-            <span className="hidden md:inline">Search or run ...</span>
-            <Kbd className="ml-auto hidden md:inline-flex">⌘K</Kbd>
-          </Button>
-          <Badge variant="outline" className="gap-1.5">
-            <span className={`size-1.5 rounded-full ${bridge.online ? (bridge.writable ? "bg-ok" : "bg-brand-2") : "bg-warn"}`} />
-            {bridge.online ? (bridge.writable ? "Live" : "Live · read-only") : "Demo"}
-          </Badge>
-          <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-            <Sun className="hidden dark:block" />
-            <Moon className="dark:hidden" />
-          </Button>
-        </div>
+    <header ref={ref} className="kh-header">
+      <title>{`${NAV.find(n => isActive(n.href, path))?.label ?? "Page not found"} | MACLLP command center`}</title>
+      <Link href="/" className="kh-title">MACLLP <em>command center</em></Link>
+      <nav className="kh-seg" aria-label="Pages">
+        {MAIN.map(n => (
+          <Link key={n.href} className="btn" {...tab(n.href)}>{n.label}{n.label === "Missions" && waiting > 0 ? ` (${waiting})` : ""}</Link>
+        ))}
+        {MENUS.map(m => {
+          const here = m.items.find(i => isActive(i.href, path));
+          return (
+            <DropdownMenu key={m.label} modal={false}>
+              <DropdownMenuTrigger className="btn" aria-current={here ? "page" : undefined}>{m.label}<ChevronDown size={13} /></DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-72">
+                {m.items.map(({ href, label, hint, icon: Icon }) => (
+                  <DropdownMenuItem key={href} asChild>
+                    <Link href={href} aria-current={isActive(href, path) ? "page" : undefined}><Icon /><span><b>{label}</b><small>{hint}</small></span></Link>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          );
+        })}
+        <Link className="btn" {...tab(HELP.href)}>{HELP.label}</Link>
+      </nav>
+      <div className="kh-tools">
+        <span className="kh-mode" style={{ color: mode.live ? "var(--ok)" : "var(--mag)" }} title={bridge.detail}>{mode.label}</span>
+        <button type="button" className="btn" aria-label="Search or run a command" title="Search or run a command (⌘K)" onClick={() => window.dispatchEvent(new Event("kh:palette"))}><Search size={14} /></button>
+        <button type="button" className="btn" onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? "Light" : "Dark"}</button>
+        {bridge.login && <form method="post" action="/logout"><button type="submit" className="btn">Sign out</button></form>}
       </div>
-      <Telemetry />
     </header>
   );
 }

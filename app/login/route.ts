@@ -48,19 +48,17 @@ function page(next: string, note: string, status: number, bad = false) {
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Sign in | MACLLP command center</title><link rel="icon" href="/icon.svg">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="/foundry-app/theme.css"><script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="system"&&matchMedia("(prefers-color-scheme:dark)").matches)document.documentElement.classList.add("dark")}catch(e){}</script>
 <style>
-:root{color-scheme:light;--bg:#f1ece2;--pan:#f6f2ea;--stage:#e6dfd1;--ink:#17150f;--hair:rgba(23,21,15,.26);--acc:#c92f14;--acc2:#1f3fb5;--bad:#b3231a;--on:#fff}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#080b10;--pan:#111620;--stage:#0a0e16;--ink:#f4f7fc;--hair:#4a5c7a;--acc:#ff8a3a;--acc2:#4cc9ea;--bad:#ff8b7f;--on:#0a0e15}}
-*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr);background:var(--bg);color:var(--ink);font:400 16px/1.5 "IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr);background:var(--bg);color:var(--ink);font:400 var(--f3)/1.5 var(--sans);-webkit-font-smoothing:antialiased}
 .art{background:var(--stage);border-right:1.5px solid var(--ink);display:grid;place-items:center;padding:40px;overflow:hidden}.art svg{width:min(560px,100%);height:auto}
 main{display:grid;align-content:center;padding:40px clamp(24px,6vw,84px)}form{max-width:400px;width:100%}
-h1{font:400 clamp(40px,4.4vw,58px)/1.02 "Instrument Serif",Georgia,serif;margin:0 0 12px;letter-spacing:-.01em}h1 em{color:var(--acc);display:block}p{margin:0 0 28px}
-label.l{display:block;font:600 13px/1.2 "IBM Plex Mono",ui-monospace,monospace;margin-bottom:8px}.in{display:flex;border:1.5px solid var(--ink);background:var(--pan)}.in:focus-within{outline:2px solid var(--acc2);outline-offset:2px}
-.in input{flex:1;min-width:0;height:50px;border:0;background:none;color:inherit;font:inherit;font-size:17px;padding:0 14px;outline:0}.in button{border:0;border-left:1px solid var(--hair);background:none;color:inherit;font:500 13px "IBM Plex Mono",monospace;padding:0 14px;cursor:pointer}
+h1{font:400 var(--f8)/1.04 var(--disp);margin:0 0 12px;letter-spacing:-.01em}h1 em{color:var(--acc);display:block}p{margin:0 0 28px}
+label.l{display:block;font:600 var(--f1)/1.2 var(--mono);margin-bottom:8px}.in{display:flex;border:1.5px solid var(--ink);background:var(--pan)}.in:focus-within{outline:2px solid var(--acc2);outline-offset:2px}
+.in input{flex:1;min-width:0;height:50px;border:0;background:none;color:inherit;font:inherit;padding:0 14px;outline:0}.in button{border:0;border-left:1px solid var(--hair);background:none;color:inherit;font:500 var(--f1) var(--mono);padding:0 14px;cursor:pointer}
 .ck{display:flex;gap:10px;align-items:center;margin:16px 0 22px;cursor:pointer}.ck input{width:18px;height:18px;accent-color:var(--acc2);margin:0}
-.go{width:100%;height:52px;border:0;background:var(--acc);color:var(--on);font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer}.go:hover{filter:brightness(1.1)}.go:disabled{opacity:.6;cursor:default}
-.note{border:1.5px solid var(--acc2);padding:10px 13px;margin:0 0 20px;font-size:15px}.note.bad{border-color:var(--bad);color:var(--bad)}:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.go{width:100%;height:52px;border:0;background:var(--acc);color:var(--on);font:600 var(--f3) var(--sans);cursor:pointer}.go:hover{filter:brightness(1.1)}.go:disabled{opacity:.6;cursor:default}
+.note{border:1.5px solid var(--acc2);padding:10px 13px;margin:0 0 20px;font-size:var(--f2)}.note.bad{border-color:var(--bad);color:var(--bad)}:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:820px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.art{border:0;border-bottom:1.5px solid var(--ink);padding:20px}.art svg{max-width:300px}main{align-content:start;padding-top:32px}form{margin:auto}}
 </style></head><body>

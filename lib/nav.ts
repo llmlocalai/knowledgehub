@@ -1,36 +1,38 @@
 import type { Route } from "next";
-import { Activity, BookOpen, Boxes, Cpu, Database, FolderArchive, Gauge, GitBranch, LayoutDashboard, ListChecks, type LucideIcon, Puzzle, Search, Wrench } from "lucide-react";
+import { BookOpen, Boxes, Building2, Cpu, Database, FolderArchive, Gauge, GitBranch, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Map as MapIcon, Rocket, Search, SlidersHorizontal, TrendingUp } from "lucide-react";
 
-export type NavItem = { href: Route; label: string; icon: LucideIcon };
-export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+export type NavItem = { href: Route; label: string; icon: LucideIcon; hint?: string };
+
+// Views the command center draws itself. Each has its own address; the 3D building stays loaded between them.
+export const VIEWS: Record<string, string> = { "/": "building", "/map": "map", "/solutions": "solutions", "/tuning": "tuning", "/improve": "improve", "/missions": "missions", "/guide": "guide" };
+export const viewPath = (view: string) => Object.keys(VIEWS).find(p => VIEWS[p] === view) ?? (view === "building" ? "/" : `/#${view}`);
+
+const v = (href: string, label: string, icon: LucideIcon): NavItem => ({ href: href as Route, label, icon });
+export const MAIN: NavItem[] = [
+  v("/", "Building", Building2), v("/map", "Process map", MapIcon), v("/solutions", "Solutions", Lightbulb), v("/tuning", "Tuning", SlidersHorizontal),
+  v("/improve", "Improve", TrendingUp), v("/missions", "Missions", Rocket),
+];
+export const MENUS: { label: string; items: NavItem[] }[] = [
   {
-    label: "Knowledge",
+    label: "Library",
     items: [
-      { href: "/", label: "Command center", icon: LayoutDashboard },
-      { href: "/status", label: "Pipeline status", icon: Activity },
-      { href: "/pipeline", label: "Knowledge pipeline", icon: GitBranch },
-      { href: "/sources", label: "Sources", icon: Database },
-      { href: "/raw", label: "Raw store", icon: FolderArchive },
-      { href: "/jbooks", label: "J-book library", icon: BookOpen },
-      { href: "/monitor", label: "Monitor", icon: Gauge },
+      { href: "/search", label: "Search", icon: Search, hint: "Ask the knowledge base" },
+      { href: "/sources", label: "Sources", icon: Database, hint: "Collect one or all" },
+      { href: "/raw", label: "Raw store", icon: FolderArchive, hint: "Original files, by domain" },
+      { href: "/jbooks", label: "J-books", icon: BookOpen, hint: "Budget justification books" },
+      { href: "/pipeline", label: "Pipeline", icon: GitBranch, hint: "Nine stages, one button each" },
     ],
   },
   {
-    label: "AI",
+    label: "System",
     items: [
-      { href: "/search", label: "Search", icon: Search },
-      { href: "/models", label: "Models", icon: Cpu },
-      { href: "/builder", label: "Agent builder", icon: Puzzle },
-      { href: "/harness", label: "Harness", icon: Wrench },
-    ],
-  },
-  {
-    label: "Operations",
-    items: [
-      { href: "/runs", label: "Runs", icon: ListChecks },
-      { href: "/architecture", label: "Architecture", icon: Boxes },
+      { href: "/monitor", label: "Downloads", icon: Gauge, hint: "Transfers and collector logs" },
+      { href: "/models", label: "Models", icon: Cpu, hint: "What is loaded in memory" },
+      { href: "/runs", label: "Job log", icon: ListChecks, hint: "Jobs started from this browser" },
+      { href: "/architecture", label: "Connections", icon: Boxes, hint: "How the site reaches the Mac" },
     ],
   },
 ];
-export const NAV: NavItem[] = NAV_GROUPS.flatMap(g => g.items);
-export const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));
+export const HELP = v("/guide", "How to use", HelpCircle);
+export const NAV: NavItem[] = [...MAIN, ...MENUS.flatMap(m => m.items), HELP];
+export const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));

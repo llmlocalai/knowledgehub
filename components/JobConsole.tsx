@@ -2,32 +2,29 @@
 import { useEffect, useRef } from "react";
 import type { Job } from "./JobsProvider";
 
+export const modeName = (m: Job["mode"]) => (m === "live" ? "on the Mac" : "rehearsal");
+
 export function StatusDot({ s }: { s: Job["status"] }) {
-  const c = s === "done" ? "bg-ok" : s === "failed" ? "bg-bad" : s === "running" ? "bg-brand pulse" : "bg-mute";
-  return <span className={`inline-block h-2 w-2 rounded-full ${c}`} />;
+  const c = s === "done" ? "bg-ok" : s === "failed" ? "bg-bad" : s === "running" ? "bg-link" : "bg-mute";
+  return <span className={`inline-block size-[9px] shrink-0 rounded-full ${c}`} />;
 }
 
 export default function JobConsole({ job, height = 260 }: { job?: Job; height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the bottom on each new log line
   useEffect(() => { ref.current?.scrollTo({ top: ref.current.scrollHeight }); }, [job?.log.length]);
-  if (!job)
-    return (
-      <div className="grid place-items-center console p-6 text-center" style={{ height }}>
-        <div><div className="hud-label">standby</div><p className="mt-2 text-sm text-mute">No run selected. Press a trigger or ⌘K to start one.</p></div>
-      </div>
-    );
+  if (!job) return <p className="p-4 text-sm">Nothing has run yet. Start a job and its log appears here.</p>;
   return (
-    <div className="overflow-hidden">
-      <div className="flex items-center gap-2 border-b border-line/70 px-3 py-2 text-xs">
-        <StatusDot s={job.status} /><span className="font-medium">{job.label}</span>
-        <span className="chip">{job.mode}</span><span className="chip mono">{job.action}</span>
-        <span className="ml-auto text-mute">{job.status}{job.finished ? ` in ${Math.round((job.finished - job.started) / 1000)} s` : ""}</span>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 text-sm">
+        <StatusDot s={job.status} /><b className="font-semibold">{job.label}</b>
+        <span className={`chip ${job.mode === "live" ? "text-ok" : "text-raw"}`}>{modeName(job.mode)}</span>
+        <span className="ml-auto">{job.status}{job.finished ? ` in ${Math.round((job.finished - job.started) / 1000)} s` : ""}</span>
       </div>
-      <div className="h-0.5 bg-line/60"><div className="h-0.5 bg-brand shadow-[0_0_8px_var(--brand)] transition-all" style={{ width: `${Math.round(job.progress * 100)}%` }} /></div>
-      <div ref={ref} className="mono text-xs leading-5 p-3 overflow-auto console" style={{ height }}>
-        {job.log.length === 0 ? <span className="text-mute">waiting for output ...</span> : job.log.map((l, i) => (
-          <div key={i} className={l.includes("ERROR") || l.includes("FAIL") ? "text-bad" : l.includes(" + ") || l.startsWith("OK") || l.includes(" OK ") ? "text-ok" : ""}>{l}</div>
+      <div className="bar"><i style={{ width: `${Math.round(job.progress * 100)}%` }} /></div>
+      <div ref={ref} className="console overflow-auto p-4" style={{ maxHeight: height, minHeight: 120 }}>
+        {job.log.length === 0 ? "Waiting for output…" : job.log.map((l, i) => (
+          <div key={i} className={l.includes("ERROR") || l.includes("FAIL") ? "text-bad" : l.startsWith("REHEARSAL") ? "text-raw" : l.includes(" + ") || l.startsWith("OK") || l.includes(" OK ") ? "text-ok" : ""}>{l}</div>
         ))}
       </div>
     </div>
