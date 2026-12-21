@@ -71,7 +71,9 @@ fi
 TS=$(command -v tailscale 2>/dev/null || true)
 [ -z "$TS" ] && [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] && TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 if [ -n "$TS" ]; then
+  if "$TS" status 2>&1 | grep -qi "stopped"; then echo "Starting Tailscale..."; "$TS" up --accept-routes --timeout=40s || echo "Tailscale did not start. Read the message above."; sleep 2; fi
   "$TS" funnel --bg --https=10000 8790 && echo "Funnel: https://$("$TS" status --json | /usr/bin/python3 -c 'import sys,json;print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))'):10000"
+  echo; echo "Everything Tailscale serves from this Mac now:"; "$TS" funnel status || true
 else
   echo "Tailscale CLI not found; publish 127.0.0.1:8790 yourself."
 fi
