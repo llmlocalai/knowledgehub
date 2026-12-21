@@ -3,13 +3,14 @@ import { Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBridge } from "@/components/useBridge";
 import { useJobs } from "@/components/JobsProvider";
+import { useSync } from "@/components/useSync";
 import { gb } from "@/lib/format";
 import { SPECIAL_ACTIONS } from "@/lib/pipeline";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
 import { RadialGauge } from "@/components/hud/RadialGauge";
 
-type DL = { items: { name: string; bytes: number; expected: number | null; modified: number; active: boolean }[]; logs: Record<string, { modified: number; last: string }>; free_gb: number };
+type DL = { items: { name: string; bytes: number; expected: number | null; modified: number; active: boolean }[]; logs: Record<string, { modified: number; last: string; active?: boolean }>; free_gb: number };
 
 // The transfers as they stood on December 19, shown while the Mac is not connected.
 const DEMO: DL = {
@@ -29,31 +30,34 @@ const DEMO: DL = {
     large: { modified: 0, last: "OK   CHRG-117hhrg48808.pdf" },
   },
 };
-const LOGNAMES = ["gap", "sar", "statute", "remaining", "usaspending", "database", "large", "sam", "collector", "daily"];
 
 export default function Monitor() {
   const { bridge, mode, start } = useJobs();
-  const live = useBridge<DL>("downloads", 10000);
+  const { snap } = useSync();
+  const live = useBridge<DL>("downloads");
   const real = !!live.data; // otherwise the December 19 figures, and the page says so
   const d = live.data ?? DEMO;
-  const [logName, setLogName] = useState("gap");
+  const [logName, setLogName] = useState("collector");
   const [tail, setTail] = useState<string[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new sync is the signal to read the log again
   useEffect(() => {
     if (!bridge.online) { setTail([`The Mac is not connected, so logs/${logName} cannot be read.`]); return; }
     let alive = true;
     const load = async () => {
       try { const r = await (await fetch(`/api/bridge/logs/${logName}`, { cache: "no-store" })).json(); if (alive) setTail(r.tail ?? [r.error]); } catch {}
     };
-    load(); const t = setInterval(load, 5000); return () => { alive = false; clearInterval(t); };
-  }, [logName, bridge.online]);
+    load(); // once when you pick a log, and again after each sync
+    return () => { alive = false; };
+  }, [logName, bridge.online, snap?.at]);
   const sized = d.items.filter(it => it.expected);
   const other = d.items.filter(it => !it.expected);
-  const active = d.items.filter(it => it.active).length;
+  const names = Object.keys(d.logs), running = names.filter(n => real && d.logs[n].active);
+  const active = d.items.filter(it => it.active).length + running.length;
   return (
     <div className="page">
       <PageHeader section="System / Downloads" title="What the Mac is" accent="downloading"
-        description={real ? "Long transfers and collector logs, read from the Mac every 10 seconds." : `${bridge.online ? "Waiting for the Mac to answer." : "The Mac is not connected."} These are the transfers as they stood on December 19.`}
-        meta={[["Active", real ? active : "not known"], ["Transfers", d.items.length], ["Free on AI_DATA", `${d.free_gb} GB`]]} />
+        description={real ? "Long transfers and download logs, as of the last sync." : `${bridge.online ? "Waiting for the Mac to answer." : "The Mac is not connected."} These are the transfers as they stood on December 19.`}
+        meta={[["Active", real ? active : "not known"], ["Files part way", d.items.length], ["Free on AI_DATA", `${d.free_gb} GB`]]} />
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
         {[...sized, ...other].map(it => (
           <Panel key={it.name} label={!real ? "On December 19" : it.active ? "Downloading" : "Waiting"} status={real && it.active ? "live" : "idle"} bodyClassName="flex flex-col items-center gap-3">
@@ -61,7 +65,10 @@ export default function Monitor() {
             <div className="mono w-full break-all text-center text-xs" title={it.name}>{it.name.split("/").pop()}</div>
           </Panel>
         ))}
-        {d.items.length === 0 && <p>No transfer is on record.</p>}
+        {running.map(n => (
+          <Panel key={n} label="Running" status="live"><b className="block break-words">{n}</b><p className="mt-1 break-words text-sm">{d.logs[n].last}</p></Panel>
+        ))}
+        {d.items.length + running.length === 0 && <p>No download is running.</p>}
       </div>
       <Panel label="Start a download" flush>
         <div className="overflow-x-auto"><table className="tb min-w-[560px]"><tbody>
@@ -73,9 +80,9 @@ export default function Monitor() {
       </Panel>
       <div className="grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
         <Panel label="Logs" flush>
-          {LOGNAMES.map(n => (
+          {names.map(n => (
             <button type="button" key={n} onClick={() => setLogName(n)} aria-pressed={logName === n} className={`block w-full border-b border-line px-4 py-2.5 text-left last:border-0 ${logName === n ? "sel" : "hover:bg-ink"}`}>
-              <span className="block text-sm font-semibold">{n}</span>
+              <span className="block text-sm font-semibold">{n}{running.includes(n) ? ", running" : ""}</span>
               <span className="block truncate text-xs text-mute">{d.logs[n]?.last ?? "No log yet"}</span>
             </button>
           ))}

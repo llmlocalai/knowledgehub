@@ -19,4 +19,5 @@ export function proxy(req: NextRequest) {
   return NextResponse.redirect(to);
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|manifest.webmanifest).*)"] };
+// The bridge route checks the cookie itself, so it is left out here: each request then counts as one function run, not two.
+export const config = { matcher: ["/((?!api/bridge/|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|manifest.webmanifest).*)"] };

@@ -22,6 +22,8 @@ fixed argv list (no shell). Parameters are validated before they reach argv.
   GET  /solutions/<id>    one solution with its fact ledger
   POST /playbook          {"id": "r1", "on": false}   POST /autopilot {"on": true, "hour": 21}   POST /coach {"flow": "...", "note": "..."}
   GET  /scores            harness and mission results over time
+  POST /sync              {"actions": [{"key", "kind", "body"}], "flow": {"id", "since"}, "jobs": [ids], "want": [parts]}
+                          one grouped push and pull: runs the waiting actions, then returns the state of everything
   POST /search            {"mode": "kb"|"claims", "collection": "DOD-FM", "query": "..."} (read-only)
 """
 from __future__ import annotations
@@ -34,6 +36,7 @@ from urllib.parse import parse_qs
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_flows  # noqa: E402
 import kh_lab  # noqa: E402
+import kh_signs  # noqa: E402
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 BANK = AI / "knowledge-bank/DOD-FM-Knowledge-Bank"
@@ -49,18 +52,25 @@ TOKEN = os.environ.get("KH_BRIDGE_TOKEN", "")
 PORT = int(os.environ.get("KH_BRIDGE_PORT", "8790"))
 MAX_RUNNING = 3
 
-LOGS = {
-    "gap": AI / "logs/gap-download-20261219.log",
-    "statute": AI / "logs/statute-cars-tfm-download-20261219.log",
-    "remaining": AI / "logs/remaining-download-20261219.log",
-    "usaspending": AI / "logs/usaspending-backfill-raw.log",
-    "database": AI / "logs/usaspending-database-download.log",
-    "collector": AI / "logs/collector.log",
-    "sam": AI / "logs/sam-collect.log",
-    "large": AI / "logs/fetch-large.log",
-    "sar": AI / "logs/sar-fixed-20261219.log",
-    "daily": AI / "logs/daily-cycle.log",
-}
+LOGDIR = AI / "logs"
+LOGS = {"collector": LOGDIR / "collector.log", "daily": LOGDIR / "daily-cycle.log"}
+LOG_DAYS, LOG_BUSY = 7, 900   # a download log is listed for a week, and counts as running for 15 minutes after its last line
+
+
+def logs() -> dict[str, Path]:
+    """The two standing logs and every download log written to in the last week, newest first."""
+    found = []
+    for pat in ("*download*.log", "gap-fill*.log", "*backfill*.log", "fetch-large*.log", "sam-collect*.log", "sar-*.log"):
+        for f in LOGDIR.glob(pat):
+            name = re.sub(r"[^a-z0-9]+", "-", f.stem.lower()).strip("-")[:40]
+            try:
+                age = time.time() - f.stat().st_mtime
+            except OSError:
+                continue
+            if age < LOG_DAYS * 86400 and len(name) > 1 and not name.startswith("embed"):
+                found.append((age, name, f))
+    return {**{k: v for k, v in LOGS.items() if v.exists()}, **{n: f for _, n, f in sorted(found, key=lambda x: x[0])[:14]}}
+
 
 JOBS: dict[str, dict] = {}
 PROCS: dict[str, subprocess.Popen] = {}
@@ -86,8 +96,8 @@ def sources() -> list[dict]:
 _inv_cache: dict = {"t": 0, "v": None}
 
 
-def inventory() -> dict:
-    if time.time() - _inv_cache["t"] < 300 and _inv_cache["v"]:
+def inventory(fresh=False) -> dict:
+    if not fresh and time.time() - _inv_cache["t"] < 300 and _inv_cache["v"]:
         return _inv_cache["v"]
     def walk(root: Path, depth: int):
         acc: dict[str, list[int]] = {}
@@ -135,8 +145,8 @@ def _minutes(p):
 
 def _ask(p):
     a = str(p.get("ask", "")).strip()
-    if not 10 <= len(a) <= 2000:
-        raise Bad("ask must be 10-2000 characters")
+    if not 10 <= len(a) <= 8000:      # a mission adds the owner's notes to an ask of 2000
+        raise Bad("ask must be 10-8000 characters")
     return a
 
 
@@ -199,8 +209,7 @@ ACTIONS = {
 
 def _internal(job, action, params, log):
     if action == "raw.inventory":
-        _inv_cache["t"] = 0
-        v = inventory()
+        v = inventory(fresh=True)
         for r in v["raw"]:
             log.write(f"{r['path']:70s} {r['files']:8d} files {r['bytes']/1e9:8.2f} GB\n")
         return 0
@@ -357,8 +366,9 @@ def downloads() -> dict:
         st = f.stat()
         items.append({"name": str(f.relative_to(RAW)), "bytes": st.st_size, "expected": None, "modified": st.st_mtime,
                       "active": time.time() - st.st_mtime < 120})
-    logs = {k: {"modified": v.stat().st_mtime, "last": (tail(v, 1) or [""])[0][:200]} for k, v in LOGS.items() if v.exists()}
-    return {"items": items, "logs": logs, "free_gb": round(shutil.disk_usage(AI).free / 1e9)}
+    lg = {k: {"modified": v.stat().st_mtime, "last": (tail(v, 1) or [""])[0][:200],
+              "active": k != "daily" and time.time() - v.stat().st_mtime < LOG_BUSY and not re.search(r"=== done|=== DONE|^DONE ", (tail(v, 1) or [""])[0])} for k, v in logs().items()}
+    return {"items": items, "logs": lg, "free_gb": round(shutil.disk_usage(AI).free / 1e9)}
 
 
 def stay_awake() -> bool:
@@ -430,6 +440,83 @@ def model(role: str, messages: list) -> dict:
 FLOWS: "kh_lab.Lab" = None  # type: ignore[assignment]
 
 
+def health() -> dict:
+    du = shutil.disk_usage(AI)
+    return {"ok": True, "host": os.uname().nodename, "keep_awake": globals().get("AWAKE", False), "ai_data_free_gb": round(du.free / 1e9),
+            "flows": True, "sync": True, "missions": [k for k in kh_flows.MISSIONS],
+            "waiting": sum(1 for f in FLOWS.list() if f["status"] == "waiting"),
+            "running": [j["action"] for j in JOBS.values() if j["status"] == "running"]}
+
+
+# ---------------------------------------------------------------- one grouped push and pull
+SYNC_LOCK = threading.Lock()
+SENT = AI / "logs/hub-jobs/sent-actions.json"   # key -> answer, so an action whose answer got lost on the way never runs twice
+PARTS = {"flows": lambda: FLOWS.list(), "runs": lambda: FLOWS.runs(), "scores": lambda: FLOWS.scores(), "lab": lambda: FLOWS.lab(),
+         "models": lambda: models(), "sources": lambda: sources(), "inventory": lambda: inventory(), "downloads": lambda: downloads(), "signs": lambda: kh_signs.signs(AI)}
+
+
+def act(kind: str, b: dict):
+    if kind == "job":
+        j = start_job(str(b.get("action", "")), dict(b.get("params") or {}))
+        return {"id": j["id"], "cmd": j["cmd"], "status": j["status"]}
+    if kind == "cancel":
+        return {"cancelled": cancel_job(str(b.get("id", "")))}
+    if kind == "flow":
+        v = FLOWS.start(b)
+        return {"id": v["id"], "status": v["status"]}
+    if kind == "signal":
+        v = FLOWS.signal(str(b.get("flow", "")), b)
+        return {"id": v["id"], "status": v["status"]}
+    if kind == "rate":
+        return FLOWS.rate(b)
+    if kind in ("playbook", "autopilot", "coach"):
+        v = {"playbook": FLOWS.retire, "autopilot": FLOWS.set_autopilot, "coach": FLOWS.open_ticket}[kind](b)
+        return {"id": v.get("id")}
+    raise Bad("unknown kind of action")
+
+
+def sync(body: dict) -> dict:
+    results = []
+    acts = [a for a in list(body.get("actions") or [])[:20] if isinstance(a, dict)]
+    if acts:
+        with SYNC_LOCK:
+            try:
+                sent = json.loads(SENT.read_text())
+            except (OSError, ValueError):
+                sent = {}
+            for a in acts:
+                key = str(a.get("key", ""))
+                if not re.fullmatch(r"[a-z0-9-]{8,60}", key):
+                    results.append({"key": key[:60], "ok": False, "error": "bad action key"})
+                    continue
+                if key not in sent:
+                    try:
+                        sent[key] = {"key": key, "ok": True, "value": act(str(a.get("kind", "")), dict(a.get("body") or {}))}
+                    except (Bad, kh_flows.Bad) as e:
+                        sent[key] = {"key": key, "ok": False, "error": str(e)}
+                    except Exception as e:  # noqa: BLE001
+                        sent[key] = {"key": key, "ok": False, "error": f"{type(e).__name__}: {e}"[:300]}
+                    SENT.parent.mkdir(parents=True, exist_ok=True)
+                    t = SENT.with_suffix(".tmp")
+                    t.write_text(json.dumps(dict(list(sent.items())[-500:]))); t.replace(SENT)
+                results.append(sent[key])
+    out = {"at": time.time(), "results": results, "health": health(), "errors": {}}
+    for k in list(body.get("want") or [])[:12]:
+        if k in PARTS:
+            try:
+                out[k] = PARTS[k]()
+            except Exception as e:  # noqa: BLE001  (one part that fails must not hide the others)
+                out["errors"][k] = str(e)[:200]
+    f = body.get("flow") or {}
+    if isinstance(f, dict) and kh_flows.ID.fullmatch(str(f.get("id", ""))):
+        out["flow"] = FLOWS.view(f["id"], int(f.get("since") or 0))
+    out["jobs"] = {}
+    for j in list(body.get("jobs") or [])[:20]:
+        v = job_view(j) if re.fullmatch(r"[a-z0-9-]{4,40}", str(j)) else None
+        out["jobs"][str(j)[:40]] = {**v, "tail": (v.get("tail") or [])[-80:]} if v else {"status": "lost", "tail": ["the bridge does not know this job"]}
+    return out
+
+
 def load_flows() -> None:
     global FLOWS
     FLOWS = kh_lab.Lab(AI / "logs/hub-flows", Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace")), HARNESS / "runs/runs.jsonl",
@@ -459,11 +546,7 @@ class H(BaseHTTPRequestHandler):
         p = self.path.split("?")[0].strip("/")
         try:
             if p == "health":
-                du = shutil.disk_usage(AI)
-                return self._send(200, {"ok": True, "host": os.uname().nodename, "keep_awake": globals().get("AWAKE", False), "ai_data_free_gb": round(du.free / 1e9),
-                                        "flows": True, "missions": [k for k in kh_flows.MISSIONS],
-                                        "waiting": sum(1 for f in FLOWS.list() if f["status"] == "waiting"),
-                                        "running": [j["action"] for j in JOBS.values() if j["status"] == "running"]})
+                return self._send(200, health())
             if p == "inventory":
                 return self._send(200, inventory())
             if p == "raw-inventory":
@@ -499,14 +582,14 @@ class H(BaseHTTPRequestHandler):
                 v = FLOWS.run_detail(m.group(1))
                 return self._send(200, v) if v else self._send(404, {"error": "no such run"})
             if p == "logs":
-                return self._send(200, {"logs": [{"name": k, "exists": v.exists()} for k, v in LOGS.items()]})
+                return self._send(200, {"logs": [{"name": k, "exists": True} for k in logs()]})
             m = re.fullmatch(r"jobs/([a-z0-9-]{4,40})", p)
             if m:
                 v = job_view(m.group(1))
                 return self._send(200, v) if v else self._send(404, {"error": "no such job"})
             m = re.fullmatch(r"logs/([a-z0-9-]{2,40})", p)
-            if m and m.group(1) in LOGS:
-                f = LOGS[m.group(1)]
+            f = logs().get(m.group(1)) if m else None
+            if f:
                 return self._send(200, {"name": m.group(1), "exists": f.exists(), "tail": tail(f) if f.exists() else [f"{f.name} does not exist yet"]})
             return self._send(404, {"error": "not found"})
         except Exception as e:  # noqa: BLE001
@@ -518,15 +601,17 @@ class H(BaseHTTPRequestHandler):
         route = self.path.strip("/")
         sig = re.fullmatch(r"flows/(\d{8}-\d{6}-[a-f0-9]{6})/signal", route)
         stop = re.fullmatch(r"jobs/([a-z0-9-]{4,40})/cancel", route)
-        if route not in ("jobs", "search", "flows", "playbook", "autopilot", "coach") and not sig and not stop:
+        if route not in ("jobs", "search", "flows", "sync", "playbook", "autopilot", "coach") and not sig and not stop:
             return self._send(404, {"error": "not found"})
         try:
             n = int(self.headers.get("Content-Length", "0"))
-            if n > 20000:
+            if n > (100000 if route == "sync" else 20000):
                 return self._send(413, {"error": "too large"})
             body = json.loads(self.rfile.read(n) or b"{}")
             if route == "search":
                 return self._send(200, search(body))
+            if route == "sync":
+                return self._send(200, sync(body))
             if route == "flows":
                 return self._send(200, FLOWS.start(body))
             if route in ("playbook", "autopilot", "coach"):

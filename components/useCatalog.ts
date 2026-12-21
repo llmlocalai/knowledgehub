@@ -5,8 +5,8 @@ import { useBridge } from "./useBridge";
 // One source of truth for catalog data: live from the Mac when the bridge answers,
 // the build-time snapshot otherwise. Shared query keys, so every widget polls once.
 export function useCatalog() {
-  const src = useBridge<{ sources: Source[] }>("sources", 60_000);
-  const inv = useBridge<{ raw: Inv[]; live: Inv[]; at: string }>("inventory", 300_000);
+  const src = useBridge<{ sources: Source[] }>("sources");
+  const inv = useBridge<{ raw: Inv[]; live: Inv[]; at: string }>("inventory");
   return {
     sources: src.data?.sources ?? SNAP_SOURCES,
     raw: inv.data?.raw ?? SNAP_RAW,

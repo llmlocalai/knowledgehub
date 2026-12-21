@@ -29,23 +29,23 @@ const DEMO: Models = {
 };
 
 export default function Models() {
-  const live = useBridge<Models>("models", 10000);
+  const live = useBridge<Models>("models");
   const { jobs, start, mode } = useJobs();
   const starting = jobs.find(j => j.action === "models.start" && Date.now() - j.started < 600_000);
   const d = live.data ?? DEMO;
-  const off = !!d.ollama.installed_error;
+  const off = !!d.ollama.installed_error || (!!live.data && !d.mlx?.data);
   const loaded = d.ollama.loaded ?? [];
   const used = loaded.reduce((a, m) => a + (m.vram ?? m.size ?? 0), 0);
   const installed = d.ollama.installed ?? [];
   return (
     <div className="page">
       <PageHeader section="System / Models" title="The models that" accent="do the work"
-        description={`Every model runs on the Mac Studio. Ollama may hold ${gb(CEILING)} of its ${gb(RAM)}. ${live.data ? "Read from the Mac now." : "The Mac is not connected, so this is the last known set."}`}
+        description={`Every model runs on the Mac Studio. Ollama may hold ${gb(CEILING)} of its ${gb(RAM)}. ${live.data ? "As of the last sync." : "The Mac is not connected, so this is the last known set."}`}
         meta={[["Installed", off ? "not known" : installed.length], ["Loaded", loaded.length], ["Memory in use", gb(used)]]} />
       {off && (
         <div className="card grid gap-3 border-l-[9px] !border-l-[var(--bad)] p-4" role="alert">
-          <p><b>The models are off.</b> The Mac answers, but Ollama does not, so no mission can run. You can start them from here, with the Mac locked or unlocked.</p>
-          <div><button type="button" className="btn btn-primary" disabled={!mode.canRun || starting?.status === "running"} onClick={() => start("models.start", "Start the models", {}, [])}><Play size={13} />{starting?.status === "running" ? "Starting" : "Start the models"}</button></div>
+          <p><b>The models are off.</b> The Mac answers, but {d.ollama.installed_error ? "Ollama" : "the specialist model server"} does not, so missions stop at their first model step. You can start them from here, with the Mac locked or unlocked.</p>
+          <div><button type="button" className="btn btn-primary" disabled={!mode.canRun || starting?.status === "running"} onClick={() => start("models.start", "Start the models", {}, [], true)}><Play size={13} />{starting?.status === "running" ? "Starting" : "Start the models"}</button></div>
         </div>
       )}
       {starting && <Panel label="Starting the models" flush><JobConsole job={starting} height={220} /></Panel>}

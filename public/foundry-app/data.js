@@ -38,7 +38,7 @@ const BLOCKS = [
   { id: "search", room: "library", seq: 3, shape: "lens", name: "Hybrid search", state: "wired", in: "question, index", out: "passages",
     what: "Looks up the question by meaning and by keyword, then merges both lists.", mac: "search_knowledge_base", call: { route: "search", params: { mode: "kb", collection: "DOD-FM", query: "expired funds" } } },
   { id: "rerank", room: "library", seq: 4, shape: "bars", name: "Rerank", state: "built", in: "passages", out: "passages",
-    what: "A small model re-reads the shortlist and puts the best passages first.", mac: "rerank_server.py :8091, Qwen3-Reranker-0.6B", proof: "Raised nomic hit@10 from 0.77 to 0.89 in the 60,000-chunk test." },
+    what: "A small model re-reads the shortlist and puts the best passages first.", mac: "rerank_server.py :8091, Qwen3-Reranker-0.6B", proof: "Raised hit@10 from 0.77 to 0.89 with the older nomic model, in the 60,000-chunk test." },
   { id: "claims", room: "library", seq: 5, shape: "books", name: "Verified claims", state: "built", in: "passages", out: "passages",
     what: "The nightly learner writes claims, then checks them against the source and retires the bad ones.", mac: "nightly/daily-cycle.sh", proof: "3,000 checked on 12-20, 339 retired." },
   { id: "base", room: "forge", seq: 0, shape: "core", name: "Base model", state: "built", in: "signal", out: "model",
@@ -92,7 +92,7 @@ const BLOCKS = [
   { id: "evals", room: "proof", seq: 0, shape: "dial", name: "Evals", state: "wired", in: "text, index", out: "verdict",
     what: "Runs the 75-item quiz and the retrieval gold sets.", mac: "nightly/agent_quiz.py --write", call: { action: "eval.quiz", params: {} } },
   { id: "board", room: "proof", seq: 1, shape: "board", name: "Scoreboard", state: "new", in: "verdict", out: "verdict",
-    what: "One table of scores for every model, block and mission, over time.", mac: "GET /scores, from runs.jsonl and logs/hub-flows", gap: "Quiz and gold-set scores are not in it yet." },
+    what: "One table of scores for every model, block and mission, over time.", mac: "Sync part: scores, from runs.jsonl and logs/hub-flows", gap: "Quiz and gold-set scores are not in it yet." },
   { id: "governor", room: "proof", seq: 2, shape: "tank", name: "Memory governor", state: "built", in: "signal", out: "signal",
     what: "Checks every 20 seconds and unloads models before the Mac runs out of memory.", mac: "launchd governor, 56 GB Ollama ceiling" },
   { id: "report", room: "proof", seq: 3, shape: "printer", name: "Report", state: "new", in: "text, verdict", out: "",
@@ -100,9 +100,9 @@ const BLOCKS = [
 ];
 const SWAPS = {
   embed: { title: "Embedding model", unit: "hit@10, 60,000-chunk test, 2026-09-30", options: [
-    { id: "nomic", name: "nomic-embed-text", score: 0.77, max: 1, note: "The app names this one as production.", gb: 0.6 },
+    { id: "nomic", name: "nomic-embed-text", score: 0.77, max: 1, note: "The older model, kept as a fallback.", gb: 0.6 },
     { id: "gemma", name: "embeddinggemma 300M", score: 0.88, max: 1, note: "Tested, not used.", gb: 0.6 },
-    { id: "qwen", name: "qwen3-embedding 0.6B", score: 0.91, max: 1, note: "Vectors are filled in for all DoD FM passages.", gb: 1.5 } ] },
+    { id: "qwen", name: "qwen3-embedding 0.6B", score: 0.91, max: 1, note: "In use for DoD FM search. Vectors are filled in for all passages.", gb: 1.5 } ] },
   worker: { title: "Code agent model", unit: "hidden tests passed, of 18", options: [
     { id: "q38", name: "Qwen3.8-27B", score: 17, max: 18, note: "Chosen by the benchmark. 124 s a run.", gb: 21.8 },
     { id: "ink", name: "Inkling 2 Mini", score: 17, max: 18, note: "Already the checker. One model should not check itself.", gb: 15.2 },
@@ -125,7 +125,7 @@ const SPARES = [
   { kind: "ocr", name: "Scan reader (OCR)", shape: "lens", in: ["docs", "text"], what: "Reads scanned pages that hold no text layer.", mac: "to be chosen", state: "none" },
   { kind: "sam", name: "SAM.gov lookup", shape: "drawers", in: ["table"], what: "Adds the registered entity to each vendor line.", mac: "_raw/04-Reference-Data/SAM-gov", state: "none" },
   { kind: "gate", name: "Approval gate", shape: "gate", in: ["docs", "text", "passages", "verdict", "table"], gate: true, what: "Stops the run until you approve.", mac: "kh_flows.py, gate step", state: "new" },
-  { kind: "second", name: "Second checker", shape: "bot", tint: "#fbbf24", in: ["text", "passages", "table", "verdict"], what: "Asks one more model family to dispute the result.", mac: "kh_flows.py, on the worker model", state: "new" },
+  { kind: "second", name: "Second checker", shape: "bot", tint: "#fbbf24", in: ["verdict"], what: "Asks one more model family to dispute the result. It goes after the checker, in an answer or a solution run.", mac: "kh_flows.py, on the worker model", state: "new" },
 ];
 const LOOPS = [
   { id: "repair", from: "verify", to: "build", name: "Repair loop", state: "built", max: 4, what: "A failing test sends the script back. Stops when tests pass or after 4 tries." },

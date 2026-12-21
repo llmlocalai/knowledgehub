@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib, json, random, re, threading, time, uuid
 from pathlib import Path
 
-from kh_flows import Bad, Fail, Flows, LIVE, _norm, json_part, quote_ok  # noqa: F401
+from kh_flows import Bad, Cut, Fail, Flows, LIVE, _norm, json_part, quote_ok  # noqa: F401
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
 TICKET = re.compile(r"c\d{8}-\d{6}-[a-f0-9]{4}")
@@ -200,16 +200,16 @@ class Lab(Flows):
         return self.s_lead(s, b)
 
     def teach_worker(self, s, b):
-        fresh = self._show(s, only=s["round"], room=14000)
-        s["ctx"]["found"] = []
-        if not fresh:
-            return self._tell(s, b, "out", "No new passages to write from.")
-        r = self._ask_json(s, b, "worker", 'You write study questions from passages. Each question must stand alone, name the law, form, account or program it asks about, and have one right answer in the passage. '
+        calls = 0
+        s["ctx"].setdefault("found", [])
+        for fresh in self._batches(s, 14000):
+            calls += 1
+            r = self._ask_json(s, b, "worker", 'You write study questions from passages. Each question must stand alone, name the law, form, account or program it asks about, and have one right answer in the passage. '
                            'Never write "the passage" or "the text". The key is the shortest part of the answer that proves it right: a number, a section, an account or a term, copied from the quote. '
                            'Reply with JSON only: {"rows": [{"passage": "P1", "question": "...", "answer": "one or two sentences", "quote": "copied exactly from the passage", "key": "..."}]}. Two rows per passage at most. Skip a passage that states no clear fact.',
                            f"Topic: {s['params']['ask']}\n\nPassages:\n{fresh}")
-        s["ctx"]["found"] = [x for x in (r.get("rows") if isinstance(r, dict) else r) or [] if isinstance(x, dict)][:40]
-        self._tell(s, b, "out", f"{len(s['ctx']['found'])} questions proposed.")
+            s["ctx"]["found"] += [x for x in (r.get("rows") if isinstance(r, dict) else r) or [] if isinstance(x, dict)][:40]
+        self._tell(s, b, "out", f"{len(s['ctx']['found'])} questions proposed from {calls} readings." if calls else "No new passages to write from.")
         return None
 
     def teach_reconcile(self, s, b):
@@ -359,6 +359,8 @@ class Lab(Flows):
                 if s["mission"] == "improve":
                     continue
                 c = s["ctx"]
+                if s.get("rating") and not s["rating"]["good"]:
+                    out.append(f"{s['mission']}, the owner marked the result wrong: {s['rating']['note'][:200]}")
                 if s["status"] == "failed":
                     out.append(f"{s['mission']} stopped at {s['at']}: {s['why'][:200]}")
                 out += [f"{s['mission']}, the owner sent {e['block']} back: {e['text'][:200]}" for e in s["events"] if e["kind"] == "decision" and e["text"].startswith("Sent back")]
@@ -447,6 +449,9 @@ class Lab(Flows):
             p = self.playbook()
             p["tried"] = (p["tried"] + [{**c["rule"], **t, "at": time.strftime("%Y-%m-%d")}])[-60:]
             self._put("playbook.json", p)
+        if c["rule"]["from"] == "coach":           # tried and refused: the desk stops offering it
+            tid = s["params"]["ticket"]
+            self._put(f"coach/{tid}.json", {**self._get(f"coach/{tid}.json", {}), "status": "did not help"})
         if s["round"] < s["rounds"]:
             return "lesson", "trial", f"The rule did not help enough ({t['before']} to {t['after']}). Writing another."
         c["none"] = True
@@ -456,7 +461,7 @@ class Lab(Flows):
         try:
             return bool(self._one(s, b, k, x, rules))
         except Fail as e:                      # an unusable reply is a wrong answer, a dead model is not
-            if "JSON" in str(e):
+            if "JSON" in str(e) or isinstance(e, Cut):
                 return False
             raise
 

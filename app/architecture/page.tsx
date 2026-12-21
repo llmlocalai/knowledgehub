@@ -22,6 +22,7 @@ const GUARDS = [
   ["Sign-in on every page", "Pages and data need the password. Without one set, no live action can start."],
   ["Fixed routes", "The site forwards only the routes on its list. Anything else is refused."],
   ["No shell", "Each action is a fixed command. Inputs are checked against patterns and the source registry."],
+  ["One call an hour", "The site reads the Mac once an hour, or when you press Sync now. Actions wait and go out together. An action has a key, so it never runs twice."],
   ["Bounded work", "Three jobs at once at most. Indexing stops at 120 minutes. Promote copies and never overwrites."],
   ["No request from another site", "A page elsewhere cannot start a job with your sign-in."],
 ];
@@ -33,8 +34,8 @@ export default function Architecture() {
       <PageHeader section="System / Connections" title="From one click" accent="to one job"
         description="How a button on this site becomes a job on the Mac Studio, and what stops it from becoming anything else." />
       <Panel label="Right now" status={mode.live ? "ok" : bridge.online ? "warn" : "idle"}>
-        <p><b>{mode.label}.</b> {mode.canRun ? `Buttons start real jobs on ${bridge.host ?? "the Mac Studio"}.` : "Buttons play an example log and start nothing."}</p>
-        {!mode.live && bridge.detail && <p className="mt-2 text-sm">The site reports: <code className="mono">{bridge.detail}</code></p>}
+        <p><b>{mode.label}.</b> {mode.canRun ? `Buttons start real jobs on ${bridge.health?.host ?? "the Mac Studio"}.` : "Buttons play an example log and start nothing."}</p>
+        {!mode.live && bridge.health?.detail && <p className="mt-2 text-sm">The site reports: <code className="mono">{bridge.health.detail}</code></p>}
       </Panel>
       <Panel label="The path" flush>
         <ol className="grid md:grid-cols-2 xl:grid-cols-4">
@@ -58,7 +59,7 @@ export default function Architecture() {
         <ol className="grid list-decimal gap-2 pl-5">
           <li>On the Mac, open <code className="mono text-sm">bridge/Start-KnowledgeHub-Bridge.command</code>. It starts Tailscale and the bridge, and prints the address.</li>
           <li>In Vercel, set <code className="mono text-sm">BRIDGE_URL</code> to that address, <code className="mono text-sm">BRIDGE_TOKEN</code> to the value in <code className="mono text-sm">bridge.env</code>, and <code className="mono text-sm">HUB_PASS</code> to a password. Then redeploy.</li>
-          <li>The status at the top of every page changes to <b>Live on the Mac</b>.</li>
+          <li>The status at the top of every page changes to <b>Synced</b> and the time.</li>
         </ol>
       </Panel>
     </div>

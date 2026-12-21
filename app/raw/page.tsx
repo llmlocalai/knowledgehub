@@ -37,7 +37,7 @@ function TreeCell(p: Cell & { onPick: (n: string) => void; colorFor: (d: string)
 
 export default function Raw() {
   const { start, mode } = useJobs();
-  const live = useBridge<{ raw: Inv[]; live: Inv[]; at: string }>("inventory", 300000);
+  const live = useBridge<{ raw: Inv[]; live: Inv[]; at: string }>("inventory");
   const RAW = live.data?.raw ?? SNAP;
   const total = sum(RAW);
   const promote = STAGES.find(s => s.id === "promote")!;

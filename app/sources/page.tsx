@@ -12,7 +12,7 @@ import { STAGES } from "@/lib/pipeline";
 
 export default function Sources() {
   const { start, mode } = useJobs();
-  const live = useBridge<{ sources: Source[] }>("sources", 60000);
+  const live = useBridge<{ sources: Source[] }>("sources");
   const SOURCES = live.data?.sources ?? SNAP;
   const [q, setQ] = useState("");
   const [zone, setZone] = useState("all");
@@ -33,7 +33,7 @@ export default function Sources() {
   return (
     <div className="page">
       <PageHeader section="Library / Sources" title="Every public source" accent="the Mac collects"
-        description={`Run any source now. It waits its turn, because one collector runs at a time. ${live.data ? "Read from the Mac now." : `Counts are from ${SNAPSHOT_AT.slice(0, 10)}.`}`}
+        description={`Run any source now. It waits its turn, because one collector runs at a time. ${live.data ? "As of the last sync." : `Counts are from ${SNAPSHOT_AT.slice(0, 10)}.`}`}
         meta={[["Sources", SOURCES.length], ["Into the raw store", SOURCES.filter(s => s.raw).length], ["Healthy", healthy], ["Files held", num(files)]]} />
       <div className="grid items-start gap-6 2xl:grid-cols-[460px_minmax(0,1fr)]">
         <Panel label="By domain" code="Pick one to filter the list">

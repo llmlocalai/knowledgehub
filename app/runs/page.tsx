@@ -6,9 +6,12 @@ import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
 import JobConsole, { modeName, StatusDot } from "@/components/JobConsole";
 import { useJobs } from "@/components/JobsProvider";
+import { useSync } from "@/components/useSync";
+import { sync } from "@/lib/sync";
 
 export default function Runs() {
   const { jobs, clear } = useJobs();
+  const { list } = useSync();
   const [sel, setSel] = useState<string>();
   const job = jobs.find(j => j.id === sel) ?? jobs[0];
   const count = (s: string) => jobs.filter(j => j.status === s).length;
@@ -18,6 +21,17 @@ export default function Runs() {
         description={<>Kept on this device only. Missions keep their own record on the Mac, on the <Link href={"/missions" as "/"} className="text-link underline underline-offset-4">Missions</Link> page.</>}
         meta={[["Jobs", jobs.length], ["Done", count("done")], ["Failed", count("failed")], ["Running", count("running")]]}
         actions={jobs.length > 0 && <button type="button" className="btn" onClick={clear}><Trash2 size={13} />Clear the list</button>} />
+      {list.length > 0 && (
+        <Panel label="Waiting to be sent" code={`Goes out at ${new Date(sync.next()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, or press Sync now`} flush>
+          {list.map(a => (
+            <div key={a.key} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-0">
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{a.label}</span>
+              <button type="button" className="btn" onClick={() => sync.send([a.key])}>Send now</button>
+              <button type="button" className="btn" onClick={() => sync.drop(a.key)}>Remove</button>
+            </div>
+          ))}
+        </Panel>
+      )}
       <div className="grid items-start gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
         <Panel label="Jobs" flush>
           {jobs.length === 0 && <p className="p-4 text-sm">No jobs yet. Start one from Pipeline, Sources or Downloads.</p>}

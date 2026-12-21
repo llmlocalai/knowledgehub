@@ -5,6 +5,7 @@ import json, os, signal, subprocess, sys, tempfile, textwrap, time, urllib.error
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 T = Path(tempfile.mkdtemp(prefix="khflow-"))
 TOKEN, PORT = "t" * 32, 8799
 BANK = T / "knowledge-bank/DOD-FM-Knowledge-Bank"
@@ -230,4 +231,55 @@ subprocess.run([sys.executable, str(HERE / "kh_coach.py"), "reply", tk, "--for",
 f = call("flows", {"mission": "improve", "params": {"ticket": tk}})["id"]; v = until(f, "waiting", "failed"); ok("the coach's rule must pass the same trial", "the coach" in v["gate"]["body"], v["why"]); call(f"flows/{f}/signal", {"signal": "approve"}); until(f, "done"); ok("then the ticket closes", call("lab")["tickets"][0]["status"] == "used")
 ok("autopilot is off until switched on", call("lab")["autopilot"]["on"] is False and call("autopilot", {"on": True, "hour": 20})["hour"] == 20)
 s = call("scores"); ok("the scoreboard counts runs and missions", s["harness"][0]["runs"] >= 5 and len(s["flows"]) >= 8)
-P.send_signal(signal.SIGTERM); print(f"{N} of {N} pass")
+# ---- one grouped push and pull
+v = call("sync", {"want": ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads"]})
+ok("one call returns every part", all(k in v for k in ("health", "flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads")) and not v["errors"], v.get("errors"))
+A = [{"key": "aaaa-0001", "kind": "job", "body": {"action": "eval.quiz"}}, {"key": "aaaa-0002", "kind": "flow", "body": {"mission": "script", "params": {"ask": "Write a script that is sent in a group"}}}, {"key": "aaaa-0003", "kind": "job", "body": {"action": "rm"}}]
+v = call("sync", {"actions": A}); r = v["results"]; ok("waiting actions go out together, each with its own answer", [x["ok"] for x in r] == [True, True, False] and "not allowed" in r[2]["error"], str(r))
+n = len(call("flows")["flows"]); v2 = call("sync", {"actions": A}); ok("the same action sent twice runs once", v2["results"] == r and len(call("flows")["flows"]) == n and v2["health"]["running"].count("eval.quiz") == 1)
+until(r[1]["value"]["id"], "waiting"); v = call("sync", {"jobs": [r[0]["value"]["id"], "nope-0000"], "flow": {"id": r[1]["value"]["id"], "since": 0}, "actions": [{"key": "aaaa-0004", "kind": "cancel", "body": {"id": r[0]["value"]["id"]}}, {"key": "aaaa-0005", "kind": "signal", "body": {"flow": r[1]["value"]["id"], "signal": "stop"}}]})
+ok("a sync follows a job and a mission", v["flow"]["id"] == r[1]["value"]["id"] and v["jobs"]["nope-0000"]["status"] == "lost" and v["results"][0]["value"]["cancelled"], str(v)[:300])
+P.send_signal(signal.SIGTERM); P.wait(5); P = boot(); ok("and still once after a restart", call("sync", {"actions": A})["results"] == r and len(call("flows")["flows"]) == n)
+# ---- faults found on December 21
+put("logs/gap-fill-20261221.log", "Requesting FY2020 ...\n"); v = call("downloads"); ok("a running download shows", v["logs"]["gap-fill-20261221"]["active"] and "Requesting" in call("logs/gap-fill-20261221")["tail"][0])
+ok("a second checker with nothing to check is refused", "after the checker" in call("flows", {"mission": "answer", "params": {"ask": "How long do expired funds stay open?"}, "extra": [{"id": "s3", "after": "rerank", "kind": "second"}]})["error"])
+f = call("flows", {"mission": "script", "params": {"ask": "Write a script that checks the PERCENT limit"}})["id"]; until(f, "waiting"); call(f"flows/{f}/signal", {"signal": "approve"}); time.sleep(.5); until(f, "waiting")
+g = call("flows", {"mission": "answer", "rounds": 3, "params": {"ask": "How long do expired funds stay open?"}})["id"]; ok("a mission that waits for an answer frees the models", until(g, "done", "failed", t=15)["status"] == "done"); call(f"flows/{f}/signal", {"signal": "stop"})
+f = call("flows", {"mission": "script", "params": {"ask": "Write a script. " + "Keep it simple. " * 120}})["id"]; until(f, "waiting"); call(f"flows/{f}/signal", {"signal": "send_back", "note": "WRITE CSV"}); time.sleep(.4); ok("a note reaches the harness after a long ask", "WRITE CSV" in until(f, "waiting", "failed")["gate"]["body"]); call(f"flows/{f}/signal", {"signal": "stop"})
+# ---- the owner's verdict, and the signs of life
+f = next(x for x in call("flows")["flows"] if x["mission"] == "answer" and x["status"] == "done")["id"]; R1 = lambda k, b: call("sync", {"actions": [{"key": k, "kind": "rate", "body": {"flow": f, **b}}], "want": ["lab", "flows", "signs"]})
+ok("wrong needs a reason", "what is wrong" in R1("rate-0001", {"good": False})["results"][0]["error"]); v = R1("rate-0002", {"good": False, "note": "It left out the closing rule"})
+ok("a wrong mark joins what the lab learns from", any("closing rule" in x for x in v["lab"]["signals"]) and next(x for x in v["flows"] if x["id"] == f)["rating"]["good"] is False)
+ok("signs with no record are left out", set(v["signs"]) == {"now"}, v["signs"])
+put("evals/quiz-runs/agent-history.jsonl", '{"ts": "2026-12-14T13:19:23+00:00", "arm": "agent", "n_items": 75, "n_correct": 73, "score": 0.973}\n{"ts": "2026-12-20T11:13:42+00:00", "arm": "agent", "n_items": 75, "n_correct": 71, "score": 0.947}\n')
+put("logs/daily-cycle.log", '2026-12-20T03:15:01-05:00 | =========== daily-cycle start (mode=full) ===========\n{"ts": "2026-12-20T12:30:02+00:00", "kind": "verify", "checked": 3000, "taken_out_of_service": 339, "unsupported_rate": 0.113}\n2026-12-20T07:30:21-05:00 | =========== daily-cycle end (rc=0) ===========\n')
+put("logs/scheduler.log", "[scheduler 2026-12-21 18:24:23]   corpus: stage=claims, ok=True, atoms=6465604, edges=6033115, ms=286747\n"); put("logs/mem-governor.status.json", '{"epoch": 1, "free_pct": 85.0, "budget": {"min_free_pct": 15}}')
+g = call("sync", {"want": ["signs"]})["signs"]; ok("signs come from the Mac's own records", g["quiz"]["value"] == 0.947 and g["quiz"]["prev"] == 0.973 and g["claims"]["n"] == 3000 and g["nightly"]["ok"] and not g["nightly"]["running"] and g["learner"]["value"] == 6465604 and g["memory"]["floor"] == 15, g)
+P.send_signal(signal.SIGTERM); P.wait(5)
+
+import kh_lab                                                        # the rest needs models that misbehave on purpose
+SEEN, MODE = [], {}
+def search(b):
+    if MODE.get("slow"): raise subprocess.TimeoutExpired("kh_search", 90)
+    if b["mode"] == "claims": return {"claims": [{"claim": "PARAPHRASE five", "source": "a.pdf::12", "source_passage": "THE SOURCE says seven"}]}
+    return {"results": [{"source": f"{b['query']}-{i}.pdf", "chunk": i, "text": "x" * 800} for i in range(8)]}
+def model(role, m):
+    s, u = m[0]["content"], m[1]["content"]; SEEN.append((s, u)); a = {"model": role, "seconds": 1, "cut_off": MODE.get("cut", 0) > 0}; MODE["cut"] = MODE.get("cut", 0) - 1
+    n = len(SEEN); import re
+    if "lead a search" in s: return {**a, "text": json.dumps({"queries": [f"q{n}-{i}" for i in range(4)]})}
+    if "pull out" in s: p = re.findall(r"\[(P\d+)\]", u)[0]; return {**a, "text": json.dumps({"facts": [{"passage": p, "fact": f"fact {p}", "quote": "x" * (40 + int(p[1:])), "value": ""}]})}
+    return {**a, "text": '{"objections": [], "disputed": []}' if "check" in s else "Seven years [P1]."}
+X = T / "unit"; L = kh_lab.Lab(X / "flows", X / "ws", X / "r.jsonl", None, None, None, search, model, lambda: [], lambda: {"raw": [], "live": []}, home=X / "lab", builtin=HERE / "solutions.json")
+def wait(f):
+    for _ in range(200):
+        if L.view(f)["status"] not in ("running",): break
+        time.sleep(.05)
+    return L.mem[f]
+Q = {"mission": "answer", "params": {"ask": "How long do funds stay open?"}}
+s = wait(L.start({"mission": "solve", "rounds": 3, "params": {"solution": "weapon-cost-cvn79"}})["id"]); ps = s["ctx"]["passages"]; ok("the worker reads every passage found", len(ps) == 80 and all(p.get("read") for p in ps), f"{sum(1 for p in ps if p.get('read'))} of {len(ps)}")
+L.signal(s["id"], {"signal": "send_back", "note": "look again please"}); time.sleep(.3); s = wait(s["id"]); ok("also after a send-back", len(s["ctx"]["passages"]) > 80 and all(p.get("read") for p in s["ctx"]["passages"])); L.signal(s["id"], {"signal": "stop"})
+SEEN.clear(); s = wait(L.start(Q)["id"]); ok("a claim is read as its source text", any("THE SOURCE" in u for _, u in SEEN) and not any("PARAPHRASE" in u for _, u in SEEN) and any(p["ref"] == "a.pdf::12" for p in s["ctx"]["passages"]))
+MODE["cut"] = 1; s = wait(L.start(Q)["id"]); ok("a cut-off reply is asked again", s["status"] == "done" and any("cut off" in e["text"] for e in s["events"]))
+MODE["cut"] = 9; s = wait(L.start(Q)["id"]); ok("and never used", s["status"] == "failed" and "cut off" in s["why"]); MODE.clear()
+MODE["slow"] = 1; s = wait(L.start(Q)["id"]); ok("a silent library is named", "did not answer" in s["why"], s["why"])
+print(f"{N} of {N} pass")

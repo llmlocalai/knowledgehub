@@ -2,6 +2,8 @@
 import { toast } from "sonner";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ActionId } from "@/lib/pipeline";
+import { type Health, sync } from "@/lib/sync";
+import { useSync } from "./useSync";
 
 export type JobStatus = "queued" | "running" | "done" | "failed";
 export type Job = {
@@ -16,17 +18,15 @@ export type Job = {
   log: string[];
   progress: number; // 0..1
   remoteId?: string;
+  key?: string; // its place on the waiting list
 };
-
-// online: the bridge answers. writable: the deployment allows live triggers (HUB_PASS is set).
-type BridgeState = { online: boolean; writable: boolean; checked: boolean; flows?: boolean; login?: boolean; host?: string; detail?: string };
 
 type Ctx = {
   jobs: Job[];
-  bridge: BridgeState;
+  bridge: { online: boolean; health?: Health };
   mode: { live: boolean; canRun: boolean; label: string }; // the one status every page shows
-  refreshBridge: () => Promise<void>;
-  start: (action: ActionId, label: string, params: Record<string, string | number>, demoLines: string[]) => string;
+  stop: (job: Job) => void;
+  start: (action: ActionId, label: string, params: Record<string, string | number>, demoLines: string[], now?: boolean) => string;
   clear: () => void;
 };
 
@@ -35,24 +35,28 @@ const KEY = "kh.jobs.v1";
 
 export function JobsProvider({ children }: { children: React.ReactNode }) {
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [bridge, setBridge] = useState<BridgeState>({ online: false, writable: false, checked: false });
+  const { snap, error, busy } = useSync();
   const timers = useRef<Record<string, ReturnType<typeof setInterval>>>({});
   const seen = useRef<Record<string, Job["status"]>>({});
 
+  const mine = useRef(new Map<string, string>()); // action key -> job id here
+
   // Restore history. A simulated run that was mid-flight when the page closed cannot resume,
-  // so it is closed as interrupted; a live run is re-attached to its bridge job further down.
-  const restored = useRef<Job[]>([]);
+  // so it is closed as interrupted; a live run goes back on watch, or back to its place on the waiting list.
   useEffect(() => {
     try {
       const s = localStorage.getItem(KEY);
       if (!s) return;
       const list: Job[] = JSON.parse(s);
       const fixed = list.map(j =>
-        (j.status === "running" || j.status === "queued") && !(j.mode === "live" && j.remoteId)
+        (j.status === "running" || j.status === "queued") && !(j.mode === "live" && (j.remoteId || j.key))
           ? { ...j, status: "failed" as const, finished: j.finished ?? Date.now(), log: [...j.log, "interrupted: the page was closed before this run finished"] }
           : j,
       );
-      restored.current = fixed.filter(j => j.mode === "live" && j.remoteId && (j.status === "running" || j.status === "queued"));
+      for (const j of fixed) {
+        if (j.mode === "live" && j.remoteId && j.status === "running") sync.watchJob(j.remoteId);
+        if (j.status === "queued" && j.key) mine.current.set(j.key, j.id);
+      }
       for (const j of fixed) seen.current[j.id] = j.status;
       setJobs(fixed);
     } catch {}
@@ -62,18 +66,6 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
   }, [jobs]);
 
   const patch = useCallback((id: string, f: (j: Job) => Job) => setJobs(js => js.map(j => (j.id === id ? f(j) : j))), []);
-
-  const refreshBridge = useCallback(async () => {
-    try {
-      const r = await fetch("/api/bridge/health", { cache: "no-store" });
-      const d = await r.json();
-      if (r.status === 401 && d.signin) { window.top?.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
-      setBridge({ online: !!d.ok, writable: !!d.ok && d.writable !== false, checked: true, flows: !!d.flows, login: !!d.login, host: d.host, detail: d.detail });
-    } catch (e) {
-      setBridge({ online: false, writable: false, checked: true, detail: String(e) });
-    }
-  }, []);
-  useEffect(() => { refreshBridge(); const t = setInterval(refreshBridge, 30000); return () => clearInterval(t); }, [refreshBridge]);
 
   const runDemo = useCallback((id: string, lines: string[], params: Record<string, string | number>) => {
     const p = String(Object.values(params)[0] ?? "");
@@ -92,72 +84,51 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
     }, 650 + Math.random() * 500);
   }, [patch]);
 
-  // Follow one bridge job until it ends. A 404 means the bridge restarted and forgot the job,
-  // so the run is closed instead of polling forever; network errors are retried.
-  const follow = useCallback((id: string, remoteId: string) => {
-    clearInterval(timers.current[id]);
-    let misses = 0;
-    timers.current[id] = setInterval(async () => {
-      try {
-        const r = await fetch(`/api/bridge/jobs/${remoteId}`, { cache: "no-store" });
-        if (r.status === 404) {
-          clearInterval(timers.current[id]);
-          patch(id, j => ({ ...j, status: "failed", finished: Date.now(), log: [...j.log, "lost: the bridge no longer knows this job (it was restarted)"] }));
-          return;
-        }
-        const s = await r.json();
-        if (!r.ok) throw new Error(s.error ?? `HTTP ${r.status}`);
-        misses = 0;
-        const st: JobStatus = s.status === "done" ? "done" : s.status === "failed" || s.status === "lost" ? "failed" : "running";
-        patch(id, j => ({
-          ...j,
-          log: s.tail?.length ? s.tail : s.waiting ? [`waiting: ${s.waiting}`] : j.log,
-          status: st,
-          progress: st === "running" ? Math.min(0.95, j.progress + 0.03) : 1,
-          finished: st === "running" ? undefined : Date.now(),
-        }));
-        if (st !== "running") clearInterval(timers.current[id]);
-      } catch {
-        if (++misses >= 24) {
-          clearInterval(timers.current[id]);
-          patch(id, j => ({ ...j, status: "failed", finished: Date.now(), log: [...j.log, "disconnected: no answer from the bridge for a minute; the job may still be running on the Mac (see Runs or Monitor)"] }));
-        }
-      }
-    }, 2500);
-  }, [patch]);
+  // A live job waits on the sync list first. The answer to its sync carries the Mac's job number.
+  const track = useCallback((id: string, key: string) => { mine.current.set(key, id); }, []);
+  useEffect(() => sync.onAnswer(a => {
+    const id = mine.current.get(a.key);
+    if (!id) return;
+    if (a.ok && a.value?.id) {
+      const rid = a.value.id;
+      sync.watchJob(rid);
+      patch(id, j => ({ ...j, remoteId: rid, status: "running", log: [...j.log, `Started on the Mac as job ${rid}. Press Sync now to see how it goes, or Follow.`] }));
+    } else patch(id, j => ({ ...j, status: "failed", finished: Date.now(), log: [...j.log, `ERROR ${a.error ?? "the Mac refused it"}`] }));
+  }), [patch]);
 
-  const runLive = useCallback(async (id: string, action: ActionId, params: Record<string, string | number>) => {
-    try {
-      const r = await fetch("/api/bridge/jobs", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, params }),
-      });
-      const d = await r.json();
-      if (!r.ok || !d.id) throw new Error(d.error || `bridge refused (${r.status})`);
-      patch(id, j => ({ ...j, remoteId: d.id, status: "running", log: [...j.log, `bridge job ${d.id}: ${d.cmd ?? action}`] }));
-      follow(id, d.id);
-    } catch (e) {
-      patch(id, j => ({ ...j, status: "failed", finished: Date.now(), log: [...j.log, `ERROR ${e instanceof Error ? e.message : String(e)}`] }));
-    }
-  }, [patch, follow]);
-
-  // Re-attach live runs restored from storage once the bridge answers.
+  // Every sync brings the state of the jobs that still run.
   useEffect(() => {
-    if (!bridge.online || restored.current.length === 0) return;
-    for (const j of restored.current) if (j.remoteId) follow(j.id, j.remoteId);
-    restored.current = [];
-  }, [bridge.online, follow]);
+    const seenJobs = snap?.jobs;
+    if (!seenJobs) return;
+    setJobs(js => js.map(j => {
+      const s = j.remoteId && j.status === "running" ? seenJobs[j.remoteId] : undefined;
+      if (!j.remoteId || !s) return j;
+      const st: JobStatus = s.status === "done" ? "done" : s.status === "running" ? "running" : "failed";
+      if (st !== "running") sync.unwatchJob(j.remoteId);
+      const log = s.tail?.length ? s.tail : s.waiting ? [`waiting: ${s.waiting}`] : j.log;
+      return { ...j, log: s.status === "cancelled" ? [...log, "Stopped by you."] : log, status: st, progress: st === "running" ? Math.min(0.95, j.progress + 0.05) : 1, finished: st === "running" ? undefined : Date.now() };
+    }));
+  }, [snap?.jobs]);
 
-  const start = useCallback<Ctx["start"]>((action, label, params, demoLines) => {
+  const start = useCallback<Ctx["start"]>((action, label, params, demoLines, now) => {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    // Live only when the bridge answers AND the deployment allows writes; otherwise simulate and say why.
-    const mode: Job["mode"] = bridge.online && bridge.writable ? "live" : "demo";
-    if (bridge.online && !bridge.writable) toast.warning("Live triggers are off", { description: "Set HUB_PASS on the Vercel project to run jobs on the Mac. Running a simulation." });
+    // Once the Mac has answered, a button never turns into a rehearsal because one call failed.
+    const mode: Job["mode"] = sync.canRun() ? "live" : "demo";
+    if (action === "promote.raw" && mode === "live" && !window.confirm(`Copy ${params.path} into the live library? The next index run will extract it. Nothing is overwritten.`)) return "";
+    if (sync.live() && mode === "demo") toast.warning("Live triggers are off", { description: "Set HUB_PASS on the Vercel project to run jobs on the Mac. Running a rehearsal." });
     const job: Job = { id, action, label, params, mode, status: "queued", started: Date.now(), log: [], progress: 0 };
-    setJobs(js => [job, ...js]);
-    if (mode === "live") runLive(id, action, params); else runDemo(id, demoLines, params);
+    if (mode === "demo") { setJobs(js => [job, ...js]); runDemo(id, demoLines, params); return id; }
+    const key = sync.add("job", { action, params }, label);
+    track(id, key);
+    setJobs(js => [{ ...job, key, log: ["On the waiting list. It goes out with the next sync."] }, ...js]);
+    if (now) sync.send([key]);
     return id;
-  }, [bridge.online, bridge.writable, runDemo, runLive]);
+  }, [runDemo, track]);
+
+  const stop = useCallback(async (j: Job) => {
+    if (j.key && !j.remoteId) { sync.drop(j.key); patch(j.id, x => ({ ...x, status: "failed", finished: Date.now(), log: ["Taken off the waiting list. It never ran."] })); return; }
+    try { await sync.push("cancel", { id: j.remoteId }, `Stop: ${j.label}`); setTimeout(() => sync.send([]), 2500); } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
+  }, [patch]);
 
   // Toast once per status change: started, finished, failed.
   useEffect(() => {
@@ -166,7 +137,8 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
       if (prev === j.status) continue;
       seen.current[j.id] = j.status;
       const tag = j.mode === "live" ? "on the Mac" : "rehearsal";
-      if (prev === undefined) toast(`${j.label}`, { id: j.id, description: `Started (${tag})` });
+      if (j.status === "queued" && j.key) toast(j.label, { id: j.id, duration: 12000, description: `Waits for the ${new Date(sync.next()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} sync.`, action: { label: "Send now", onClick: () => sync.send([j.key!]) } });
+      else if (prev === undefined || prev === "queued" && j.status === "running") toast(`${j.label}`, { id: j.id, description: `Started (${tag})` });
       else if (j.status === "done") toast.success(j.label, { id: j.id, description: `Finished (${tag})` });
       else if (j.status === "failed") toast.error(j.label, { id: j.id, description: j.log.at(-1) ?? "Failed" });
     }
@@ -174,18 +146,20 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
 
   const clear = useCallback(() => {
     Object.values(timers.current).forEach(clearInterval);
-    setJobs([]);
+    setJobs(js => js.filter(j => j.mode === "live" && (j.status === "queued" || j.status === "running")));
   }, []);
 
-  // The same words and the same test as the command center.
-  const live = bridge.online && !!bridge.flows;
+  // The one status line. It says when the Mac was last read, because the site no longer asks all the time.
+  const live = !!snap?.health.ok;
+  const at = snap?.at ? new Date(snap.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   const mode = {
     live,
-    canRun: bridge.online && bridge.writable,
-    label: !bridge.checked ? "Checking" : live ? (bridge.writable ? "Live on the Mac" : "Live, read only") : bridge.online ? "Bridge needs the update" : "Rehearsal",
+    canRun: live && snap?.health.writable !== false,
+    label: error ? "Last sync failed" : live ? `${snap?.health.writable === false ? "Read only, synced" : "Synced"} ${at}` : busy || !snap ? "Checking" : "Rehearsal",
   };
+  const bridge = { online: live, health: snap?.health };
 
-  return <JobsCtx.Provider value={{ jobs, bridge, mode, refreshBridge, start, clear }}>{children}</JobsCtx.Provider>;
+  return <JobsCtx.Provider value={{ jobs, bridge, mode, start, stop, clear }}>{children}</JobsCtx.Provider>;
 }
 
 export function useJobs() {

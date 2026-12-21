@@ -9,7 +9,7 @@ export const viewPath = (view: string) => Object.keys(VIEWS).find(p => VIEWS[p] 
 
 const v = (href: string, label: string, icon: LucideIcon): NavItem => ({ href: href as Route, label, icon });
 export const MAIN: NavItem[] = [
-  v("/", "Building", Building2), v("/map", "Process map", MapIcon), v("/solutions", "Solutions", Lightbulb), v("/tuning", "Tuning", SlidersHorizontal),
+  v("/", "Building", Building2), v("/guide", "How it works", HelpCircle), v("/map", "Process map", MapIcon), v("/solutions", "Solutions", Lightbulb), v("/tuning", "Tuning", SlidersHorizontal),
   v("/improve", "Improve", TrendingUp), v("/missions", "Missions", Rocket),
 ];
 export const MENUS: { label: string; items: NavItem[] }[] = [
@@ -33,6 +33,5 @@ export const MENUS: { label: string; items: NavItem[] }[] = [
     ],
   },
 ];
-export const HELP = v("/guide", "How to use", HelpCircle);
-export const NAV: NavItem[] = [...MAIN, ...MENUS.flatMap(m => m.items), HELP];
+export const NAV: NavItem[] = [...MAIN, ...MENUS.flatMap(m => m.items)];
 export const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));

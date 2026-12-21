@@ -13,7 +13,7 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 | Design | One theme file, `public/foundry-app/theme.css`: colors for light and dark, three fonts, eight text sizes. The command center, every page and the sign-in page read it |
 | Components | A few shadcn/ui parts in `components/ui` (menu, command box, dialog, chart, toast), restyled by the theme |
 | Styling | Tailwind CSS 4.3, next-themes for light and dark |
-| Data | TanStack Query 5 for every bridge read |
+| Data | `lib/sync.ts`: one grouped pull and push an hour. TanStack Query 5 for the raw inventory |
 | Charts | Recharts 3 |
 | 3D | three.js 0.170 in `public/foundry-app/three` |
 | Lint | Biome 2.6 (`npm run lint`), `npm run check:design` |
@@ -21,7 +21,7 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 ## One design
 
 * Change a color, font or text size in `theme.css` and it changes everywhere. `npm run check:design` fails when a page brings its own.
-* The header, the menu and the status words are in `components/site-header.tsx` and `lib/nav.ts`. The status is one of: Live on the Mac, Live read only, Bridge needs the update, Rehearsal.
+* The header, the menu and the status words are in `components/site-header.tsx` and `lib/nav.ts`. The status is one of: Synced and the time, Read only, Models off, Last sync failed, Rehearsal.
 * The command center runs in one frame (`components/CommandFrame.tsx`) that stays loaded while you visit other pages. Each of its views has an address: `/`, `/map`, `/solutions`, `/tuning`, `/improve`, `/missions`, `/guide`.
 
 ## Command center (3D)
@@ -33,6 +33,7 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 | `data.js` | Rooms, blocks, sockets, loops, missions, spare blocks and the written asks behind "Build it". Edit this to change the building |
 | `pages.js` | The page behind each room |
 | `scene.js`, `models.js` | The 3D scene and every model, drawn in code |
+| `guide.js` | The How it works page: the next step, the five-part loop with live measures, the plan, how a click travels, missions and words |
 | `app.js` | The front end: ask bar, missions, rehearsal, live runs, approvals |
 
 ### Local models are the backbone
@@ -49,7 +50,7 @@ Every mission runs on the Mac's own models, called by role through the harness (
 
 All of it lives in `logs/hub-lab/` on the Mac. The evening run (Improve page) is off until switched on, and it approves nothing.
 
-Rehearse starts nothing. "Run on the Mac" appears when `/api/bridge/health` reports the flow runner. Missions run in `bridge/kh_flows.py` on the Mac, one JSON file per mission in `logs/hub-flows/`, so closing the page changes nothing and a restarted bridge can resume. Test the runner with no model and no Mac: `python3 bridge/test_flows.py`.
+Rehearse starts nothing. "Run on the Mac" appears once a sync has reached the bridge. Missions run in `bridge/kh_flows.py` on the Mac, one JSON file per mission in `logs/hub-flows/`, so closing the page changes nothing and a restarted bridge can resume. Test the runner with no model and no Mac: `python3 bridge/test_flows.py`.
 
 ## Pages
 
@@ -60,7 +61,7 @@ Rehearse starts nothing. "Run on the Mac" appears when `/api/bridge/health` repo
 | Library | Raw store | Original files by domain and folder. Promote a folder to the live library | `GET /inventory`, `GET /raw-inventory` |
 | Library | J-books | Budget justification books checked against their catalog | `GET /raw-inventory` |
 | Library | Pipeline | The nine stages, what each runs, its safety rule and its button | `POST /jobs` |
-| System | Downloads | Transfers in progress, four download jobs, collector logs | `GET /downloads`, `GET /logs/<name>` |
+| System | Downloads | Transfers in progress, four download jobs, collector logs | Sync, `GET /logs/<name>` |
 | System | Models | Loaded and installed models, memory against the 56 GB limit, harness roles. Starts the model services when they are off, with the Mac locked or unlocked (`bridge/kh_services.py`) | `GET /models`, `POST /jobs` |
 | System | Job log | Jobs started from this browser, kept on the device | |
 | System | Connections | How a click becomes a job, and the safeguards | `GET /health` |
@@ -70,7 +71,22 @@ Pipeline status, Agent builder and Harness were removed on December 21, 2026. Th
 ## Modes
 
 * **Rehearsal** (default): the Mac is not connected. Buttons play an example log, marked as a rehearsal, over the saved catalog (`lib/snapshot.json`).
-* **Live on the Mac**: `BRIDGE_URL`, `BRIDGE_TOKEN` and `HUB_PASS` are set on Vercel and the bridge answers. Buttons start real jobs.
+* **Live**: `BRIDGE_URL`, `BRIDGE_TOKEN` and `HUB_PASS` are set on Vercel and the bridge answers. Buttons start real jobs.
+
+## Sync, and the Vercel limits
+
+The site does not poll. `lib/sync.ts` is the only link to the Mac, and every page, tab and the building share its copy.
+
+* It calls `POST /api/bridge/sync` when a page opens and the copy is over an hour old, then once an hour while a page is in view, or when you press **Sync now**.
+* Job buttons put an action on a waiting list. The next sync sends the list and brings the state back in the same call. A mission or a block step also has a button to start it now. Approvals, Stop and settings go at once.
+* A tab in the background calls only when something waits. With no tab open, nothing is sent.
+* **Follow** looks every 15 seconds for up to ten minutes while something runs and the page is in view.
+* The `signs` part (`bridge/kh_signs.py`) reads the quiz, answer, search and claim scores, the nightly run, the learner, backup, tests and memory from the records the Mac already writes. The limits are in `MEASURES` in `guide.js`.
+* Finished work can be marked right or wrong. A wrong mark joins the failures that Learn from failures reads.
+* Each action has a key. The bridge keeps the answers in `logs/hub-jobs/sent-actions.json`, so an action sent twice runs once.
+* `proxy.ts` leaves `/api/bridge` out, so a request counts as one function run. The bridge route checks the sign-in cookie itself. Keep that check.
+
+Update the bridge before the site: the old bridge has no `/sync`.
 
 ## Security
 

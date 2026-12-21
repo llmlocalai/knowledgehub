@@ -11,7 +11,7 @@ if __name__ == "__main__":
         if sys.argv[1] not in ("worker", "checker", "specialist"):
             raise ValueError("unknown role")
         from h import llm
-        text = llm.chat(sys.argv[1], json.load(sys.stdin), max_tokens=6000)
+        text = llm.chat(sys.argv[1], json.load(sys.stdin), max_tokens=16000)
         out = {"text": text, "model": llm.CALLS[-1]["model"], "seconds": llm.CALLS[-1]["seconds"], "cut_off": llm.cut_off()}
     except Exception as e:  # noqa: BLE001
         out = {"error": f"{type(e).__name__}: {e}"[:600]}

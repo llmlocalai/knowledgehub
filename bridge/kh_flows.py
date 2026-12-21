@@ -44,6 +44,10 @@ class Fail(Exception):
     """The step ended badly. The flow stops here and can be resumed from this step."""
 
 
+class Cut(Fail):
+    """A model reply stopped at the length limit, so its end is missing."""
+
+
 class Halt(Exception):
     """The owner stopped the flow."""
 
@@ -128,7 +132,7 @@ class Flows:
 
     def list(self) -> list[dict]:
         with self.cv:
-            keep = ("id", "mission", "title", "status", "at", "round", "rounds", "started", "finished", "why", "ask")
+            keep = ("id", "mission", "title", "status", "at", "round", "rounds", "started", "finished", "why", "ask", "rating")
             return [{k: s.get(k) for k in keep} for s in sorted(self.mem.values(), key=lambda s: -s["started"])][:60]
 
     # ---- commands from the front end
@@ -162,8 +166,8 @@ class Flows:
                 raise Bad(f"the {kind or 'plugged-in'} block is not built yet, so this mission cannot run with it")
             if after not in plan or not re.fullmatch(r"s\d", sid):
                 raise Bad("bad socket")
-            if kind == "second" and m not in ("answer", "solve"):
-                raise Bad("the second checker works on answers and evidence only")
+            if kind == "second" and (m not in ("answer", "solve") or after != "checker"):
+                raise Bad("the second checker goes after the checker, in an answer or a solution run")
             plan.insert(plan.index(after) + 1, f"{kind}:{sid}")
         with self.cv:
             if sum(1 for s in self.mem.values() if s["status"] in LIVE) >= 4:
@@ -205,6 +209,22 @@ class Flows:
             self.cv.notify_all()
         return self.view(fid)
 
+    def rate(self, body: dict) -> dict:
+        """The owner's verdict on finished work. A wrong one says why, and joins what the lab learns from."""
+        good, note = body.get("good"), str(body.get("note", "")).strip()[:600]
+        with self.cv:
+            s = self.mem.get(str(body.get("flow", "")))
+            if not s or s["status"] != "done":
+                raise Bad("only finished work can be rated")
+            if not isinstance(good, bool):
+                raise Bad("say right or wrong")
+            if not good and len(note) < 5:
+                raise Bad("say what is wrong, so the lab can learn from it")
+            s["rating"] = {"good": good, "note": note, "at": time.time()}
+            self._event(s, s["at"], "rating", ("You marked this right." if good else "You marked this wrong.") + (f" {note}" if note else ""))
+            self._save(s)
+        return {"id": s["id"], "status": "right" if good else "wrong"}
+
     def _go(self, fid):
         threading.Thread(target=self._run, args=(fid,), daemon=True, name=f"flow-{fid}").start()
 
@@ -232,6 +252,7 @@ class Flows:
                 return
 
     def _wait_owner(self, s, block, title, body="", needs_note=False) -> tuple[str, str]:
+        self._drop_lease(s)                                  # never hold the models while waiting for a person
         with self.cv:
             self.sig[s["id"]] = [x for x in self.sig.get(s["id"], []) if x[0] == "stop"]
             s.update(status="waiting", gate={"block": block, "title": title, "body": str(body)[:20000], "needs_note": needs_note})
@@ -251,7 +272,6 @@ class Flows:
 
     def _run(self, fid):
         s = self.mem[fid]
-        have = False
         try:
             while s["i"] < len(s["plan"]):
                 self._check(s)
@@ -260,11 +280,9 @@ class Flows:
                 block = sid or kind
                 s["at"] = block
                 self._tell(s, block, "step", "Started.")
-                if kind in MODEL_STEPS and not have:
-                    have = self._take_lease(s, block)
+                if kind in MODEL_STEPS and self.lease_by != fid:
+                    self._take_lease(s, block)
                 back = (getattr(self, f"{s['mission']}_{kind}", None) or getattr(self, "s_" + kind))(s, block)
-                if kind in ("approve", "gate") and have:
-                    self._drop_lease(); have = False
                 with self.cv:
                     if back:
                         to, loop, why = back
@@ -278,8 +296,6 @@ class Flows:
                         s["done"].append(block)
                         s["i"] += 1
                     self._save(s)
-                if s["plan"][min(s["i"], len(s["plan"]) - 1)].partition(":")[0] in ("approve", "gate") and have:
-                    self._drop_lease(); have = False      # never hold the models while waiting for a person
             with self.cv:
                 s.update(status="done", finished=time.time())
                 self._event(s, s["at"], "done", "Mission finished.")
@@ -291,8 +307,7 @@ class Flows:
         except Exception as e:  # noqa: BLE001
             self._end(s, "failed", f"{type(e).__name__}: {e}")
         finally:
-            if have:
-                self._drop_lease()
+            self._drop_lease(s)
             with self.cv:
                 self.sig.pop(fid, None)
 
@@ -302,7 +317,7 @@ class Flows:
             self._event(s, s["at"], status, why)
             self._save(s)
 
-    def _take_lease(self, s, block) -> bool:
+    def _take_lease(self, s, block) -> None:
         told = False
         while not self.lease.acquire(timeout=1):
             self._check(s)
@@ -310,11 +325,11 @@ class Flows:
                 self._tell(s, block, "note", "Waiting for the large models. Another mission is using them.")
                 told = True
         self.lease_by = s["id"]
-        return True
 
-    def _drop_lease(self):
-        self.lease_by = ""
-        self.lease.release()
+    def _drop_lease(self, s):
+        if self.lease_by == s["id"]:
+            self.lease_by = ""
+            self.lease.release()
 
     # ---- helpers for steps
     def _job(self, s, block, action, params, watch=None) -> dict:
@@ -354,41 +369,75 @@ class Flows:
         self._check(s)
         if r.get("error") or not str(r.get("text", "")).strip():
             raise Fail(f"{role} model: {r.get('error') or 'empty reply'}")
+        if r.get("cut_off"):
+            self._tell(s, block, "note", f"{r.get('model', role)} was cut off at the length limit. The reply is not used.")
+            raise Cut(f"the {role} model's reply was cut off at the length limit")
         self._tell(s, block, "model", f"{r.get('model', role)} answered in {r.get('seconds', 0)} s.")
         return r["text"]
+
+    def _ask_text(self, s, block, role, system, user, rules=None) -> str:
+        try:
+            return self._ask_model(s, block, role, system, user, rules)
+        except Cut:
+            return self._ask_model(s, block, role, system, user + "\n\nYour last reply was too long and was cut off. Use half as many words.", rules)
 
     def _ask_json(self, s, block, role, system, user, rules=None):
         err = ""
         for _ in range(2):
-            t = self._ask_model(s, block, role, system, user + (f"\n\nYour last reply was rejected: {err}. Reply with the JSON only." if err else ""), rules)
             try:
-                return json_part(t)
+                return json_part(self._ask_model(s, block, role, system, user + (f"\n\nYour last reply was rejected: {err}. Reply with the JSON only." if err else ""), rules))
+            except Cut:
+                err = "it was too long and was cut off, so give fewer items"
             except ValueError as e:
                 err = str(e)[:160]
         raise Fail(f"{role} model gave no usable JSON: {err}")
 
     def _passages(self, s, block, queries, mode="kb") -> int:
+        """Add what the searches return. A claim is a paraphrase, so its source passage is what the models read."""
         seen = {p["ref"] for p in s["ctx"].setdefault("passages", [])}
-        new = 0
+        new = down = 0
         for q in queries:
             self._check(s)
-            r = self.search_fn({"mode": mode, "collection": "DOD-FM", "query": q[:480]})
+            try:
+                r = self.search_fn({"mode": mode, "collection": "DOD-FM", "query": q[:480]})
+            except Exception as e:  # noqa: BLE001  (a slow search must not end the mission)
+                r = {"error": "no answer in time" if "timed out" in str(e) else str(e)[:200]}
             if r.get("error"):
+                down += 1
                 self._tell(s, block, "note", f"Search problem: {r['error']}")
                 continue
             for p in r.get("results") or r.get("claims") or []:
-                text = str(p.get("text") or p.get("claim") or "")[:1600]
-                ref = f"{p.get('source') or p.get('source_path') or 'claim'}::{p.get('chunk', p.get('id', ''))}"
+                text = str(p.get("source_passage") or p.get("text") or (p.get("claim") and f"(Learned note. Its source text was not found.) {p['claim']}") or "")[:1600]
+                src = str(p.get("source") or p.get("source_path") or "claim")
+                ref = src if "::" in src else f"{src}::{p.get('chunk', p.get('id', ''))}"
                 if text and ref not in seen:
                     seen.add(ref); new += 1
                     s["ctx"]["passages"].append({"id": f"P{len(seen)}", "ref": ref, "text": text, "kind": mode, "round": s["round"]})
+        if down and down == len(queries) and not s["ctx"]["passages"]:
+            raise Fail("the library did not answer. Check that the models and the knowledge store are on, then press Resume")
         return new
 
-    def _show(self, s, only=None, room=14000) -> str:
+    def _batches(self, s, room):
+        """Every passage no worker has read yet, in groups that fit one call. A group is marked read after its call returns."""
+        while True:
+            self._check(s)
+            part, n = [], 0
+            for p in s["ctx"].get("passages", []):
+                if p.get("read"):
+                    continue
+                t = f"[{p['id']}] {p['ref']}\n{p['text']}\n"
+                if part and n + len(t) > room:
+                    break
+                part.append((p, t)); n += len(t)
+            if not part:
+                return
+            yield "\n".join(t for _, t in part)
+            for p, _ in part:
+                p["read"] = True
+
+    def _show(self, s, room=14000) -> str:
         out, n = [], 0
         for p in s["ctx"].get("passages", []):
-            if only and p["round"] != only:
-                continue
             t = f"[{p['id']}] {p['ref']}\n{p['text']}\n"
             if n + len(t) > room:
                 break
@@ -402,8 +451,8 @@ class Flows:
     def s_spec(self, s, b):
         c = s["ctx"]
         notes = c.get("notes") or []
-        ask = s["params"]["ask"] + "".join(f"\n\nOwner's note on the last specification: {n}" for n in notes)
-        v = self._job(s, b, "harness.ask", {"ask": ask[:2000]})
+        ask = s["params"]["ask"] + "".join(f"\n\nOwner's note on the last specification: {n[:1500]}" for n in notes[-3:])
+        v = self._job(s, b, "harness.ask", {"ask": ask})
         tail = "\n".join(v.get("tail") or [])
         run, st = re.findall(r'"run":\s*"([^"]+)"', tail), re.findall(r'"status":\s*"([^"]+)"', tail)
         if not run or not RUN.fullmatch(run[-1]):
@@ -537,7 +586,7 @@ class Flows:
     def s_expert(self, s, b):
         c = s["ctx"]
         fix = c.get("objections") or []
-        c["answer"] = self._ask_model(s, b, "specialist",
+        c["answer"] = self._ask_text(s, b, "specialist",
             "You answer DoD financial management questions from the passages given. Use only what they say. Put the passage id in square brackets, "
             "like [P2], after every statement. If the passages do not answer it, say so plainly. Plain sentences, 250 words at most.",
             f"Question: {s['params']['ask']}\n\nPassages:\n{self._show(s)}" + (f"\n\nYour last answer:\n{c.get('answer', '')}\n\nA checker objected:\n" + "\n".join(f"- {o}" for o in fix) + "\nFix each point or drop the statement." if fix else ""))
@@ -651,15 +700,14 @@ class Flows:
 
     def s_worker(self, s, b):
         c = s["ctx"]
-        fresh = self._show(s, only=s["round"], room=16000)
-        c["found"] = []
-        if not fresh:
-            self._tell(s, b, "out", "No new passages to read this round.")
-            return
-        r = self._ask_json(s, b, "worker", 'You read passages and pull out the facts that serve the mission. Every fact needs a quote copied exactly from one passage, with no "..." and no joining of sentences. Reply with JSON only: {"facts": [{"passage": "P1", "fact": "one plain sentence", "subject": "what it measures", "period": "fiscal year or date", "value": "the number with its unit, or empty", "quote": "..."}]}. An empty list is a good answer when nothing fits.',
-                           f"Mission: {self.mission_text(s)}\n\nPassages:\n{fresh}")
-        c["found"] = [f for f in (r.get("facts") if isinstance(r, dict) else r) or [] if isinstance(f, dict)][:40]
-        self._tell(s, b, "out", f"{len(c['found'])} facts proposed.")
+        calls = 0
+        c.setdefault("found", [])                            # kept when a step is resumed: read passages are not read twice
+        for fresh in self._batches(s, 16000):
+            calls += 1
+            r = self._ask_json(s, b, "worker", 'You read passages and pull out the facts that serve the mission. Every fact needs a quote copied exactly from one passage, with no "..." and no joining of sentences. Reply with JSON only: {"facts": [{"passage": "P1", "fact": "one plain sentence", "subject": "what it measures", "period": "fiscal year or date", "value": "the number with its unit, or empty", "quote": "..."}]}. An empty list is a good answer when nothing fits.',
+                               f"Mission: {self.mission_text(s)}\n\nPassages:\n{fresh}")
+            c["found"] += [f for f in (r.get("facts") if isinstance(r, dict) else r) or [] if isinstance(f, dict)][:40]
+        self._tell(s, b, "out", f"{len(c['found'])} facts proposed from {calls} readings. Every passage found so far has been read." if calls else "No new passages to read this round.")
 
     def s_reconcile(self, s, b):
         """Plain code, no model: check each quote, drop repeats, find values that disagree."""
