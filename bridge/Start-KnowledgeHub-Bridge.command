@@ -12,7 +12,7 @@ ENVF="$DIR/bridge.env"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 if [ "$SRC" != "$DIR" ]; then
   mkdir -p "$DIR"; OLDV="$DIR/previous-$(date +%Y%m%d-%H%M%S)"; mkdir "$OLDV"
-  for f in knowledgehub_bridge.py kh_flows.py kh_model.py kh_search.py raw_inventory.py; do
+  for f in knowledgehub_bridge.py kh_flows.py kh_lab.py kh_model.py kh_tune.py kh_coach.py kh_search.py raw_inventory.py solutions.json; do
     [ -f "$DIR/$f" ] && cp -p "$DIR/$f" "$OLDV/"
     cp "$SRC/$f" "$DIR/$f"
   done

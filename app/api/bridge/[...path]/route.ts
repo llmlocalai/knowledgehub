@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 // Search runs embeddings + pgvector + rerank on the Mac and can take over a minute.
 export const maxDuration = 120;
 
-const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^raw-inventory$/, /^sources$/, /^logs$/, /^logs\/[a-z0-9-]{2,40}$/, /^downloads$/, /^models$/, /^search$/, /^jobs\/[a-z0-9-]{4,40}\/cancel$/, /^flows$/, /^flows\/\d{8}-\d{6}-[a-f0-9]{6}(\/signal)?$/, /^runs$/, /^runs\/\d{8}-\d{6}-[a-z0-9-]{1,80}$/, /^scores$/];
-const POST_OK = [/^jobs$/, /^search$/, /^jobs\/[a-z0-9-]{4,40}\/cancel$/, /^flows$/, /^flows\/[0-9a-f-]+\/signal$/];
+const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^raw-inventory$/, /^sources$/, /^logs$/, /^logs\/[a-z0-9-]{2,40}$/, /^downloads$/, /^models$/, /^search$/, /^jobs\/[a-z0-9-]{4,40}\/cancel$/, /^flows$/, /^flows\/\d{8}-\d{6}-[a-f0-9]{6}(\/signal)?$/, /^runs$/, /^runs\/\d{8}-\d{6}-[a-z0-9-]{1,80}$/, /^scores$/, /^lab$/, /^solutions\/[a-z0-9][a-z0-9-]{1,40}$/, /^playbook$/, /^autopilot$/, /^coach$/];
+const POST_OK = [/^jobs$/, /^search$/, /^jobs\/[a-z0-9-]{4,40}\/cancel$/, /^flows$/, /^flows\/[0-9a-f-]+\/signal$/, /^playbook$/, /^autopilot$/, /^coach$/];
 
 async function forward(req: NextRequest, path: string[]) {
   const sub = path.join("/");

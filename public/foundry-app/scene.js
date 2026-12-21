@@ -43,14 +43,14 @@ let beltTex;
 function rooms() {
   if (shell) { scene.remove(shell); lamps.forEach(l => scene.remove(l)); } lamps = []; shell = new T.Group(); scene.add(shell); reseed(42);
   const wt = plaster(tone.wall), wall = std("#fff", { map: wt, roughness: 0.95 }), cap = std(tone.cap, { roughness: 0.8 }), k = kit();
-  k.box(M.oak, 57, 0.55, 29.6, 0, -0.05, 0.3, { r: 0.05 }); k.box(std(tone.under), 56.6, 0.6, 29.2, 0, -0.55, 0.3, { r: 0.04 });
-  const F = { intake: ["concrete", "#e2dccf", 3, 2.3], library: ["herring", "#e3b984", 3, 2.3], forge: ["tiles", "#dba68f", 2.4, 1.85], harness: ["planks", "#eed8b2", 2, 1.5], fleet: ["terrazzo", "#f5efe4", 2.4, 1.85], proof: ["herring", "#cfa67d", 3, 2.3] };
+  k.box(M.oak, 75.5, 0.55, 29.6, 0, -0.05, 0.3, { r: 0.05 }); k.box(std(tone.under), 75.1, 0.6, 29.2, 0, -0.55, 0.3, { r: 0.04 });
+  const F = { intake: ["concrete", "#e2dccf", 3, 2.3], library: ["herring", "#e3b984", 3, 2.3], forge: ["tiles", "#dba68f", 2.4, 1.85], harness: ["planks", "#eed8b2", 2, 1.5], fleet: ["terrazzo", "#f5efe4", 2.4, 1.85], proof: ["herring", "#cfa67d", 3, 2.3], studio: ["planks", "#e4d5bd", 2, 1.5], lab: ["tiles", "#c3d3e0", 2.4, 1.85] };
   beltTex = paint(256, 128, (x, w, h) => { x.fillStyle = "#c4ccdc"; x.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { x.fillStyle = i % 2 ? "#fff" : "#000"; x.globalAlpha = 0.05; x.fillRect(rnd(w), rnd(h), 3, 2); } x.globalAlpha = 1; x.strokeStyle = "#ee6f4c"; x.lineWidth = 15; x.lineJoin = "round"; x.lineCap = "round"; for (const o of [40, 168]) { x.beginPath(); x.moveTo(o, 30); x.lineTo(o + 36, 64); x.lineTo(o, 98); x.stroke(); } }, 6.5, 1);
   for (const r of ROOMS) {
     const back = r.z < 0, L = r.x - RW / 2, zb = r.z - RD / 2, [ft, fc, rx, ry] = F[r.id], ftx = FLOORS[ft](fc); ftx.repeat.set(rx, ry);
     const fl = mesh(new T.PlaneGeometry(RW + 0.95, RD + 1.15), std("#fff", { map: ftx, bumpMap: ftx, bumpScale: 0.5, roughness: ft === "terrazzo" ? 0.28 : ft === "concrete" ? 0.6 : 0.46 }), r.x, 0.235, r.z + 0.3, shell); fl.rotation.x = -Math.PI / 2;
     const h = back ? WALL : 1.35, wm = r.id === "forge" ? M.brick : wall; k.box(wm, RW + 1.0, h, 0.42, r.x, 0.23 + h / 2, zb, { r: 0.015 }); k.box(cap, RW + 1.04, 0.09, 0.5, r.x, 0.26 + h, zb, { r: 0.02 }); if (back) k.box(std(new T.Color(r.color).lerp(new T.Color("#8a6a48"), 0.1)), RW + 0.9, 0.05, 0.3, r.x, 0.325 + h, zb, { r: 0.01 }); k.box(back ? M.walnut : M.oak, RW + 0.4, 0.24, 0.06, r.x, 0.36, zb + 0.24, { r: 0.01 });
-    if (r.x < -10) { const w = back ? WALL : 2.6; k.box(wall, 0.42, w, RD + 0.95, L - 0.25, 0.23 + w / 2, r.z + 0.3, { r: 0.015 }); k.box(cap, 0.5, 0.09, RD + 1, L - 0.25, 0.26 + w, r.z + 0.3, { r: 0.02 }); k.box(M.walnut, 0.06, 0.24, RD, L + 0.0, 0.36, r.z, { r: 0.01 }); }
+    if (r.x < -20) { const w = back ? WALL : 2.6; k.box(wall, 0.42, w, RD + 0.95, L - 0.25, 0.23 + w / 2, r.z + 0.3, { r: 0.015 }); k.box(cap, 0.5, 0.09, RD + 1, L - 0.25, 0.26 + w, r.z + 0.3, { r: 0.02 }); k.box(M.walnut, 0.06, 0.24, RD, L + 0.0, 0.36, r.z, { r: 0.01 }); }
     else for (const [z, d] of [[-3.65, 5.7], [4.25, 5.0]]) { k.box(wall, 0.3, 1.25, d, L - 0.45, 0.85, r.z + z, { r: 0.015 }); k.box(cap, 0.38, 0.08, d + 0.05, L - 0.45, 1.5, r.z + z, { r: 0.02 }); }
     // conveyor: frame, rails, rollers and a moving belt
     for (const s of [-1, 1]) { k.box(M.steel, RW + 0.9, 0.2, 0.08, r.x, 0.44, r.z + 0.25 + s * 0.62, { r: 0.02 }); for (let i = 0; i < 12; i++) k.cyl(M.char, 0.045, 0.045, 0.1, L + 0.6 + i * 1.5, 0.44, r.z + 0.25 + s * 0.67, { rx: Math.PI / 2, s: 10 }); }
@@ -58,7 +58,8 @@ function rooms() {
     const s = sign(`${ROOMS.indexOf(r) + 1}  ${r.name}`); if (back) { s.position.set(L + 5.1, 4.95, zb + 0.27); k.box(M.oak, 0.01, 0.01, 0.01, 0, -1, 0); } else { s.position.set(L + 5.2, 0.262, r.z + RD / 2 - 0.55); s.rotation.x = -Math.PI / 2; s.scale.setScalar(0.92); } shell.add(s);
     const pl = new T.PointLight("#ffcf90", 0, 17, 1.7); pl.position.set(r.x, 5.4, r.z + 0.6); scene.add(pl); lamps.push(pl); for (const x of [-4.2, 4.2]) pendant(k, r.x + x, r.z + 0.3);
   }
-  // Intake: loading dock look
+  // Back row props, built around the old centre and shifted one bay left
+  const K0 = k; { const k = K0.sub(-9.25, 0, 0);
   windowAt(k, -22.2, 2.75, -13.45, 3.9, 2.8); windowAt(k, -15, 2.75, -13.45, 3.9, 2.8); windowAt(k, -27.3, 2.75, -9.6, 3.9, 2.8, 1); windowAt(k, -27.3, 2.75, -3.6, 3.9, 2.8, 1);
   k.plant(-26.2, 0.23, -12.5, 1.25); k.crate(0.9, -11.2, 0.23, -12.3, 0.2); k.crate(0.75, -11.1, 1.13, -12.3, -0.15); k.crate(0.8, -12.3, 0.23, -12.5, 0.5);
   // Library: a full wall of books
@@ -66,8 +67,11 @@ function rooms() {
   for (const x of [-4.4, -3.75]) k.tube(M.oak, [[x, 0.25, -12.1], [x, 4.6, -12.85]], 0.045); for (let i = 1; i < 11; i++) k.cyl(M.oak, 0.03, 0.03, 0.65, -4.075, 0.25 + i * 0.4, -12.1 - i * 0.069, { rz: Math.PI / 2, s: 10 });
   // Forge: brick, duct, tools
   windowAt(k, 22.6, 2.75, -13.45, 3.9, 2.8); k.tube(M.steel, [[10.2, 3.8, -12.95], [15, 3.8, -12.95], [19.6, 3.8, -12.95]], 0.24, { t: 0 }); for (let i = 0; i < 6; i++) k.tor(M.char, 0.26, 0.03, 10.8 + i * 1.7, 3.8, -12.95, { ry: Math.PI / 2 }); k.tube(M.copper, [[10.2, 3.25, -13.05], [19.6, 3.25, -13.05]], 0.08, { t: 0 }); k.tube(M.copper, [[10.2, 3.02, -13.05], [19.6, 3.02, -13.05]], 0.05, { t: 0 }); k.box(M.oak, 5, 1.05, 0.08, 14.6, 2.2, -13.2); for (let i = 0; i < 13; i++) { const x = 12.4 + i * 0.36; k.box(i % 3 ? M.steel : M.black, 0.06, 0.62, 0.05, x, 2.1, -13.13); k.box([M.steel, M.terra, M.steel, M.mustard][i % 4], i % 2 ? 0.24 : 0.12, 0.16, 0.07, x, 2.45, -13.12); }
+  k.plant(10.4, 0.23, -12.4, 0.9); }
+  // Harness, on the back wall: a peg board of finished scripts
+  windowAt(k, 33.4, 2.75, -13.45, 3.9, 2.8); windowAt(k, 22.2, 2.75, -13.45, 3.9, 2.8); k.box(M.birch, 4.6, 2.2, 0.08, 27.8, 2.75, -13.25); for (let i = 0; i < 15; i++) { const x = 26.0 + (i % 5) * 0.9, y = 3.45 - Math.floor(i / 5) * 0.7; k.box(M.paper, 0.6, 0.52, 0.02, x, y, -13.19, { r: 0, rz: rnd(0.05, -0.05) }); k.box([M.terra, M.sky, M.sage][i % 3], 0.6, 0.12, 0.022, x, y + 0.2, -13.185, { r: 0 }); for (let n = 0; n < 3; n++) k.box(M.char, 0.4 - n * 0.09, 0.025, 0.01, x - 0.05, y + 0.06 - n * 0.09, -13.178, { r: 0 }); }
   // Front rooms
-  k.plant(-26.1, 0.23, 1.9, 1.25); k.plant(8.1, 0.23, 13.2, 0.95); k.plant(26.2, 0.23, 13.2, 1.05); k.plant(-9.0, 0.23, 1.85, 0.8); k.plant(26.4, 0.23, 1.8, 0.95); k.plant(-10.7, 0.23, -1.15, 0.8); k.plant(10.4, 0.23, -12.4, 0.9);
+  for (const [x, z, h] of [[-35.4, 1.9, 1.25], [-19.2, 13.2, 1], [-0.9, 13.2, 0.95], [17.4, 13.2, 0.95], [35.4, 13.2, 1.05], [-18.3, 1.85, 0.8], [0.4, 1.85, 0.85], [35.6, 1.8, 0.95], [35.6, -12.5, 1.1], [18.9, -12.4, 0.8]]) k.plant(x, 0.23, z, h);
   shell.add(k.done()); setHour(hour);
 }
 function socket(s) {
@@ -104,7 +108,7 @@ let where = "all", touched = false;
 function look(what) {
   where = what; touched = false; const room = ROOMS.find(x => x.id === what), b = at(what); let w; opts.where?.(what); rig.eye = what?.startsWith?.("eye:") ? what.slice(4) : null;
   if (what?.startsWith?.("eye:")) { const r = ROOMS.find(x => x.id === what.slice(4)); w = { t: V(r.x - 0.5, 2.0, r.z - 1.2), r: 10.5, th: 0.42, ph: 1.42, fov: 52 }; }
-  else if (room) w = frameBox(V(room.x, 2.2, room.z), V(RW, 4.4, RD), 0.5, 0.94, 22); else if (b) w = frameBox(V(b.x, 1.9, b.z), V(4.6, 3.8, 4.2), 0.5, 1.02, 22, 0.8); else if (what === "top") w = frameBox(V(0, 1, 0.3), V(57, 1, 30), 0, 0.03, 20); else w = frameBox(V(0, 1.8, 0.3), V(57, 4.6, 29.6), 0.34, 0.8, 20, 0.985);
+  else if (room) w = frameBox(V(room.x, 2.2, room.z), V(RW, 4.4, RD), 0.5, 0.94, 22); else if (b) w = frameBox(V(b.x, 1.9, b.z), V(4.6, 3.8, 4.2), 0.5, 1.02, 22, 0.8); else if (what === "top") w = frameBox(V(0, 1, 0.3), V(75.5, 1, 30), 0, 0.03, 20); else w = frameBox(V(0, 1.8, 0.3), V(75.5, 4.6, 29.6), 0.34, 0.8, 20, 0.985);
   rig.want = w; if (still) { Object.assign(rig, w); rig.want = null; } dirty = true;
 }
 let hit;
@@ -151,7 +155,7 @@ function init(host, o) {
   el = host; opts = o; still = matchMedia("(prefers-reduced-motion:reduce)").matches; ren = new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); const pr = Math.min(devicePixelRatio, 2); ren.setPixelRatio(pr); ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.toneMapping = T.NeutralToneMapping; ren.toneMappingExposure = 1.0; ren.domElement.setAttribute("aria-hidden", "true"); el.prepend(ren.domElement);
   scene = new T.Scene(); cam = new T.PerspectiveCamera(20, 1, 1, 400); const pm = new T.PMREMGenerator(ren); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; makeMaterials(); bulbMat = lit("#ffe2b0", 1.5);
   skyMat = new T.MeshStandardMaterial({ color: "#000", emissive: "#fff", emissiveMap: paint(256, 256, (x, w) => { const g = x.createLinearGradient(0, 0, 0, w); g.addColorStop(0, "#9fcbe6"); g.addColorStop(0.62, "#dff0f4"); g.addColorStop(0.64, "#a9c39a"); g.addColorStop(1, "#7fa17a"); x.fillStyle = g; x.fillRect(0, 0, w, w); x.fillStyle = "#ffffffb0"; for (const [a, b, r] of [[60, 60, 22], [84, 54, 28], [112, 64, 20], [190, 100, 18], [210, 96, 24]]) { x.beginPath(); x.ellipse(a, b, r * 1.5, r * 0.7, 0, 0, 7); x.fill(); } x.fillStyle = "#5f8560"; for (let i = 0; i < 12; i++) { x.beginPath(); x.arc(i * 25, 172 + (i % 3) * 6, 18, 0, 7); x.fill(); } }), roughness: 0.2 });
-  hemi = new T.HemisphereLight("#fff9ee", "#d9b98d", 1); scene.add(hemi); sun = new T.DirectionalLight("#fff0d8", 3); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 28, bottom: -28, near: 4, far: 130 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3; scene.add(sun);
+  hemi = new T.HemisphereLight("#fff9ee", "#d9b98d", 1); scene.add(hemi); sun = new T.DirectionalLight("#fff0d8", 3); sun.castShadow = true; sun.shadow.mapSize.set(Math.min(8192, ren.capabilities.maxTextureSize), 4096); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 30, bottom: -30, near: 4, far: 130 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3; scene.add(sun);
   packet = new T.Group(); packet.userData = { o: lit("#f0502c", 0.9), v: lit("#2f56e0", 1), y: lit("#ffb700", 1) }; packet.add(new T.Mesh(new T.CapsuleGeometry(0.3, 0.72, 10, 28).rotateX(Math.PI / 2), packet.userData.o)); for (const z of [-0.34, 0, 0.34]) { const q = new T.Mesh(new T.TorusGeometry(0.33, 0.05, 10, 40), M.white); q.position.z = z; packet.add(q); } packet.visible = false; scene.add(packet);
   comp = new EffectComposer(ren, new T.WebGLRenderTarget(4, 4, { samples: 4, type: T.HalfFloatType })); comp.addPass(new RenderPass(scene, cam)); ao = new GTAOPass(scene, cam, 4, 4); ao.updateGtaoMaterial({ radius: 0.95, distanceExponent: 1.4, thickness: 2, scale: 1.25, samples: 16, distanceFallOff: 1, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.5, rings: 2, samples: 16 }); ao.overrideVisibility = function () { this.scene.traverse(o => { this._visibilityCache.set(o, o.visible); if (o.isPoints || o.isLine || o.material?.transparent || o.material?.wireframe) o.visible = false; }); }; comp.addPass(ao); comp.addPass(new OutputPass());
   hit = caster(); controls(ren.domElement); const size = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; ren.setSize(w, h); comp.setPixelRatio(ren.getPixelRatio()); comp.setSize(w, h); cam.aspect = w / h; if (shell) { if (!touched) look(where); draw(); } }; new ResizeObserver(size).observe(el); size(); requestAnimationFrame(frame);

@@ -7,8 +7,9 @@ A step may finish, stop for the owner (a gate), or send the flow back to an earl
   script   ask -> spec -> approve -> build -> verify -> reflex -> report          repair loop inside the harness
   answer   search -> rerank -> claims -> expert -> checker -> report              checker sends a weak answer back
   source   sources -> raw -> approve -> promote -> extract..index -> search       gate before anything is promoted
-  cvn      sources -> raw -> lead -> search -> worker -> reconcile -> checker -> approve -> report
-           reconcile sends the lead back for another round until a round finds nothing new
+  solve    sources -> raw -> brief -> lead -> search -> worker -> reconcile -> checker -> approve -> ledger -> report
+           reconcile sends the lead back for another round until a round finds nothing new. The brief comes from a solution (kh_lab.py)
+  design, teach, tune, improve: see kh_lab.py
 
 Nothing here takes a shell string. Jobs go through the bridge's own whitelist (start_job). Models are called by
 role through the harness. One flow at a time holds the large-model lease; the others wait and say so.
@@ -24,10 +25,14 @@ MISSIONS = {
     "script": ["ask", "spec", "approve", "build", "verify", "reflex", "report"],
     "answer": ["search", "rerank", "claims", "expert", "checker", "report"],
     "source": ["sources", "raw", "approve", "promote", "extract", "chunk", "embed", "index", "search", "evals"],
-    "cvn": ["sources", "raw", "lead", "search", "worker", "reconcile", "checker", "approve", "report"],
+    "solve": ["sources", "raw", "brief", "lead", "search", "worker", "reconcile", "checker", "approve", "ledger", "report"],
+    "design": ["brief", "approve", "solutions"],
+    "teach": ["lead", "search", "worker", "reconcile", "checker", "approve", "dataset"],
+    "tune": ["base", "dataset", "approve", "tune", "exam", "serve"],
+    "improve": ["harvest", "lesson", "trial", "approve", "playbook"],
 }
-LOOPS = {"answer": ("checker", "expert", "recheck", 3), "cvn": ("reconcile", "lead", "breaks", 10), "script": ("verify", "build", "repair", 4)}
-MODEL_STEPS = {"spec", "build", "expert", "checker", "lead", "worker", "second"}
+LOOPS = {"answer": ("checker", "expert", "recheck", 3), "solve": ("reconcile", "lead", "breaks", 10), "script": ("verify", "build", "repair", 4), "teach": ("reconcile", "lead", "breaks", 10), "improve": ("trial", "lesson", "trial", 3)}
+MODEL_STEPS = {"spec", "build", "expert", "checker", "lead", "worker", "second", "brief", "lesson", "trial", "tune", "exam"}
 LIVE = ("running", "waiting", "paused")
 
 
@@ -130,12 +135,13 @@ class Flows:
     def start(self, body: dict) -> dict:
         m = str(body.get("mission", ""))
         if m not in MISSIONS:
-            raise Bad("this mission cannot run yet" if m == "tune" else "unknown mission")
+            raise Bad("unknown mission")
         p = dict(body.get("params") or {})
         ask = str(p.get("ask", "")).strip()
-        if m != "source" and not (20 if m == "script" else 10) <= len(ask) <= 2000:
-            raise Bad("say what you need in 20 to 2000 characters" if m == "script" else "say what you need in 10 to 2000 characters")
-        params = {"ask": ask}
+        low = {"script": 20, "answer": 10, "design": 20, "teach": 5}.get(m, 0)
+        if not low <= len(ask) <= 2000:
+            raise Bad(f"say what you need in {low} to 2000 characters")
+        params = {"ask": ask, **self.extra_params(m, p)}
         if m == "source":
             sid = str(p.get("source", ""))
             row = next((x for x in self.sources_fn() if x["id"] == sid), None)
@@ -156,14 +162,14 @@ class Flows:
                 raise Bad(f"the {kind or 'plugged-in'} block is not built yet, so this mission cannot run with it")
             if after not in plan or not re.fullmatch(r"s\d", sid):
                 raise Bad("bad socket")
-            if kind == "second" and m not in ("answer", "cvn"):
+            if kind == "second" and m not in ("answer", "solve"):
                 raise Bad("the second checker works on answers and evidence only")
             plan.insert(plan.index(after) + 1, f"{kind}:{sid}")
         with self.cv:
             if sum(1 for s in self.mem.values() if s["status"] in LIVE) >= 4:
                 raise Bad("four missions are open already. Finish or stop one first")
             fid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
-            s = {"id": fid, "mission": m, "title": (ask or params.get("title", ""))[:120], "ask": ask, "params": params, "plan": plan, "i": 0,
+            s = {"id": fid, "mission": m, "title": (params.get("title") or ask)[:120], "ask": ask, "params": params, "plan": plan, "i": 0,
                  "at": plan[0].split(":")[-1], "status": "running", "round": 1, "rounds": rounds, "done": [], "gate": None, "events": [], "seq": 0,
                  "started": time.time(), "finished": None, "why": "", "result": None, "ctx": {}}
             self.mem[fid] = s
@@ -256,7 +262,7 @@ class Flows:
                 self._tell(s, block, "step", "Started.")
                 if kind in MODEL_STEPS and not have:
                     have = self._take_lease(s, block)
-                back = getattr(self, "s_" + kind)(s, block)
+                back = (getattr(self, f"{s['mission']}_{kind}", None) or getattr(self, "s_" + kind))(s, block)
                 if kind in ("approve", "gate") and have:
                     self._drop_lease(); have = False
                 with self.cv:
@@ -331,8 +337,19 @@ class Flows:
             self._tell(s, block, "note", f"{action} was cancelled on the Mac.")
             raise
 
-    def _ask_model(self, s, block, role, system, user) -> str:
+    def extra_params(self, m: str, p: dict) -> dict:
+        return {}
+
+    def rules(self, kind: str) -> list[str]:
+        """Lessons that passed a trial, for one kind of step."""
+        return []
+
+    def _ask_model(self, s, block, role, system, user, rules=None) -> str:
         self._check(s)
+        rs = self.rules(s["plan"][min(s["i"], len(s["plan"]) - 1)].partition(":")[0]) if rules is None else rules
+        if rs:
+            system += "\n\nRules learned on this Mac:\n" + "\n".join(f"- {x}" for x in rs)
+        s["calls"] = s.get("calls", 0) + 1
         r = self.model_fn(role, [{"role": "system", "content": system}, {"role": "user", "content": user}])
         self._check(s)
         if r.get("error") or not str(r.get("text", "")).strip():
@@ -340,10 +357,10 @@ class Flows:
         self._tell(s, block, "model", f"{r.get('model', role)} answered in {r.get('seconds', 0)} s.")
         return r["text"]
 
-    def _ask_json(self, s, block, role, system, user):
+    def _ask_json(self, s, block, role, system, user, rules=None):
         err = ""
         for _ in range(2):
-            t = self._ask_model(s, block, role, system, user + (f"\n\nYour last reply was rejected: {err}. Reply with the JSON only." if err else ""))
+            t = self._ask_model(s, block, role, system, user + (f"\n\nYour last reply was rejected: {err}. Reply with the JSON only." if err else ""), rules)
             try:
                 return json_part(t)
             except ValueError as e:
@@ -422,9 +439,9 @@ class Flows:
             if k == "send_back":
                 raise Halt()
         else:
-            led = c.get("ledger") or []
+            led = [f for f in c.get("ledger") or [] if f.get("round")]
             body = "\n".join(f"- {f['fact']} ({f['ref']})" + ("" if f.get("ok", True) else "  DISPUTED: " + f.get("why", "")) for f in led)
-            k, note = self._wait_owner(s, b, f"{len(led)} facts found in {s['round']} rounds. Accept them, or send the lead back with a direction.", body)
+            k, note = self._wait_owner(s, b, f"{len(led)} new facts in {s['round']} rounds. Accept them, or send the lead back with a direction.", body)
             if k == "send_back":
                 c["direction"] = note
                 return "lead", "sent_back", note
@@ -610,16 +627,19 @@ class Flows:
             self._tell(s, b, "out", "This source is searchable." if s["ctx"].get("hit") else "The test search did not return this source. Look at Chunk and Embed next.")
         self._report(s)
 
+    def mission_text(self, s) -> str:
+        return s["params"]["ask"]
+
     # ---- evidence mission: lead, search, extract, reconcile, repeat
     def s_lead(self, s, b):
         c = s["ctx"]
         led = "\n".join(f"- {f['fact']}" for f in (c.get("ledger") or [])[-40:]) or "none yet"
         old = c.setdefault("asked", [])
         r = self._ask_json(s, b, "specialist", 'You lead a search for evidence in a DoD financial library. Plan the next searches. Use the exact names, line items, appropriations and fiscal years a document would print. Never repeat a search. Reply with JSON only: {"queries": ["...", "..."], "why": "one sentence"}. Four queries at most.',
-                           f"Mission: {s['params']['ask']}\n\nRound {s['round']} of {s['rounds']}.\nFacts so far:\n{led}\n\nSearches already made:\n" + ("\n".join(f"- {q}" for q in old) or "none")
+                           f"Mission: {self.mission_text(s)}\n\nRound {s['round']} of {s['rounds']}.\nFacts so far:\n{led}\n\nSearches already made:\n" + ("\n".join(f"- {q}" for q in old) or "none")
                            + (f"\n\nThe owner says: {c['direction']}" if c.get("direction") else ""))
         qs = [str(q).strip()[:300] for q in (r.get("queries") if isinstance(r, dict) else r) or [] if len(str(q).strip()) >= 3]
-        c["queries"] = [q for q in dict.fromkeys(qs) if _norm(q) not in {_norm(o) for o in old}][:4] or ([s["params"]["ask"]] if not old else [])
+        c["queries"] = [q for q in dict.fromkeys(qs) if _norm(q) not in {_norm(o) for o in old}][:4] or ([s["params"]["ask"] or s["title"]] if not old else [])
         c.pop("direction", None)
         if not c["queries"]:
             self._tell(s, b, "out", "The lead has no new search to make.")
@@ -637,7 +657,7 @@ class Flows:
             self._tell(s, b, "out", "No new passages to read this round.")
             return
         r = self._ask_json(s, b, "worker", 'You read passages and pull out the facts that serve the mission. Every fact needs a quote copied exactly from one passage, with no "..." and no joining of sentences. Reply with JSON only: {"facts": [{"passage": "P1", "fact": "one plain sentence", "subject": "what it measures", "period": "fiscal year or date", "value": "the number with its unit, or empty", "quote": "..."}]}. An empty list is a good answer when nothing fits.',
-                           f"Mission: {s['params']['ask']}\n\nPassages:\n{fresh}")
+                           f"Mission: {self.mission_text(s)}\n\nPassages:\n{fresh}")
         c["found"] = [f for f in (r.get("facts") if isinstance(r, dict) else r) or [] if isinstance(f, dict)][:40]
         self._tell(s, b, "out", f"{len(c['found'])} facts proposed.")
 
@@ -650,12 +670,14 @@ class Flows:
             p = text.get(str(f.get("passage")))
             if not p or not quote_ok(f.get("quote", ""), p["text"]) or not str(f.get("fact", "")).strip():
                 dropped += 1
+                c.setdefault("rejects", []).append(f"quote not in the source: {str(f.get('fact', ''))[:120]}")
                 continue
             if _norm(f["fact"]) in have or _norm(f["quote"]) in have:
                 continue
             nums = re.findall(r"\d[\d,.]*", str(f.get("value") or ""))
             if nums and not all(n.strip(".,").replace(",", "") in p["text"].replace(",", "") for n in nums):
                 dropped += 1
+                c.setdefault("rejects", []).append(f"number not in the source: {str(f.get('fact', ''))[:120]}")
                 continue
             have |= {_norm(f["fact"]), _norm(f["quote"])}
             new += 1
@@ -685,9 +707,9 @@ class Flows:
             L += [c["answer"], "", "## Sources", ""] + [f"- [{i}] {by[i]['ref']}" for i in c["cited"]]
             if c.get("objections"):
                 L += ["", "## Still unsupported", ""] + [f"- {o}" for o in c["objections"]]
-        elif s["mission"] == "cvn":
-            led = c.get("ledger") or []
-            L += ["## Facts", "", "| Id | Fact | Value | Period | Source | Check |", "|---|---|---|---|---|---|"]
+        elif s["mission"] == "solve":
+            led = [f for f in c.get("ledger") or [] if f.get("round")]
+            L += ["## New facts", "", "| Id | Fact | Value | Period | Source | Check |", "|---|---|---|---|---|---|"]
             L += [f"| {f['id']} | {f['fact']} | {f['value']} | {f['period']} | {f['ref']} | {'ok' if f['ok'] else 'disputed: ' + f.get('why', '')} |".replace("\n", " ") for f in led]
             if c.get("breaks"):
                 L += ["", "## Values that disagree", ""] + [f"- {x['subject']} {x['period']}: " + "; ".join(f"{v} ({', '.join(i)})" for v, i in x["values"].items()) for x in c["breaks"]]
@@ -742,7 +764,7 @@ class Flows:
             pass
         with self.cv:
             fl = [{"day": time.strftime("%Y-%m-%d", time.localtime(s["started"])), "mission": s["mission"], "status": s["status"], "rounds": s["round"],
-                   "minutes": round(((s["finished"] or time.time()) - s["started"]) / 60, 1), "score": s.get("score")} for s in self.mem.values()]
+                   "calls": s.get("calls", 0), "minutes": round(((s["finished"] or time.time()) - s["started"]) / 60, 1), "score": s.get("score")} for s in self.mem.values()]
         return {"harness": sorted(days.values(), key=lambda d: d["day"]), "flows": fl[-100:]}
 
 
@@ -754,7 +776,7 @@ def _gate(self, s, b):
             s["ctx"].setdefault("notes", []).append(note); prev = "spec"
         elif s["mission"] == "answer":
             s["ctx"]["objections"] = [f"The owner says: {note}"]; prev = "expert" if "expert" in s["done"] else prev
-        elif s["mission"] == "cvn":
+        elif s["mission"] == "solve":
             s["ctx"]["direction"] = note; prev = "lead" if "lead" in s["done"] else prev
         return prev, "sent_back", note
     return None

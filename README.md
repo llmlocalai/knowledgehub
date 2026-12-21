@@ -32,6 +32,20 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 | `scene.js`, `models.js` | The 3D scene and every model, drawn in code |
 | `app.js` | The front end: ask bar, missions, rehearsal, live runs, approvals |
 
+### Local models are the backbone
+
+Every mission runs on the Mac's own models, called by role through the harness (`bridge/kh_model.py`): specialist, worker, checker. Claude Code is the coach. It sees a ticket when the local models are stuck and answers with one rule (`bridge/kh_coach.py`, instructions in `bridge/COACH.md`). The rule must pass the same trial as a rule the Mac wrote itself.
+
+| Mission | What it leaves behind |
+|---|---|
+| Run a solution | Facts with quotes in that solution's ledger. A solution is a brief in `bridge/solutions.json` or one drafted on the Mac, never code |
+| Design a new solution | A brief on the shelf, after approval |
+| Write training rows | Rows in `rows.jsonl`. One document in ten is sealed for the exam |
+| Train and test an adapter | An adapter with a verdict. It needs 3 more right answers than the base model |
+| Learn from failures | A playbook rule with a before and after score. It needs a gain of 2 of 16 |
+
+All of it lives in `logs/hub-lab/` on the Mac. The evening run (Improve page) is off until switched on, and it approves nothing.
+
 Rehearse starts nothing. "Run on the Mac" appears when `/api/bridge/health` reports the flow runner. Missions run in `bridge/kh_flows.py` on the Mac, one JSON file per mission in `logs/hub-flows/`, so closing the page changes nothing and a restarted bridge can resume. Test the runner with no model and no Mac: `python3 bridge/test_flows.py`.
 
 ## Pages

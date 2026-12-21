@@ -18,6 +18,9 @@ fixed argv list (no shell). Parameters are validated before they reach argv.
   POST /flows             {"mission": "...", "params": {...}, "rounds": 2, "extra": []}
   POST /flows/<id>/signal {"signal": "approve|send_back|pause|resume|stop", "note": "..."}
   GET  /runs, /runs/<id>  harness runs: which wait for approval, the spec, the result
+  GET  /lab               solutions, tuning rows, playbook, coach tickets
+  GET  /solutions/<id>    one solution with its fact ledger
+  POST /playbook          {"id": "r1", "on": false}   POST /autopilot {"on": true, "hour": 21}   POST /coach {"flow": "...", "note": "..."}
   GET  /scores            harness and mission results over time
   POST /search            {"mode": "kb"|"claims", "collection": "DOD-FM", "query": "..."} (read-only)
 """
@@ -30,6 +33,7 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_flows  # noqa: E402
+import kh_lab  # noqa: E402
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 BANK = AI / "knowledge-bank/DOD-FM-Knowledge-Bank"
@@ -153,6 +157,23 @@ def _raw_path(p):
     return rel
 
 
+LAB = AI / "logs/hub-lab"
+
+
+def _base_model() -> str:
+    try:
+        return str(json.loads((HARNESS / "contract.json").read_text())["roles"]["specialist"])
+    except Exception:
+        return ""
+
+
+def _tune_dirs(p):
+    f = str(p.get("flow", ""))
+    if not kh_flows.ID.fullmatch(f) or not (LAB / "data" / f / "train.jsonl").exists():
+        raise Bad("training starts from a tuning mission")
+    return [str(LAB / "data" / f), str(LAB / "adapters" / f)]
+
+
 USA_FYS = [a for fy in range(2008, 2021) for a in ("--fy", str(fy))]
 
 ACTIONS = {
@@ -165,6 +186,8 @@ ACTIONS = {
     "eval.quiz": lambda p: ([PY, str(AGENT / "nightly/agent_quiz.py"), "--write"], AGENT),
     "harness.ask": lambda p: ([PY, str(HARNESS / "ask2script.py"), "--ask", _ask(p)], HARNESS),
     "harness.approve": lambda p: ([PY, str(HARNESS / "ask2script.py"), "--run", _run_id(p), "--approve"], HARNESS),
+    "train.adapter": lambda p: ([PY, str(Path(__file__).resolve().parent / "kh_tune.py"), "train", *_tune_dirs(p), _base_model(), str(max(50, min(3000, int(p.get("iters", 600)))))], AI),
+    "train.exam": lambda p: ([PY, str(Path(__file__).resolve().parent / "kh_tune.py"), "exam", *_tune_dirs(p), _base_model()], AI),
     # internal (run in a thread, logged like the others)
     "raw.audit": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "raw_inventory.py"), *(["--full"] if p.get("full") else [])], AI),
     "raw.inventory": "internal",
@@ -392,13 +415,14 @@ def model(role: str, messages: list) -> dict:
         return {"error": "the model helper failed"}
 
 
-FLOWS: "kh_flows.Flows" = None  # type: ignore[assignment]
+FLOWS: "kh_lab.Lab" = None  # type: ignore[assignment]
 
 
 def load_flows() -> None:
     global FLOWS
-    FLOWS = kh_flows.Flows(AI / "logs/hub-flows", Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace")), HARNESS / "runs/runs.jsonl",
-                           start_job, job_view, cancel_job, search, model, sources, inventory)
+    FLOWS = kh_lab.Lab(AI / "logs/hub-flows", Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace")), HARNESS / "runs/runs.jsonl",
+                           start_job, job_view, cancel_job, search, model, sources, inventory,
+                       home=LAB, builtin=Path(__file__).resolve().parent / "solutions.json", base_model=_base_model())
 
 
 class H(BaseHTTPRequestHandler):
@@ -445,6 +469,12 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {"flows": FLOWS.list()})
             if p == "runs":
                 return self._send(200, {"runs": FLOWS.runs()})
+            if p == "lab":
+                return self._send(200, FLOWS.lab())
+            m = re.fullmatch(r"solutions/([a-z0-9][a-z0-9-]{1,40})", p)
+            if m:
+                v = FLOWS.solution(m.group(1))
+                return self._send(200, v) if v else self._send(404, {"error": "no such solution"})
             if p == "scores":
                 return self._send(200, FLOWS.scores())
             m = re.fullmatch(r"flows/(\d{8}-\d{6}-[a-f0-9]{6})", p)
@@ -476,7 +506,7 @@ class H(BaseHTTPRequestHandler):
         route = self.path.strip("/")
         sig = re.fullmatch(r"flows/(\d{8}-\d{6}-[a-f0-9]{6})/signal", route)
         stop = re.fullmatch(r"jobs/([a-z0-9-]{4,40})/cancel", route)
-        if route not in ("jobs", "search", "flows") and not sig and not stop:
+        if route not in ("jobs", "search", "flows", "playbook", "autopilot", "coach") and not sig and not stop:
             return self._send(404, {"error": "not found"})
         try:
             n = int(self.headers.get("Content-Length", "0"))
@@ -487,6 +517,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, search(body))
             if route == "flows":
                 return self._send(200, FLOWS.start(body))
+            if route in ("playbook", "autopilot", "coach"):
+                return self._send(200, {"playbook": FLOWS.retire, "autopilot": FLOWS.set_autopilot, "coach": FLOWS.open_ticket}[route](body))
             if sig:
                 return self._send(200, FLOWS.signal(sig.group(1), body))
             if stop:

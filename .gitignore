@@ -8,3 +8,4 @@ next-env.d.ts
 __pycache__/
 *.pyc
 bridge/bridge.env
+.DS_Store

@@ -30,7 +30,7 @@ put("apps/agent-server/tools/knowledge_base.py", '''
         return {"results": [{"source": "01-Regulations/Treasury-CARS/a.pdf", "chunk": h, "text": f"The CVN 79 end cost for fiscal year 20{h} was $1,2{h} million in the shipbuilding request."}]}
 ''')
 put("apps/agent-server/tools/recall_claims.py", "async def recall_claims(q, k=8):\n    return {'claims': [{'id': 7, 'claim': 'Expired funds stay open for adjustments for five years.', 'source': 'fmr'}]}\n")
-put("apps/harness/contract.json", "{}"); put("apps/harness/h/__init__.py", "")
+put("apps/harness/contract.json", json.dumps({"roles": {"specialist": "stub/9b"}})); put("apps/harness/h/__init__.py", "")
 put("apps/harness/h/llm.py", '''
     import json, os, re
     CALLS = []
@@ -50,6 +50,21 @@ put("apps/harness/h/llm.py", '''
             return json.dumps({"facts": f})
         if "check an answer" in s:
             return json.dumps({"objections": [] if "FIXED" in u else ["The five year statement needs a source"]})
+        if "turn a request into a brief" in s:
+            return json.dumps({"id": "../../x", "name": "Columbia class cost", "goal": "Find what the Columbia class submarine has cost by fiscal year.", "measures": ["end cost"] + (["cost cap"] if "sent the last brief back" in u else []), "seeds": ["Columbia class end cost"]})
+        if "write study questions" in s:
+            r = []
+            for p, t in re.findall(r"\\[(P\\d+)\\] \\S+\\n(.+)", u):
+                v = re.search(r"\\$[\\d,]+ million", t).group(0); y = re.search(r"year (\\d+)", t).group(1)
+                r += [{"passage": p, "question": f"What was the CVN 79 end cost in fiscal year {y}?", "answer": f"It was {v}.", "quote": t, "key": v}, {"passage": p, "question": "What does the passage say about cost in general?", "answer": v, "quote": t, "key": v}]
+            return json.dumps({"rows": r})
+        if "review exam questions" in s:
+            return json.dumps({"disputed": []})
+        if "one short rule" in s:
+            return json.dumps({"for": "expert", "rule": "Always GOODRULE state the amount with its unit." if "did not help:\\n- expert" in u else "Write politely and with great care always.", "why": "missing amounts"})
+        if "Answer from the passages" in s:
+            v = " or ".join(re.findall(r"\\$[\\d,]+ million", u.split("Passages:")[1]))
+            return f"It was {v} [P1]." if "GOODRULE" in s else "It cost a lot [P1]."
         if "check facts" in s:
             return json.dumps({"disputed": [{"id": "F1", "why": "weak"}]})
         return "FIXED Funds stay open for five years [P2]." if "A checker objected" in u else "Funds stay open for five years [P1] [P99]."
@@ -77,7 +92,7 @@ put("apps/harness/ask2script.py", '''
     print(json.dumps({"run": d.name, "status": st, "reason": ""}, indent=1))
 ''')
 (T / "workspace").mkdir()
-ENV = {**os.environ, "KH_AI_DATA": str(T), "KH_BRIDGE_TOKEN": TOKEN, "KH_BRIDGE_PORT": str(PORT), "HARNESS_WORKSPACE": str(T / "workspace")}
+ENV = {**os.environ, "PYTHONPATH": str(T / "site"), "KH_AI_DATA": str(T), "KH_BRIDGE_TOKEN": TOKEN, "KH_BRIDGE_PORT": str(PORT), "HARNESS_WORKSPACE": str(T / "workspace")}
 
 
 def boot():
@@ -114,13 +129,14 @@ def ok(name, cond, extra=""):
 
 
 P = boot()
+import atexit; atexit.register(lambda: P.poll() is None and P.kill())
 if "--serve" in sys.argv:            # keep the stand-in up, to look at the front end in live mode
     print("stand-in bridge on", PORT, flush=True); P.wait(); sys.exit()
 ok("wrong token is refused", call("flows", token="x" * 32).get("code") == 401)
 ok("unknown mission is refused", call("flows", {"mission": "rm -rf"}).get("code") == 400)
-ok("tuning is refused until it is built", "cannot run" in call("flows", {"mission": "tune", "params": {"ask": "train the thing now"}})["error"])
+ok("a solution must exist", "pick a solution" in call("flows", {"mission": "solve", "params": {"solution": "nope"}})["error"])
 ok("manual source is refused", "by hand" in call("flows", {"mission": "source", "params": {"source": "hand"}})["error"])
-ok("an unbuilt plug-in is refused", "not built" in call("flows", {"mission": "cvn", "params": {"ask": "find the cost"}, "extra": [{"id": "s6", "after": "worker", "kind": "sam"}]})["error"])
+ok("an unbuilt plug-in is refused", "not built" in call("flows", {"mission": "solve", "params": {"solution": "weapon-cost-cvn79"}, "extra": [{"id": "s6", "after": "worker", "kind": "sam"}]})["error"])
 
 f = call("flows", {"mission": "script", "params": {"ask": "Write a script that counts the pages in every PDF"}})["id"]
 v = until(f, "waiting"); ok("script stops for approval with the spec", v["at"] == "approve" and "# Spec" in v["gate"]["body"])
@@ -146,7 +162,7 @@ v = until(f, "done", "failed"); ok("a weak answer goes back once, then passes", 
 f = call("flows", {"mission": "answer", "rounds": 1, "params": {"ask": "How long do expired funds stay open?"}})["id"]
 v = until(f, "done", "failed"); ok("at the round limit the report says what is unsupported", "Still unsupported" in v["result"] and "P99" in v["result"])
 
-f = call("flows", {"mission": "cvn", "rounds": 6, "params": {"ask": "Find what CVN 79 has cost by fiscal year"}, "extra": [{"id": "s7", "after": "checker", "kind": "second"}]})["id"]
+f = call("flows", {"mission": "solve", "rounds": 6, "params": {"solution": "weapon-cost-cvn79"}, "extra": [{"id": "s7", "after": "checker", "kind": "second"}]})["id"]
 v = until(f, "waiting", "failed"); ok("the evidence loop ends when a round adds nothing", v["status"] == "waiting" and v["round"] == 3 and v["score"]["new"] == 0, f"{v['round']} {v.get('score')} {v['why']}")
 ok("an invented quote is dropped", all("Invented" not in x["fact"] for x in v["ledger"]) and any("1 dropped" in e["text"] for e in v["events"]))
 ok("values that disagree are listed", v["score"]["breaks"] == 1)
@@ -167,5 +183,51 @@ until(f, "waiting"); P.send_signal(signal.SIGTERM); P.wait(5); P = boot()
 v = call(f"flows/{f}"); ok("a mission survives a bridge restart", v["status"] == "interrupted" and v["at"] == "approve")
 call(f"flows/{f}/signal", {"signal": "resume"}); until(f, "waiting"); call(f"flows/{f}/signal", {"signal": "approve"}); ok("and finishes after resume", until(f, "done", "failed")["status"] == "done")
 j = call("jobs", {"action": "eval.quiz"})["id"]; time.sleep(.3); ok("a single job can be cancelled", call(f"jobs/{j}/cancel", {})["cancelled"]); time.sleep(.5); ok("and says so", call(f"jobs/{j}")["status"] == "cancelled")
+# ---- many solutions
+v = call("lab"); ok("the shelf holds more than one program", len(v["solutions"]) >= 6 and len({x["family"] for x in v["solutions"]}) >= 5)
+ok("accepted facts stay with the solution", next(x for x in v["solutions"] if x["id"] == "weapon-cost-cvn79")["facts"] >= 2)
+n0 = next(x for x in v["solutions"] if x["id"] == "weapon-cost-cvn79")["facts"]
+f = call("flows", {"mission": "solve", "rounds": 1, "params": {"solution": "weapon-cost-cvn79"}})["id"]; v = until(f, "waiting", "failed"); ok("the next run starts from them", any(f"Starting from {n0} accepted" in e["text"] for e in v["events"]), v["why"]); call(f"flows/{f}/signal", {"signal": "stop"})
+f = call("flows", {"mission": "design", "params": {"ask": "Track what the Columbia class submarine costs"}})["id"]; v = until(f, "waiting", "failed"); ok("plain words become a brief", "Columbia class cost" in v["gate"]["body"], v["why"])
+call(f"flows/{f}/signal", {"signal": "send_back", "note": "Add the cost cap"}); time.sleep(.5); v = until(f, "waiting"); ok("and can be corrected", "cost cap" in v["gate"]["body"])
+call(f"flows/{f}/signal", {"signal": "approve"}); until(f, "done"); v = call("solutions/columbia-class-cost"); ok("the new solution is on the shelf under a safe name", v.get("name") == "Columbia class cost" and not (T / "logs/hub-lab/x.json").exists())
+# ---- rows, exam, tuning
+ok("improving needs a test first", "sealed exam" in until(call("flows", {"mission": "improve"})["id"], "failed")["why"])
+f = call("flows", {"mission": "teach", "rounds": 3, "params": {"ask": "CVN 79 cost"}})["id"]; v = until(f, "waiting", "failed"); ok("rows come from the library", v["score"]["facts"] >= 2 and "What does the passage" not in v["gate"]["body"], v["why"])
+call(f"flows/{f}/signal", {"signal": "approve"}); until(f, "done"); ok("rows are kept", sum(call("lab")["tuning"]["counts"].values()) >= 2)
+v = until(call("flows", {"mission": "tune"})["id"], "failed", "waiting"); ok("training refuses a thin set", "not enough rows" in v["why"])
+LAB = T / "logs/hub-lab"
+with open(LAB / "rows.jsonl", "a") as h:
+    for i in range(260):
+        k = "exam" if i < 20 else "valid" if i < 30 else "train"
+        h.write(json.dumps({"question": f"What was the program {i} end cost for the hull?", "answer": f"It was $1,{i + 100} million.", "quote": f"The program {i} end cost was $1,{i + 100} million that year.", "key": f"$1,{i + 100} million", "ref": f"{k}-{i}.pdf::1", "set": k, "topic": "seeded"}) + "\n")
+put("site/mlx_lm/__init__.py", """
+    from pathlib import Path
+    class Tok:
+        def apply_chat_template(self, m, **k): return m[-1]["content"]
+    def load(model, adapter_path=None): return (adapter_path, Tok())
+    def generate(m, tok, prompt, max_tokens=0, verbose=False):
+        import re
+        i = re.search(r"program (\\d+)", prompt); return f"It was $1,{int(i.group(1)) + 100} million." if m and i else "I do not know."
+""")
+put("site/mlx_lm/__main__.py", """
+    import sys; from pathlib import Path
+    a = sys.argv; Path(a[a.index("--adapter-path") + 1], "adapters.safetensors").write_text("x"); print("Iter 50: loss 1.0")
+""")
+f = call("flows", {"mission": "tune", "params": {"iters": 60}})["id"]; v = until(f, "waiting", "failed"); ok("training waits for the owner", "Sealed exam" in v["gate"]["body"], v["why"]); call(f"flows/{f}/signal", {"signal": "approve"}); v = until(f, "done", "failed")
+ok("an adapter is judged by the sealed exam", v["status"] == "done" and call("lab")["tuning"]["adapters"][-1]["verdict"] == "won", v["why"])
+tr = (LAB / "data" / f / "train.jsonl").read_text(); ok("no exam question reaches training", "program 5 end" not in tr and "program 100 end" in tr)
+ok("training cannot start outside a mission", call("jobs", {"action": "train.adapter", "params": {"flow": "../../etc"}}).get("code") == 400)
+# ---- learning from failure
+f = call("flows", {"mission": "improve", "rounds": 3})["id"]; v = until(f, "waiting", "failed"); ok("a useless rule fails its trial and a better one passes", v["round"] == 2 and "GOODRULE" in v["gate"]["body"], f"{v['round']} {v['why']}")
+call(f"flows/{f}/signal", {"signal": "approve"}); until(f, "done"); v = call("lab")["playbook"]; ok("the playbook grows by one version", v["version"] == 1 and v["rules"][0]["after"] > v["rules"][0]["before"] and len(v["tried"]) == 1)
+ok("a rule can be switched off", call("playbook", {"id": "r1", "on": False})["rules"][0]["on"] is False)
+f = call("flows", {"mission": "improve", "rounds": 1})["id"]; v = until(f, "waiting", "done", "failed")
+if v["status"] == "waiting": call(f"flows/{f}/signal", {"signal": "stop"})
+tk = call("coach", {"flow": f, "note": "Stuck on amounts"})["id"]; ok("the coach gets a ticket", call("lab")["tickets"][0]["status"] == "open")
+ok("an unanswered ticket cannot be tried", "no answer yet" in call("flows", {"mission": "improve", "params": {"ticket": tk}})["error"])
+subprocess.run([sys.executable, str(HERE / "kh_coach.py"), "reply", tk, "--for", "expert", "--rule", "GOODRULE: copy the amount with its unit into the answer.", "--why", "x"], env=ENV, check=True, stdout=subprocess.DEVNULL)
+f = call("flows", {"mission": "improve", "params": {"ticket": tk}})["id"]; v = until(f, "waiting", "failed"); ok("the coach's rule must pass the same trial", "the coach" in v["gate"]["body"], v["why"]); call(f"flows/{f}/signal", {"signal": "approve"}); until(f, "done"); ok("then the ticket closes", call("lab")["tickets"][0]["status"] == "used")
+ok("autopilot is off until switched on", call("lab")["autopilot"]["on"] is False and call("autopilot", {"on": True, "hour": 20})["hour"] == 20)
 s = call("scores"); ok("the scoreboard counts runs and missions", s["harness"][0]["runs"] >= 5 and len(s["flows"]) >= 8)
 P.send_signal(signal.SIGTERM); print(f"{N} of {N} pass")

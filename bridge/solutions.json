@@ -1,0 +1,203 @@
+[
+ {
+  "id": "weapon-cost-cvn79",
+  "name": "CVN 79 cost capture",
+  "family": "Weapon system cost",
+  "goal": "Find what CVN 79, the John F. Kennedy, has cost and what was requested and appropriated for it, by fiscal year.",
+  "entities": [
+   "CVN 79",
+   "John F. Kennedy",
+   "CVN 78 class",
+   "Ford class"
+  ],
+  "measures": [
+   "end cost",
+   "advance procurement",
+   "full funding request",
+   "appropriated amount",
+   "cost to complete",
+   "cost cap",
+   "program acquisition unit cost"
+  ],
+  "sources": [
+   "SCN budget justification",
+   "Selected Acquisition Report",
+   "GAO weapon assessment",
+   "CRS Ford class report"
+  ],
+  "rules": [
+   "Say whether an amount is requested, appropriated or an estimate.",
+   "Say whether dollars are then-year or constant."
+  ],
+  "seeds": [
+   "CVN 79 end cost shipbuilding and conversion",
+   "John F. Kennedy carrier procurement cost cap"
+  ]
+ },
+ {
+  "id": "weapon-cost-f35",
+  "name": "F-35 cost capture",
+  "family": "Weapon system cost",
+  "goal": "Find F-35 procurement, RDT&E and sustainment cost by fiscal year and variant.",
+  "entities": [
+   "F-35",
+   "Joint Strike Fighter",
+   "F-35A",
+   "F-35B",
+   "F-35C",
+   "F135"
+  ],
+  "measures": [
+   "procurement quantity",
+   "flyaway unit cost",
+   "RDT&E request",
+   "operating and support cost",
+   "program acquisition unit cost",
+   "average procurement unit cost"
+  ],
+  "sources": [
+   "Aircraft procurement budget justification",
+   "Selected Acquisition Report",
+   "GAO F-35 report",
+   "CRS F-35 report"
+  ],
+  "rules": [
+   "Name the variant for every amount.",
+   "Say whether dollars are then-year or constant."
+  ],
+  "seeds": [
+   "F-35 average procurement unit cost",
+   "F-35 operating and support cost estimate"
+  ]
+ },
+ {
+  "id": "fmr-rule-authority",
+  "name": "Where an FMR rule comes from",
+  "family": "Policy research",
+  "goal": "For one FMR chapter at a time, find the statute, OMB circular or Treasury guidance that each rule cites.",
+  "entities": [
+   "DoD Financial Management Regulation",
+   "DoD 7000.14-R"
+  ],
+  "measures": [
+   "rule",
+   "authority cited",
+   "statute section",
+   "OMB circular",
+   "Treasury TFM section"
+  ],
+  "sources": [
+   "DoD FMR",
+   "United States Code",
+   "OMB Circular A-11",
+   "OMB Circular A-136",
+   "Treasury Financial Manual"
+  ],
+  "rules": [
+   "Quote the authority the paragraph itself cites.",
+   "A missing citation does not prove there is no authority. Say only that none is cited."
+  ],
+  "seeds": [
+   "FMR paragraph authority statute requires",
+   "expired appropriations 31 U.S.C. 1553"
+  ]
+ },
+ {
+  "id": "audit-weakness-evidence",
+  "name": "Audit weakness evidence",
+  "family": "Audit remediation",
+  "goal": "For each DoD material weakness, find what the auditor reported, the cause given, the corrective action and its target date.",
+  "entities": [
+   "material weakness",
+   "DoD agency-wide financial statements",
+   "DoD OIG"
+  ],
+  "measures": [
+   "weakness",
+   "condition",
+   "cause",
+   "effect",
+   "corrective action",
+   "target date",
+   "component"
+  ],
+  "sources": [
+   "DoD OIG audit report",
+   "DoD Agency Financial Report",
+   "FIAR report",
+   "GAO financial management report"
+  ],
+  "rules": [
+   "Name the fiscal year of the audit.",
+   "Keep the auditor's finding apart from management's response."
+  ],
+  "seeds": [
+   "material weakness fund balance with Treasury condition cause",
+   "corrective action plan target date material weakness"
+  ]
+ },
+ {
+  "id": "funds-lifecycle",
+  "name": "Life of an appropriation",
+  "family": "Budget execution",
+  "goal": "Trace the rules, accounts and reports that apply to an appropriation from apportionment to cancellation.",
+  "entities": [
+   "appropriation",
+   "Treasury account symbol",
+   "apportionment",
+   "allotment"
+  ],
+  "measures": [
+   "stage",
+   "rule",
+   "period in years",
+   "USSGL account",
+   "report or edit check",
+   "statute section"
+  ],
+  "sources": [
+   "31 U.S.C.",
+   "OMB Circular A-11",
+   "USSGL",
+   "DoD FMR Volume 3",
+   "GTAS guidance"
+  ],
+  "rules": [
+   "Give the USSGL account number as printed.",
+   "Give the statute section with each legal limit."
+  ],
+  "seeds": [
+   "USSGL budgetary accounts apportionment allotment",
+   "canceled appropriation closing account five years"
+  ]
+ },
+ {
+  "id": "gao-open-recommendations",
+  "name": "GAO recommendations tracker",
+  "family": "Oversight",
+  "goal": "Find GAO recommendations to DoD financial management and acquisition offices, what they ask for and their reported status.",
+  "entities": [
+   "GAO",
+   "Department of Defense"
+  ],
+  "measures": [
+   "report number",
+   "recommendation",
+   "office addressed",
+   "status",
+   "agency response"
+  ],
+  "sources": [
+   "GAO report",
+   "GAO priority recommendations letter"
+  ],
+  "rules": [
+   "Give the GAO report number for each recommendation.",
+   "Give the date the status was reported."
+  ],
+  "seeds": [
+   "GAO recommends the Secretary of Defense should ensure Comptroller",
+   "GAO priority open recommendations Department of Defense"
+  ]
+ }
+]
