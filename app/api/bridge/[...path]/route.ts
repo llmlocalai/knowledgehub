@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 // Search runs embeddings + pgvector + rerank on the Mac and can take over a minute.
 export const maxDuration = 120;
 
-const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^sources$/, /^logs$/, /^logs\/[a-z0-9-]{2,40}$/, /^downloads$/, /^models$/, /^search$/];
+const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^raw-inventory$/, /^sources$/, /^logs$/, /^logs\/[a-z0-9-]{2,40}$/, /^downloads$/, /^models$/, /^search$/];
 const POST_OK = [/^jobs$/, /^search$/];
 
 async function forward(req: NextRequest, path: string[]) {

@@ -47,7 +47,7 @@ export default function Search() {
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
       <PageHeader
-        index="06"
+        index="07"
         section="AI / Search"
         title="Ask the bank."
         accent="Get the source."

@@ -1,0 +1,1551 @@
+{
+  "generated": "2026-12-21T15:15:38",
+  "root": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw",
+  "full_hash": true,
+  "seconds": 16,
+  "domains": [
+    {
+      "id": "01-Regulations",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations",
+      "files": 1007,
+      "bytes": 649793513,
+      "newest": 1797865519,
+      "types": { ".pdf": 625, ".xlsx": 292, ".docx": 45, ".md": 29, ".doc": 16 },
+      "years": { "2026": { "files": 2, "bytes": 84519 }, "2027": { "files": 2, "bytes": 86849 } },
+      "name_years": {
+        "2000": { "files": 4, "bytes": 36982 },
+        "2020": { "files": 47, "bytes": 27806322 },
+        "2021": { "files": 129, "bytes": 72515054 },
+        "2022": { "files": 136, "bytes": 84388259 },
+        "2023": { "files": 108, "bytes": 78446069 },
+        "2024": { "files": 81, "bytes": 67010696 },
+        "2025": { "files": 90, "bytes": 63186432 },
+        "2026": { "files": 100, "bytes": 66832860 },
+        "2027": { "files": 74, "bytes": 69977128 },
+        "2028": { "files": 34, "bytes": 36752788 }
+      },
+      "folders": [
+        { "path": "Treasury-USSGL-TFM", "files": 979, "bytes": 639660216 },
+        { "path": "Treasury-CARS", "files": 12, "bytes": 8690387 },
+        { "path": "Treasury-GTAS", "files": 16, "bytes": 1442910 }
+      ],
+      "subfolders": [
+        { "path": "Treasury-USSGL-TFM/USSGL-Supplement", "files": 833, "bytes": 568076329 },
+        { "path": "Treasury-USSGL-TFM/USSGL-Implementation", "files": 125, "bytes": 71353915 },
+        { "path": "Treasury-GTAS/1073", "files": 1, "bytes": 623455 },
+        { "path": "Treasury-GTAS/files", "files": 7, "bytes": 616817 },
+        { "path": "Treasury-USSGL-TFM/TFM-Volume-II", "files": 14, "bytes": 137346 },
+        { "path": "Treasury-GTAS/2026-08", "files": 2, "bytes": 86849 },
+        { "path": "Treasury-USSGL-TFM/TFM-Volume-III", "files": 5, "bytes": 70107 },
+        { "path": "Treasury-USSGL-TFM/TFM-Volume-IV", "files": 2, "bytes": 22519 },
+        { "path": "Treasury-CARS/Pages", "files": 3, "bytes": 20199 },
+        { "path": "Treasury-GTAS/Pages", "files": 5, "bytes": 18136 }
+      ],
+      "largest": [
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/part1-2021-combined-december_2026-12-19.pdf",
+          "bytes": 30679989
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/part1-2023-combined_2026-12-19.pdf",
+          "bytes": 18023040
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/part2-2024-combined_2026-12-19.pdf",
+          "bytes": 17413422
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/part2-2023-combined-september_2026-12-19.pdf",
+          "bytes": 15634160
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/Part-2/USSGL-p2-combined-2028_2026-12-19.pdf",
+          "bytes": 15543389
+        }
+      ],
+      "integrity": {
+        "zero_byte": [],
+        "zero_byte_count": 0,
+        "truncated": [
+          {
+            "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/part2-2021-combined-march_2026-12-19.pdf",
+            "bytes": 2752512
+          }
+        ],
+        "truncated_count": 1,
+        "partial": []
+      },
+      "support": { "files": 0, "bytes": 0 },
+      "ledger": {
+        "entries": 927,
+        "verified": 745,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 6,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 0,
+        "overwritten_paths": 86,
+        "overwritten_versions": 90,
+        "overwritten_examples": [
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/20-21_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/24-04_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/24-06_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec1-chrtacct-2021_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec1-chrtacct-2022_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec1-cover-2021_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec1-cover-2022_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec2-acctdef-2021_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec2-acctdef-2022_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec2-cover-2022_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-cover-2021_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-cover-2022_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-taccounts-2021_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-taccounts-2022_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-transactions-2021_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-transactions-2022_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-transcat-2021_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-transcat-2022_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-translist-2021_2026-12-19.pdf",
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/01-Regulations/Treasury-USSGL-TFM/USSGL-Supplement/_Archive/files/sec3-translist-2022_2026-12-19.pdf"
+        ],
+        "overwritten_entries": 176,
+        "overwritten_recovered": 176,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": [
+        {
+          "id": "cars-guides",
+          "title": "CARS job aids and user guides (Account Statement, ALC, TAS/BETC listing, CTA, Classifications, new user, CAIA onboarding)",
+          "health": "degraded",
+          "last_run": "2026-12-20T00:05:27.174435+00:00",
+          "total_files": 9
+        },
+        {
+          "id": "cars-pages",
+          "title": "CARS module and accounting guidance pages",
+          "health": "ok",
+          "last_run": "2026-12-19T22:19:32.608486+00:00",
+          "total_files": 3
+        },
+        {
+          "id": "cars-reference",
+          "title": "CARS (Central Accounting Reporting System) guides and reference",
+          "health": "quiet",
+          "last_run": "2026-12-19T22:19:28.419902+00:00",
+          "total_files": 0
+        },
+        {
+          "id": "gtas-bulk-file-format",
+          "title": "GTAS bulk file format, forms, glossary, intragovernmental reports (pages and files)",
+          "health": "ok",
+          "last_run": "2026-12-19T22:19:27.676252+00:00",
+          "total_files": 5
+        },
+        {
+          "id": "gtas-reference",
+          "title": "GTAS reference files: validations reports, templates, AID/TP FR entities, status report",
+          "health": "ok",
+          "last_run": "2026-12-19T22:19:22.054512+00:00",
+          "total_files": 11
+        },
+        {
+          "id": "treasury-tfm-volume2",
+          "title": "Treasury Financial Manual, Volume II",
+          "health": "ok",
+          "last_run": "2026-12-20T00:38:55.570207+00:00",
+          "total_files": 14
+        },
+        {
+          "id": "treasury-tfm-volume3",
+          "title": "Treasury Financial Manual, Volume III",
+          "health": "ok",
+          "last_run": "2026-12-20T00:52:25.277917+00:00",
+          "total_files": 5
+        },
+        {
+          "id": "treasury-tfm-volume4",
+          "title": "Treasury Financial Manual, Volume IV",
+          "health": "ok",
+          "last_run": "2026-12-20T01:06:04.183916+00:00",
+          "total_files": 2
+        },
+        {
+          "id": "ussgl-archives",
+          "title": "USSGL TFM archives (prior releases since 2020)",
+          "health": "ok",
+          "last_run": "2026-12-19T22:44:55.771081+00:00",
+          "total_files": 684
+        },
+        {
+          "id": "ussgl-implementation-guidance",
+          "title": "USSGL implementation guidance, scenarios and summary of changes",
+          "health": "ok",
+          "last_run": "2026-12-19T22:23:03.659861+00:00",
+          "total_files": 126
+        },
+        {
+          "id": "ussgl-supplement-part1",
+          "title": "USSGL TFM Supplement Part 1 (current reporting year): Sections I-VII",
+          "health": "ok",
+          "last_run": "2026-12-19T22:05:38.954370+00:00",
+          "total_files": 34
+        },
+        {
+          "id": "ussgl-supplement-part2",
+          "title": "USSGL TFM Supplement Part 2 (next reporting year)",
+          "health": "ok",
+          "last_run": "2026-12-19T22:07:02.158962+00:00",
+          "total_files": 34
+        }
+      ]
+    },
+    {
+      "id": "02-DoD-Guidance",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/02-DoD-Guidance",
+      "files": 79,
+      "bytes": 104808689,
+      "newest": 1797719271,
+      "types": { ".xlsx": 48, ".pdf": 27, ".docx": 4 },
+      "years": {
+        "2013": { "files": 1, "bytes": 1124041 },
+        "2014": { "files": 1, "bytes": 281498 },
+        "2015": { "files": 2, "bytes": 1705561 },
+        "2016": { "files": 2, "bytes": 1672213 },
+        "2018": { "files": 1, "bytes": 1336993 },
+        "2019": { "files": 4, "bytes": 5665568 },
+        "2020": { "files": 4, "bytes": 6912655 },
+        "2021": { "files": 4, "bytes": 7421274 },
+        "2022": { "files": 4, "bytes": 6596075 },
+        "2023": { "files": 4, "bytes": 5869495 },
+        "2024": { "files": 4, "bytes": 6994703 },
+        "2025": { "files": 4, "bytes": 3241812 },
+        "2026": { "files": 4, "bytes": 3201759 },
+        "2027": { "files": 4, "bytes": 3109819 }
+      },
+      "name_years": {
+        "2007": { "files": 1, "bytes": 168722 },
+        "2013": { "files": 2, "bytes": 1752581 },
+        "2014": { "files": 2, "bytes": 1299257 },
+        "2015": { "files": 2, "bytes": 1705561 },
+        "2016": { "files": 2, "bytes": 1672213 },
+        "2018": { "files": 2, "bytes": 4570767 },
+        "2019": { "files": 4, "bytes": 5665568 },
+        "2020": { "files": 4, "bytes": 6912655 },
+        "2021": { "files": 4, "bytes": 7421274 },
+        "2022": { "files": 4, "bytes": 6596075 },
+        "2023": { "files": 5, "bytes": 8301694 },
+        "2024": { "files": 4, "bytes": 6994703 },
+        "2025": { "files": 4, "bytes": 3241812 },
+        "2026": { "files": 4, "bytes": 3201759 },
+        "2027": { "files": 4, "bytes": 3109819 }
+      },
+      "folders": [{ "path": "SFIS-DoD-Standard-COA", "files": 79, "bytes": 104808689 }],
+      "subfolders": [],
+      "largest": [
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/02-DoD-Guidance/SFIS-DoD-Standard-COA/Implementation_Plan_Template.xlsx",
+          "bytes": 16922513
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/02-DoD-Guidance/SFIS-DoD-Standard-COA/FY2021_DoD_COA_SFIS_Attribute_Alignment_File.xlsx",
+          "bytes": 5478885
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/02-DoD-Guidance/SFIS-DoD-Standard-COA/FY2020_DoD_COA_SFIS_Attribute_Alignment_File.xlsx",
+          "bytes": 5104121
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/02-DoD-Guidance/SFIS-DoD-Standard-COA/FY2024_DoD_COA_SFIS_Attribute_Alignment_File.xlsx",
+          "bytes": 4957322
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/02-DoD-Guidance/SFIS-DoD-Standard-COA/Coordination_of_Standard_Nomenclature_for_BLIs_USC_4-26-22.pdf",
+          "bytes": 4953147
+        }
+      ],
+      "integrity": { "zero_byte": [], "zero_byte_count": 0, "truncated": [], "truncated_count": 0, "partial": [] },
+      "support": { "files": 0, "bytes": 0 },
+      "ledger": {
+        "entries": 0,
+        "verified": 0,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 0,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 0,
+        "overwritten_paths": 0,
+        "overwritten_versions": 0,
+        "overwritten_examples": [],
+        "overwritten_entries": 0,
+        "overwritten_recovered": 0,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": [
+        {
+          "id": "dod-sfis-standard-coa",
+          "title": "SFIS: DoD USSGL Transaction Library, DoD Standard Chart of Accounts, tie-points, attribute alignment, SLOA, DCFO memos",
+          "health": "needs_review",
+          "last_run": "2026-12-19T22:19:03.052940+00:00",
+          "total_files": 0
+        }
+      ]
+    },
+    {
+      "id": "04-Reference-Data",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data",
+      "files": 52,
+      "bytes": 80233053214,
+      "newest": 1797866123,
+      "types": { ".zip": 45, ".json": 2, ".csv": 1, ".jsonl": 1, ".log": 1, ".pdf": 1 },
+      "years": {
+        "2007": { "files": 2, "bytes": 440103244 },
+        "2008": { "files": 2, "bytes": 462533321 },
+        "2009": { "files": 2, "bytes": 446301341 },
+        "2010": { "files": 2, "bytes": 465916089 },
+        "2011": { "files": 2, "bytes": 467438010 },
+        "2012": { "files": 2, "bytes": 446701833 },
+        "2013": { "files": 2, "bytes": 419274917 },
+        "2014": { "files": 2, "bytes": 423061646 },
+        "2015": { "files": 2, "bytes": 790180449 },
+        "2016": { "files": 2, "bytes": 891841101 },
+        "2017": { "files": 6, "bytes": 905520463 },
+        "2018": { "files": 6, "bytes": 924574196 },
+        "2019": { "files": 6, "bytes": 928795006 },
+        "2020": { "files": 8, "bytes": 887124184 }
+      },
+      "name_years": {
+        "2007": { "files": 2, "bytes": 440103244 },
+        "2008": { "files": 2, "bytes": 462533321 },
+        "2009": { "files": 2, "bytes": 446301341 },
+        "2010": { "files": 2, "bytes": 465916089 },
+        "2011": { "files": 2, "bytes": 467438010 },
+        "2012": { "files": 2, "bytes": 446701833 },
+        "2013": { "files": 2, "bytes": 419274917 },
+        "2014": { "files": 2, "bytes": 423061646 },
+        "2015": { "files": 2, "bytes": 790180449 },
+        "2016": { "files": 2, "bytes": 891841101 },
+        "2017": { "files": 6, "bytes": 905520463 },
+        "2018": { "files": 6, "bytes": 924574196 },
+        "2019": { "files": 6, "bytes": 928795006 },
+        "2020": { "files": 8, "bytes": 887124184 }
+      },
+      "folders": [{ "path": "USAspending", "files": 49, "bytes": 8899475847 }, { "path": "SAM-gov", "files": 2, "bytes": 383464087 }],
+      "subfolders": [
+        { "path": "USAspending/Award-Data-Archive", "files": 28, "bytes": 8892599814 },
+        { "path": "SAM-gov/Contract-Opportunities", "files": 1, "bytes": 232808241 },
+        { "path": "SAM-gov/Entity-Extract", "files": 1, "bytes": 150655846 },
+        { "path": "USAspending/Budget-Execution-Account-Data", "files": 16, "bytes": 6765188 },
+        { "path": "USAspending/Database-Download", "files": 1, "bytes": 91031 }
+      ],
+      "largest": [
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data/USAspending/Award-Data-Archive/Contracts/FY2019_097_Contracts_Full_20261206.zip",
+          "bytes": 921838573
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data/USAspending/Award-Data-Archive/Contracts/FY2018_097_Contracts_Full_20261206.zip",
+          "bytes": 917871727
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data/USAspending/Award-Data-Archive/Contracts/FY2017_097_Contracts_Full_20261206.zip",
+          "bytes": 899263800
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data/USAspending/Award-Data-Archive/Contracts/FY2016_097_Contracts_Full_20261206.zip",
+          "bytes": 887738978
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data/USAspending/Award-Data-Archive/Contracts/FY2020_097_Contracts_Full_20261206.zip",
+          "bytes": 879417888
+        }
+      ],
+      "integrity": {
+        "zero_byte": [],
+        "zero_byte_count": 0,
+        "truncated": [],
+        "truncated_count": 0,
+        "partial": [
+          {
+            "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data/USAspending/Database-Download/usaspending-db-subset_20261206.zip.part",
+            "bytes": 70950113280,
+            "modified": 1797866123
+          }
+        ]
+      },
+      "support": { "files": 0, "bytes": 0 },
+      "ledger": {
+        "entries": 0,
+        "verified": 0,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 0,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 0,
+        "overwritten_paths": 0,
+        "overwritten_versions": 0,
+        "overwritten_examples": [],
+        "overwritten_entries": 0,
+        "overwritten_recovered": 0,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": []
+    },
+    {
+      "id": "07-Financial-Statements-and-Audit-Reports",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/07-Financial-Statements-and-Audit-Reports",
+      "files": 259,
+      "bytes": 1262705091,
+      "newest": 1797719280,
+      "types": { ".pdf": 256, ".doc": 3 },
+      "years": {
+        "2002": { "files": 12, "bytes": 24746725 },
+        "2003": { "files": 16, "bytes": 13966173 },
+        "2004": { "files": 22, "bytes": 14678075 },
+        "2005": { "files": 16, "bytes": 18295306 },
+        "2006": { "files": 15, "bytes": 22159428 },
+        "2007": { "files": 17, "bytes": 17528432 },
+        "2008": { "files": 17, "bytes": 17053484 },
+        "2009": { "files": 4, "bytes": 8662172 },
+        "2010": { "files": 4, "bytes": 14490820 },
+        "2011": { "files": 2, "bytes": 21923755 },
+        "2012": { "files": 8, "bytes": 50239121 },
+        "2013": { "files": 8, "bytes": 28798241 },
+        "2014": { "files": 7, "bytes": 26891027 },
+        "2015": { "files": 7, "bytes": 14213610 },
+        "2016": { "files": 6, "bytes": 17823361 },
+        "2017": { "files": 7, "bytes": 26980038 },
+        "2018": { "files": 19, "bytes": 98850072 },
+        "2019": { "files": 9, "bytes": 89085727 },
+        "2020": { "files": 9, "bytes": 171858399 },
+        "2021": { "files": 9, "bytes": 135107086 },
+        "2022": { "files": 9, "bytes": 105401186 },
+        "2023": { "files": 10, "bytes": 91188554 },
+        "2024": { "files": 9, "bytes": 67339743 },
+        "2025": { "files": 8, "bytes": 53030303 },
+        "2026": { "files": 9, "bytes": 112394253 }
+      },
+      "name_years": {
+        "2005": { "files": 1, "bytes": 806306 },
+        "2006": { "files": 1, "bytes": 1993168 },
+        "2007": { "files": 1, "bytes": 2787983 },
+        "2008": { "files": 2, "bytes": 5705923 },
+        "2009": { "files": 1, "bytes": 4201951 },
+        "2010": { "files": 2, "bytes": 10594540 },
+        "2011": { "files": 1, "bytes": 1766128 },
+        "2012": { "files": 1, "bytes": 5042505 },
+        "2013": { "files": 1, "bytes": 2634609 },
+        "2014": { "files": 1, "bytes": 678671 },
+        "2015": { "files": 1, "bytes": 338712 },
+        "2017": { "files": 1, "bytes": 2779056 },
+        "2018": { "files": 12, "bytes": 59074651 },
+        "2019": { "files": 2, "bytes": 4439576 },
+        "2020": { "files": 2, "bytes": 4316829 },
+        "2021": { "files": 2, "bytes": 9003183 },
+        "2022": { "files": 2, "bytes": 10656093 },
+        "2023": { "files": 2, "bytes": 12106210 },
+        "2024": { "files": 2, "bytes": 8776501 },
+        "2025": { "files": 2, "bytes": 12521224 },
+        "2026": { "files": 2, "bytes": 8830367 }
+      },
+      "folders": [{ "path": "DoD-Wide", "files": 259, "bytes": 1262705091 }],
+      "subfolders": [
+        { "path": "DoD-Wide/afr", "files": 252, "bytes": 1248502634 },
+        { "path": "DoD-Wide/citizensreport", "files": 6, "bytes": 11423401 },
+        { "path": "DoD-Wide/cfs", "files": 1, "bytes": 2779056 }
+      ],
+      "largest": [
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/07-Financial-Statements-and-Audit-Reports/DoD-Wide/afr/fy2020/DoD_FY20_Agency_Financial_Report.pdf",
+          "bytes": 82371321
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/07-Financial-Statements-and-Audit-Reports/DoD-Wide/afr/fy2021/DoD_FY21_Agency_Financial_Report.pdf",
+          "bytes": 61103694
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/07-Financial-Statements-and-Audit-Reports/DoD-Wide/afr/fy2026/DoW_FY26_Agency_Financial_Report.pdf",
+          "bytes": 49624558
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/07-Financial-Statements-and-Audit-Reports/DoD-Wide/afr/fy2022/DoD_FY22_Agency_Financial_Report.pdf",
+          "bytes": 46468420
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/07-Financial-Statements-and-Audit-Reports/DoD-Wide/afr/fy2019/DoD_FY19_Agency_Financial_Report.pdf",
+          "bytes": 41476799
+        }
+      ],
+      "integrity": { "zero_byte": [], "zero_byte_count": 0, "truncated": [], "truncated_count": 0, "partial": [] },
+      "support": { "files": 0, "bytes": 0 },
+      "ledger": {
+        "entries": 0,
+        "verified": 0,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 0,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 0,
+        "overwritten_paths": 0,
+        "overwritten_versions": 0,
+        "overwritten_examples": [],
+        "overwritten_entries": 0,
+        "overwritten_recovered": 0,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": [
+        {
+          "id": "dod-afr-all-years",
+          "title": "DoD/DoW Agency Financial Reports FY2002-FY2026, component AFRs, citizen's reports",
+          "health": "needs_review",
+          "last_run": "2026-12-19T22:18:26.474760+00:00",
+          "total_files": 0
+        }
+      ]
+    },
+    {
+      "id": "08-CRS-Congressional-Research-Service",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/08-CRS-Congressional-Research-Service",
+      "files": 6379,
+      "bytes": 4916458553,
+      "newest": 1797771453,
+      "types": { ".pdf": 6379 },
+      "years": {
+        "1996": { "files": 1, "bytes": 1058274 },
+        "2001": { "files": 2, "bytes": 2481466 },
+        "2010": { "files": 1, "bytes": 845577 },
+        "2013": { "files": 1, "bytes": 978863 },
+        "2018": { "files": 1, "bytes": 724062 },
+        "2020": { "files": 3, "bytes": 3095025 },
+        "2021": { "files": 9, "bytes": 11813841 },
+        "2022": { "files": 56, "bytes": 59817845 },
+        "2023": { "files": 59, "bytes": 59834965 },
+        "2024": { "files": 73, "bytes": 53659936 },
+        "2025": { "files": 89, "bytes": 63114569 },
+        "2026": { "files": 57, "bytes": 39264146 },
+        "2027": { "files": 45, "bytes": 34224579 },
+        "2033": { "files": 1, "bytes": 1340748 }
+      },
+      "name_years": {
+        "1980": { "files": 2, "bytes": 2268885 },
+        "1981": { "files": 1, "bytes": 442949 },
+        "1982": { "files": 1, "bytes": 1156981 },
+        "1990": { "files": 2, "bytes": 1563578 },
+        "1994": { "files": 1, "bytes": 591036 },
+        "1995": { "files": 1, "bytes": 516646 },
+        "1996": { "files": 1, "bytes": 1058274 },
+        "1998": { "files": 1, "bytes": 755659 },
+        "2000": { "files": 1, "bytes": 958209 },
+        "2001": { "files": 5, "bytes": 5447630 },
+        "2002": { "files": 3, "bytes": 1677319 },
+        "2006": { "files": 2, "bytes": 1291254 },
+        "2010": { "files": 3, "bytes": 1758252 },
+        "2011": { "files": 2, "bytes": 2176315 },
+        "2013": { "files": 1, "bytes": 978863 },
+        "2015": { "files": 3, "bytes": 4364291 },
+        "2017": { "files": 3, "bytes": 3493861 },
+        "2018": { "files": 7, "bytes": 6810946 },
+        "2019": { "files": 5, "bytes": 4048565 },
+        "2020": { "files": 7, "bytes": 8490968 },
+        "2021": { "files": 34, "bytes": 35473099 },
+        "2022": { "files": 113, "bytes": 112286823 },
+        "2023": { "files": 97, "bytes": 88814514 },
+        "2024": { "files": 119, "bytes": 85472944 },
+        "2025": { "files": 155, "bytes": 101052305 },
+        "2026": { "files": 100, "bytes": 66983655 },
+        "2027": { "files": 46, "bytes": 34750992 },
+        "2030": { "files": 4, "bytes": 2400415 },
+        "2033": { "files": 1, "bytes": 1340748 }
+      },
+      "folders": [{ "path": "All-Reports", "files": 6379, "bytes": 4916458553 }],
+      "subfolders": [],
+      "largest": [
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/08-CRS-Congressional-Research-Service/All-Reports/CRS-R48107_Selected-Tribal-Lands-in-118th-Congressional-Districts_2026-12-20.pdf",
+          "bytes": 4501497
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/08-CRS-Congressional-Research-Service/All-Reports/CRS-R46484_Understanding-Federal-Legislation-A-Section-by-Section-Guide-to-Key-Le_2026-12-20.pdf",
+          "bytes": 4320108
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/08-CRS-Congressional-Research-Service/All-Reports/CRS-IF12982_Congress-and-the-Regulation-of-Professional-Boxing-in-the-United-State_2026-12-19.pdf",
+          "bytes": 4270974
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/08-CRS-Congressional-Research-Service/All-Reports/CRS-R48979_DHS-Budget-Request-Analysis-FY2027_2026-12-19.pdf",
+          "bytes": 4249455
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/08-CRS-Congressional-Research-Service/All-Reports/CRS-R48622_Hawaii-s-Active-Volcanoes-Federal-Role-in-Research-Monitoring-and-Warn_2026-12-19.pdf",
+          "bytes": 3983544
+        }
+      ],
+      "integrity": { "zero_byte": [], "zero_byte_count": 0, "truncated": [], "truncated_count": 0, "partial": [] },
+      "support": { "files": 0, "bytes": 0 },
+      "ledger": {
+        "entries": 6380,
+        "verified": 6379,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 0,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 1,
+        "overwritten_paths": 0,
+        "overwritten_versions": 0,
+        "overwritten_examples": [],
+        "overwritten_entries": 0,
+        "overwritten_recovered": 0,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": [
+        {
+          "id": "crs-all-reports",
+          "title": "All Congressional Research Service reports (EveryCRSReport catalogue)",
+          "health": "paused",
+          "last_run": "2026-12-20T13:01:01.496453+00:00",
+          "total_files": 5600
+        }
+      ]
+    },
+    {
+      "id": "09-Statute-and-Enactment",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/09-Statute-and-Enactment",
+      "files": 1897,
+      "bytes": 2632168852,
+      "newest": 1797768135,
+      "types": { ".pdf": 1897 },
+      "years": {},
+      "name_years": {
+        "1980": { "files": 4, "bytes": 12936107 },
+        "1981": { "files": 4, "bytes": 20702605 },
+        "1982": { "files": 4, "bytes": 18559099 },
+        "1983": { "files": 3, "bytes": 13386353 },
+        "1984": { "files": 4, "bytes": 29962003 },
+        "1985": { "files": 2, "bytes": 34596162 },
+        "1986": { "files": 3, "bytes": 40326937 },
+        "1987": { "files": 1, "bytes": 42177975 },
+        "1988": { "files": 1, "bytes": 37490007 },
+        "1989": { "files": 2, "bytes": 44325536 },
+        "1990": { "files": 3, "bytes": 62078907 },
+        "1991": { "files": 3, "bytes": 71248887 },
+        "1992": { "files": 3, "bytes": 60028315 },
+        "1993": { "files": 5, "bytes": 89936165 },
+        "1994": { "files": 21, "bytes": 94965702 },
+        "1995": { "files": 21, "bytes": 102926736 },
+        "1996": { "files": 42, "bytes": 120705677 },
+        "1997": { "files": 22, "bytes": 94564844 },
+        "1998": { "files": 30, "bytes": 103917755 },
+        "1999": { "files": 31, "bytes": 35421322 },
+        "2000": { "files": 27, "bytes": 107961042 },
+        "2001": { "files": 22, "bytes": 33363759 },
+        "2002": { "files": 30, "bytes": 79592129 },
+        "2003": { "files": 39, "bytes": 32216100 },
+        "2004": { "files": 43, "bytes": 19167506 },
+        "2005": { "files": 20, "bytes": 17036938 },
+        "2006": { "files": 23, "bytes": 16351106 },
+        "2007": { "files": 25, "bytes": 16379688 },
+        "2008": { "files": 35, "bytes": 38632645 },
+        "2009": { "files": 27, "bytes": 26079927 },
+        "2010": { "files": 33, "bytes": 26855192 },
+        "2011": { "files": 34, "bytes": 26474977 },
+        "2012": { "files": 26, "bytes": 27162897 },
+        "2013": { "files": 23, "bytes": 25109443 },
+        "2014": { "files": 33, "bytes": 24564367 },
+        "2015": { "files": 17, "bytes": 13833161 },
+        "2016": { "files": 25, "bytes": 24317132 },
+        "2017": { "files": 18, "bytes": 27102862 },
+        "2018": { "files": 16, "bytes": 22511588 },
+        "2019": { "files": 19, "bytes": 29095886 },
+        "2020": { "files": 20, "bytes": 29608834 },
+        "2021": { "files": 17, "bytes": 28240556 },
+        "2022": { "files": 19, "bytes": 32736294 },
+        "2023": { "files": 13, "bytes": 30889428 },
+        "2024": { "files": 35, "bytes": 37165674 },
+        "2025": { "files": 16, "bytes": 8774179 },
+        "2026": { "files": 21, "bytes": 31743249 },
+        "2027": { "files": 9, "bytes": 10761163 },
+        "2028": { "files": 2, "bytes": 314505 },
+        "2029": { "files": 7, "bytes": 6340883 }
+      },
+      "folders": [
+        { "path": "Statutes-at-Large", "files": 168, "bytes": 1562557019 },
+        { "path": "Bills", "files": 1509, "bytes": 979327345 },
+        { "path": "Public-Laws", "files": 220, "bytes": 90284488 }
+      ],
+      "subfolders": [
+        { "path": "Bills/NDAA", "files": 428, "bytes": 575601402 },
+        { "path": "Bills/Omnibus-CR-Supplemental", "files": 615, "bytes": 273966155 },
+        { "path": "Bills/Military-Construction", "files": 424, "bytes": 110388821 },
+        { "path": "Bills/Defense-Appropriations", "files": 42, "bytes": 19370967 }
+      ],
+      "largest": [
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/09-Statute-and-Enactment/Statutes-at-Large/STATUTE-110_STATUTE-110-Pg186_National-Defense-Authorization-Act-for-Fiscal-Year-1996_2026-12-20.pdf",
+          "bytes": 82173195
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/09-Statute-and-Enactment/Statutes-at-Large/STATUTE-114_STATUTE-114-Pg1654_Floyd-D.-Spence-National-Defense-Authorization-Act-for-Fisc_2026-12-20.pdf",
+          "bytes": 81672993
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/09-Statute-and-Enactment/Statutes-at-Large/STATUTE-106_STATUTE-106-Pg2315_National-Defense-Authorization-Act-for-Fiscal-Year-1993_2026-12-20.pdf",
+          "bytes": 74839164
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/09-Statute-and-Enactment/Statutes-at-Large/STATUTE-113_STATUTE-113-Pg512_National-Defense-Authorization-Act-for-Fiscal-Year-2000_2026-12-20.pdf",
+          "bytes": 74675101
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/09-Statute-and-Enactment/Statutes-at-Large/STATUTE-111_STATUTE-111-Pg1629_National-Defense-Authorization-Act-for-Fiscal-Year-1998_2026-12-20.pdf",
+          "bytes": 73096270
+        }
+      ],
+      "integrity": { "zero_byte": [], "zero_byte_count": 0, "truncated": [], "truncated_count": 0, "partial": [] },
+      "support": { "files": 0, "bytes": 0 },
+      "ledger": {
+        "entries": 1898,
+        "verified": 1897,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 1,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 0,
+        "overwritten_paths": 0,
+        "overwritten_versions": 0,
+        "overwritten_examples": [],
+        "overwritten_entries": 0,
+        "overwritten_recovered": 0,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": [
+        {
+          "id": "raw-bills-defense-approps",
+          "title": "DoD appropriations bills, all versions, 1993-",
+          "health": "ok",
+          "last_run": "2026-12-20T07:32:15.127090+00:00",
+          "total_files": 42
+        },
+        {
+          "id": "raw-bills-milcon",
+          "title": "Military Construction (and MilCon-VA) appropriations and authorization bills, all versions, 1993-",
+          "health": "ok",
+          "last_run": "2026-12-20T08:57:16.231955+00:00",
+          "total_files": 425
+        },
+        {
+          "id": "raw-bills-ndaa",
+          "title": "NDAA bills, all versions (introduced, reported, engrossed, enrolled), 1993-",
+          "health": "ok",
+          "last_run": "2026-12-20T07:11:56.543538+00:00",
+          "total_files": 428
+        },
+        {
+          "id": "raw-bills-omnibus-cr",
+          "title": "Consolidated/omnibus, continuing and supplemental appropriations bills carrying DoD/MilCon, all versions, 1993-",
+          "health": "ok",
+          "last_run": "2026-12-20T10:54:15.787576+00:00",
+          "total_files": 615
+        },
+        {
+          "id": "raw-plaw-defense-enacted",
+          "title": "Public laws: NDAAs, DoD and MilCon appropriations, omnibus/consolidated, CRs, supplementals (1995-)",
+          "health": "ok",
+          "last_run": "2026-12-20T02:44:55.665654+00:00",
+          "total_files": 220
+        },
+        {
+          "id": "raw-statute-defense-pre1995",
+          "title": "Statutes at Large: DoD authorization and appropriation acts, MilCon acts (1951-)",
+          "health": "ok",
+          "last_run": "2026-12-20T12:02:18.533406+00:00",
+          "total_files": 168
+        }
+      ]
+    },
+    {
+      "id": "10-Congressional-Direction",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/10-Congressional-Direction",
+      "files": 1706,
+      "bytes": 9110330469,
+      "newest": 1797765370,
+      "types": { ".pdf": 1706 },
+      "years": {
+        "1984": { "files": 1, "bytes": 74676631 },
+        "1985": { "files": 1, "bytes": 244840097 },
+        "1986": { "files": 1, "bytes": 172655144 },
+        "1987": { "files": 1, "bytes": 250562921 },
+        "1988": { "files": 1, "bytes": 251470340 },
+        "1989": { "files": 1, "bytes": 171106739 },
+        "1991": { "files": 1, "bytes": 203397349 },
+        "1992": { "files": 1, "bytes": 224743083 },
+        "1993": { "files": 1, "bytes": 188381953 },
+        "1994": { "files": 1, "bytes": 128346618 },
+        "1995": { "files": 1, "bytes": 79590348 },
+        "1996": { "files": 1, "bytes": 102066152 },
+        "1997": { "files": 1, "bytes": 45414916 },
+        "1998": { "files": 1, "bytes": 178938525 },
+        "1999": { "files": 1, "bytes": 37951311 },
+        "2001": { "files": 2, "bytes": 42268934 },
+        "2002": { "files": 1, "bytes": 54409787 },
+        "2003": { "files": 1, "bytes": 48773080 },
+        "2005": { "files": 1, "bytes": 16423540 },
+        "2006": { "files": 1, "bytes": 21345465 },
+        "2007": { "files": 1, "bytes": 24587171 },
+        "2009": { "files": 61, "bytes": 29586560 },
+        "2010": { "files": 78, "bytes": 48658943 },
+        "2011": { "files": 94, "bytes": 59545518 },
+        "2012": { "files": 82, "bytes": 42742404 },
+        "2013": { "files": 79, "bytes": 40820188 },
+        "2014": { "files": 85, "bytes": 43035880 },
+        "2015": { "files": 79, "bytes": 41381433 },
+        "2016": { "files": 4, "bytes": 443619723 },
+        "2017": { "files": 83, "bytes": 208789742 },
+        "2018": { "files": 87, "bytes": 218652714 },
+        "2019": { "files": 84, "bytes": 221155536 },
+        "2021": { "files": 81, "bytes": 111848567 },
+        "2022": { "files": 75, "bytes": 51922736 },
+        "2023": { "files": 67, "bytes": 65827220 },
+        "2027": { "files": 49, "bytes": 53025503 }
+      },
+      "name_years": {
+        "1984": { "files": 1, "bytes": 74676631 },
+        "1985": { "files": 1, "bytes": 244840097 },
+        "1986": { "files": 1, "bytes": 172655144 },
+        "1987": { "files": 1, "bytes": 250562921 },
+        "1988": { "files": 1, "bytes": 251470340 },
+        "1989": { "files": 1, "bytes": 171106739 },
+        "1991": { "files": 1, "bytes": 203397349 },
+        "1992": { "files": 1, "bytes": 224743083 },
+        "1993": { "files": 3, "bytes": 198684817 },
+        "1994": { "files": 1, "bytes": 128346618 },
+        "1995": { "files": 2, "bytes": 84736779 },
+        "1996": { "files": 11, "bytes": 139158955 },
+        "1997": { "files": 11, "bytes": 73439001 },
+        "1998": { "files": 8, "bytes": 202222878 },
+        "1999": { "files": 7, "bytes": 51606200 },
+        "2000": { "files": 8, "bytes": 11681547 },
+        "2001": { "files": 7, "bytes": 52786080 },
+        "2002": { "files": 8, "bytes": 80840254 },
+        "2003": { "files": 8, "bytes": 71199215 },
+        "2004": { "files": 9, "bytes": 29213381 },
+        "2005": { "files": 8, "bytes": 38775036 },
+        "2006": { "files": 6, "bytes": 49117720 },
+        "2007": { "files": 5, "bytes": 51470361 },
+        "2008": { "files": 9, "bytes": 59432395 },
+        "2009": { "files": 63, "bytes": 47156373 },
+        "2010": { "files": 85, "bytes": 100410734 },
+        "2011": { "files": 98, "bytes": 74571943 },
+        "2012": { "files": 87, "bytes": 49618338 },
+        "2013": { "files": 84, "bytes": 53854403 },
+        "2014": { "files": 91, "bytes": 102555313 },
+        "2015": { "files": 81, "bytes": 48131284 },
+        "2016": { "files": 13, "bytes": 459585544 },
+        "2017": { "files": 84, "bytes": 216209021 },
+        "2018": { "files": 95, "bytes": 267964249 },
+        "2019": { "files": 90, "bytes": 238932974 },
+        "2020": { "files": 2, "bytes": 19335679 },
+        "2021": { "files": 81, "bytes": 111848567 },
+        "2022": { "files": 81, "bytes": 215289359 },
+        "2023": { "files": 68, "bytes": 66092634 },
+        "2024": { "files": 4, "bytes": 76223463 },
+        "2025": { "files": 4, "bytes": 4525146 },
+        "2026": { "files": 3, "bytes": 30506367 },
+        "2027": { "files": 49, "bytes": 53025503 },
+        "2028": { "files": 1, "bytes": 187327 }
+      },
+      "folders": [
+        { "path": "Mandated-Reports", "files": 1131, "bytes": 4304540630 },
+        { "path": "Hearings", "files": 7, "bytes": 2985781090 },
+        { "path": "Committee-and-Conference-Reports", "files": 506, "bytes": 866018854 },
+        { "path": "Committee-Prints", "files": 33, "bytes": 518470282 },
+        { "path": "Explanatory-Statements", "files": 29, "bytes": 435519613 }
+      ],
+      "subfolders": [
+        { "path": "Mandated-Reports/Selected-Acquisition-Reports", "files": 1131, "bytes": 4304540630 },
+        { "path": "Hearings/_large", "files": 7, "bytes": 2985781090 },
+        { "path": "Committee-Prints/_large", "files": 1, "bytes": 453765049 },
+        { "path": "Committee-and-Conference-Reports/Omnibus-Supplemental", "files": 205, "bytes": 252882511 }
+      ],
+      "largest": [
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/10-Congressional-Direction/Hearings/_large/CHRG-117shrg46782.pdf",
+          "bytes": 631476392
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/10-Congressional-Direction/Hearings/_large/CHRG-118shrg55568.pdf",
+          "bytes": 530213737
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/10-Congressional-Direction/Committee-Prints/_large/CPRT-118SPRT57824.pdf",
+          "bytes": 453765049
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/10-Congressional-Direction/Hearings/_large/CHRG-118hhrg52389.pdf",
+          "bytes": 435033786
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/10-Congressional-Direction/Hearings/_large/CHRG-118shrg56403.pdf",
+          "bytes": 372545168
+        }
+      ],
+      "integrity": { "zero_byte": [], "zero_byte_count": 0, "truncated": [], "truncated_count": 0, "partial": [] },
+      "support": { "files": 0, "bytes": 0 },
+      "ledger": {
+        "entries": 1698,
+        "verified": 1698,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 0,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 0,
+        "overwritten_paths": 0,
+        "overwritten_versions": 0,
+        "overwritten_examples": [],
+        "overwritten_entries": 0,
+        "overwritten_recovered": 0,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": [
+        {
+          "id": "raw-cprt-rules-prints",
+          "title": "Rules Committee Prints and committee prints for NDAA and defense/MilCon/consolidated appropriations",
+          "health": "ok",
+          "last_run": "2026-12-20T11:16:11.037677+00:00",
+          "total_files": 32
+        },
+        {
+          "id": "raw-crec-explanatory-statements",
+          "title": "Explanatory statements printed in the Congressional Record (DoD, MilCon, consolidated appropriations, NDAA), 1994-",
+          "health": "ok",
+          "last_run": "2026-12-20T04:36:11.622861+00:00",
+          "total_files": 29
+        },
+        {
+          "id": "raw-crpt-defense",
+          "title": "Committee and conference reports: NDAA, DoD appropriations, MilCon (HASC, SASC, HAC, SAC, conference), 1995-",
+          "health": "ok",
+          "last_run": "2026-12-20T04:14:45.020979+00:00",
+          "total_files": 301
+        },
+        {
+          "id": "raw-crpt-omnibus-conference",
+          "title": "Conference reports on omnibus/consolidated/supplemental appropriations carrying DoD, 1995-",
+          "health": "ok",
+          "last_run": "2026-12-20T05:46:55.188522+00:00",
+          "total_files": 205
+        },
+        {
+          "id": "sar-msar-whs-all-years",
+          "title": "Selected Acquisition Reports and MSARs, all years, WHS FOIA reading room",
+          "health": "quiet",
+          "last_run": "2026-12-20T02:44:58.119555+00:00",
+          "total_files": 1105
+        },
+        {
+          "id": "sar-whs-consolidated-years",
+          "title": "Consolidated SAR volumes linked from the WHS SAR index (FY1984-FY2009 releases)",
+          "health": "ok",
+          "last_run": "2026-12-19T22:24:30.180890+00:00",
+          "total_files": 26
+        }
+      ]
+    },
+    {
+      "id": "11-Budget-Justification",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification",
+      "files": 8664,
+      "bytes": 22934783096,
+      "newest": 1797710113,
+      "types": { ".pdf": 7637, ".xls": 320, ".xlsx": 277, ".xml": 166, ".json": 128, ".doc": 108, ".zip": 21, ".ppt": 4, ".txt": 3 },
+      "years": {
+        "1996": { "files": 1, "bytes": 910554 },
+        "1997": { "files": 9, "bytes": 49321067 },
+        "1998": { "files": 26, "bytes": 50577310 },
+        "1999": { "files": 46, "bytes": 90887530 },
+        "2000": { "files": 171, "bytes": 170116504 },
+        "2001": { "files": 165, "bytes": 85087904 },
+        "2002": { "files": 199, "bytes": 108375775 },
+        "2003": { "files": 304, "bytes": 154633969 },
+        "2004": { "files": 383, "bytes": 197832555 },
+        "2005": { "files": 385, "bytes": 230403737 },
+        "2006": { "files": 197, "bytes": 309112431 },
+        "2007": { "files": 266, "bytes": 414916888 },
+        "2008": { "files": 374, "bytes": 350118714 },
+        "2009": { "files": 268, "bytes": 319802029 },
+        "2010": { "files": 315, "bytes": 425151941 },
+        "2011": { "files": 307, "bytes": 593839849 },
+        "2012": { "files": 318, "bytes": 822852479 },
+        "2013": { "files": 316, "bytes": 829465422 },
+        "2014": { "files": 324, "bytes": 992610311 },
+        "2015": { "files": 343, "bytes": 868300987 },
+        "2016": { "files": 300, "bytes": 829487003 },
+        "2017": { "files": 419, "bytes": 1063985512 },
+        "2018": { "files": 344, "bytes": 1187822054 },
+        "2019": { "files": 294, "bytes": 1233886304 },
+        "2020": { "files": 298, "bytes": 1433157181 },
+        "2021": { "files": 297, "bytes": 1444258825 },
+        "2022": { "files": 323, "bytes": 1230123340 },
+        "2023": { "files": 306, "bytes": 1270435449 },
+        "2024": { "files": 310, "bytes": 1499631983 },
+        "2025": { "files": 266, "bytes": 1354577905 },
+        "2026": { "files": 413, "bytes": 1611751373 },
+        "2027": { "files": 377, "bytes": 1711348211 }
+      },
+      "name_years": {
+        "1996": { "files": 1, "bytes": 910554 },
+        "1997": { "files": 9, "bytes": 49321067 },
+        "1998": { "files": 26, "bytes": 50577310 },
+        "1999": { "files": 46, "bytes": 90887530 },
+        "2000": { "files": 171, "bytes": 170116504 },
+        "2001": { "files": 165, "bytes": 85087904 },
+        "2002": { "files": 199, "bytes": 108375775 },
+        "2003": { "files": 304, "bytes": 154633969 },
+        "2004": { "files": 383, "bytes": 197832555 },
+        "2005": { "files": 385, "bytes": 230403737 },
+        "2006": { "files": 197, "bytes": 309112431 },
+        "2007": { "files": 266, "bytes": 414916888 },
+        "2008": { "files": 374, "bytes": 350118714 },
+        "2009": { "files": 268, "bytes": 319802029 },
+        "2010": { "files": 315, "bytes": 425151941 },
+        "2011": { "files": 307, "bytes": 593839849 },
+        "2012": { "files": 318, "bytes": 822852479 },
+        "2013": { "files": 316, "bytes": 829465422 },
+        "2014": { "files": 324, "bytes": 992610311 },
+        "2015": { "files": 343, "bytes": 868300987 },
+        "2016": { "files": 300, "bytes": 829487003 },
+        "2017": { "files": 419, "bytes": 1063985512 },
+        "2018": { "files": 344, "bytes": 1187822054 },
+        "2019": { "files": 294, "bytes": 1233886304 },
+        "2020": { "files": 298, "bytes": 1433157181 },
+        "2021": { "files": 297, "bytes": 1444258825 },
+        "2022": { "files": 323, "bytes": 1230123340 },
+        "2023": { "files": 306, "bytes": 1270435449 },
+        "2024": { "files": 310, "bytes": 1499631983 },
+        "2025": { "files": 266, "bytes": 1354577905 },
+        "2026": { "files": 413, "bytes": 1611751373 },
+        "2027": { "files": 377, "bytes": 1711348211 }
+      },
+      "folders": [
+        { "path": "_derived", "files": 15853, "bytes": 3081004685 },
+        { "path": "FY2027", "files": 377, "bytes": 1711348211 },
+        { "path": "FY2026", "files": 413, "bytes": 1611751373 },
+        { "path": "FY2024", "files": 310, "bytes": 1499631983 },
+        { "path": "FY2021", "files": 297, "bytes": 1444258825 },
+        { "path": "FY2020", "files": 298, "bytes": 1433157181 },
+        { "path": "FY2025", "files": 266, "bytes": 1354577905 },
+        { "path": "FY2023", "files": 306, "bytes": 1270435449 },
+        { "path": "FY2019", "files": 294, "bytes": 1233886304 },
+        { "path": "FY2022", "files": 323, "bytes": 1230123340 },
+        { "path": "FY2018", "files": 344, "bytes": 1187822054 },
+        { "path": "FY2017", "files": 419, "bytes": 1063985512 },
+        { "path": "FY2014", "files": 324, "bytes": 992610311 },
+        { "path": "FY2015", "files": 343, "bytes": 868300987 },
+        { "path": "FY2016", "files": 300, "bytes": 829487003 },
+        { "path": "FY2013", "files": 316, "bytes": 829465422 },
+        { "path": "FY2012", "files": 318, "bytes": 822852479 },
+        { "path": "FY2011", "files": 307, "bytes": 593839849 },
+        { "path": "FY2010", "files": 315, "bytes": 425151941 },
+        { "path": "FY2007", "files": 266, "bytes": 414916888 },
+        { "path": "FY2008", "files": 374, "bytes": 350118714 },
+        { "path": "FY2009", "files": 268, "bytes": 319802029 },
+        { "path": "FY2006", "files": 197, "bytes": 309112431 },
+        { "path": "FY2005", "files": 385, "bytes": 230403737 },
+        { "path": "FY2004", "files": 383, "bytes": 197832555 },
+        { "path": "FY2000", "files": 171, "bytes": 170116504 },
+        { "path": "FY2003", "files": 304, "bytes": 154633969 },
+        { "path": "FY2002", "files": 199, "bytes": 108375775 },
+        { "path": "FY1999", "files": 46, "bytes": 90887530 },
+        { "path": "FY2001", "files": 165, "bytes": 85087904 },
+        { "path": "_lexar-logs", "files": 16, "bytes": 68885133 },
+        { "path": "FY1998", "files": 26, "bytes": 50577310 },
+        { "path": "FY1997", "files": 9, "bytes": 49321067 },
+        { "path": "_catalog", "files": 14, "bytes": 12084388 },
+        { "path": "FY1996", "files": 1, "bytes": 910554 },
+        { "path": "_tools", "files": 21, "bytes": 312635 }
+      ],
+      "subfolders": [
+        { "path": "FY2021/03_Navy-MarineCorps", "files": 37, "bytes": 638845363 },
+        { "path": "FY2024/03_Navy-MarineCorps", "files": 36, "bytes": 606258102 },
+        { "path": "FY2027/03_Navy-MarineCorps", "files": 37, "bytes": 603077584 },
+        { "path": "FY2025/03_Navy-MarineCorps", "files": 36, "bytes": 582453402 },
+        { "path": "FY2023/03_Navy-MarineCorps", "files": 37, "bytes": 552281994 },
+        { "path": "FY2018/05_Defense-Wide", "files": 155, "bytes": 549851031 },
+        { "path": "FY2020/03_Navy-MarineCorps", "files": 39, "bytes": 539867263 },
+        { "path": "FY2027/05_Defense-Wide", "files": 210, "bytes": 537256473 },
+        { "path": "FY2022/03_Navy-MarineCorps", "files": 37, "bytes": 533155581 },
+        { "path": "FY2026/03_Navy-MarineCorps", "files": 36, "bytes": 510456038 },
+        { "path": "FY2020/05_Defense-Wide", "files": 151, "bytes": 503758888 },
+        { "path": "FY2026/05_Defense-Wide", "files": 218, "bytes": 487033442 },
+        { "path": "FY2019/05_Defense-Wide", "files": 148, "bytes": 476596162 },
+        { "path": "FY2021/05_Defense-Wide", "files": 148, "bytes": 450664158 },
+        { "path": "FY2019/03_Navy-MarineCorps", "files": 42, "bytes": 414751413 },
+        { "path": "FY2017/03_Navy-MarineCorps", "files": 49, "bytes": 401232413 },
+        { "path": "FY2024/05_Defense-Wide", "files": 152, "bytes": 386877341 },
+        { "path": "FY2023/05_Defense-Wide", "files": 156, "bytes": 352945949 },
+        { "path": "FY2018/03_Navy-MarineCorps", "files": 41, "bytes": 339889833 },
+        { "path": "FY2017/05_Defense-Wide", "files": 185, "bytes": 327362890 },
+        { "path": "FY2016/03_Navy-MarineCorps", "files": 42, "bytes": 311319245 },
+        { "path": "FY2026/02_Army", "files": 76, "bytes": 311026969 },
+        { "path": "FY2014/05_Defense-Wide", "files": 162, "bytes": 308323959 },
+        { "path": "FY2015/03_Navy-MarineCorps", "files": 45, "bytes": 307949277 },
+        { "path": "FY2027/02_Army", "files": 71, "bytes": 305580193 },
+        { "path": "FY2014/03_Navy-MarineCorps", "files": 41, "bytes": 304031184 },
+        { "path": "FY2022/05_Defense-Wide", "files": 152, "bytes": 298050647 },
+        { "path": "FY2012/03_Navy-MarineCorps", "files": 41, "bytes": 270466409 },
+        { "path": "FY2013/03_Navy-MarineCorps", "files": 40, "bytes": 264498597 },
+        { "path": "FY2025/05_Defense-Wide", "files": 115, "bytes": 255692864 },
+        { "path": "FY2016/05_Defense-Wide", "files": 153, "bytes": 251834254 },
+        { "path": "FY2014/04_AirForce-SpaceForce", "files": 33, "bytes": 243848435 },
+        { "path": "FY2026/04_AirForce-SpaceForce", "files": 55, "bytes": 228628570 },
+        { "path": "FY2025/02_Army", "files": 38, "bytes": 223251002 },
+        { "path": "FY2024/02_Army", "files": 38, "bytes": 222843559 },
+        { "path": "FY2013/05_Defense-Wide", "files": 170, "bytes": 220673647 },
+        { "path": "FY2015/04_AirForce-SpaceForce", "files": 36, "bytes": 213885968 },
+        { "path": "FY2024/04_AirForce-SpaceForce", "files": 32, "bytes": 207465364 },
+        { "path": "FY2020/02_Army", "files": 40, "bytes": 197750126 },
+        { "path": "FY2012/05_Defense-Wide", "files": 176, "bytes": 197086027 },
+        { "path": "FY2025/04_AirForce-SpaceForce", "files": 32, "bytes": 194901508 },
+        { "path": "FY2007/05_Defense-Wide", "files": 175, "bytes": 194658204 },
+        { "path": "FY2015/05_Defense-Wide", "files": 162, "bytes": 190620778 },
+        { "path": "FY2019/02_Army", "files": 39, "bytes": 186159640 },
+        { "path": "FY2013/04_AirForce-SpaceForce", "files": 32, "bytes": 185082479 },
+        { "path": "FY2023/02_Army", "files": 43, "bytes": 184152598 },
+        { "path": "FY2011/03_Navy-MarineCorps", "files": 40, "bytes": 183708825 },
+        { "path": "FY2011/05_Defense-Wide", "files": 161, "bytes": 181073597 },
+        { "path": "FY2017/02_Army", "files": 66, "bytes": 179538618 },
+        { "path": "FY2022/04_AirForce-SpaceForce", "files": 36, "bytes": 174509949 },
+        { "path": "FY2022/02_Army", "files": 43, "bytes": 171640825 },
+        { "path": "FY2021/02_Army", "files": 41, "bytes": 170599518 },
+        { "path": "FY2027/04_AirForce-SpaceForce", "files": 31, "bytes": 166361446 },
+        { "path": "FY2012/02_Army", "files": 41, "bytes": 160309741 },
+        { "path": "FY2012/04_AirForce-SpaceForce", "files": 32, "bytes": 148564043 },
+        { "path": "FY2021/04_AirForce-SpaceForce", "files": 35, "bytes": 139826533 },
+        { "path": "FY2020/04_AirForce-SpaceForce", "files": 33, "bytes": 136248420 },
+        { "path": "FY2006/05_Defense-Wide", "files": 129, "bytes": 134998303 },
+        { "path": "FY2018/02_Army", "files": 48, "bytes": 134768912 },
+        { "path": "FY2008/05_Defense-Wide", "files": 257, "bytes": 131863730 }
+      ],
+      "largest": [
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/FY2024/03_Navy-MarineCorps/40_RDTandE/FY2024_PB_NAVY_RDTE_Research-and-Development-Navy-BA-7-8.pdf",
+          "bytes": 113690067
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/FY2021/03_Navy-MarineCorps/40_RDTandE/FY2021_PB_NAVY_RDTE_Research-and-Development-Navy-BA-5.pdf",
+          "bytes": 112213720
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/FY2023/03_Navy-MarineCorps/40_RDTandE/FY2023_PB_NAVY_RDTE_Research-and-Development-Navy-BA-7-8.pdf",
+          "bytes": 110408065
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/FY2021/03_Navy-MarineCorps/40_RDTandE/FY2021_PB_NAVY_RDTE_Research-and-Development-Navy-BA-7-8.pdf",
+          "bytes": 110236899
+        },
+        {
+          "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/FY2027/03_Navy-MarineCorps/40_RDTandE/FY2027_PB_NAVY_RDTE_Research-and-Development-Navy-BA-5.pdf",
+          "bytes": 108731744
+        }
+      ],
+      "integrity": {
+        "zero_byte": [
+          "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/FY2002/05_Defense-Wide/70_Defense-Health-Program/FY2002_PB_DW_DHP_I-PSC-OP32.xls"
+        ],
+        "zero_byte_count": 1,
+        "truncated": [],
+        "truncated_count": 0,
+        "partial": []
+      },
+      "support": { "files": 15904, "bytes": 3162286841 },
+      "ledger": {
+        "entries": 0,
+        "verified": 0,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 0,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 0,
+        "overwritten_paths": 0,
+        "overwritten_versions": 0,
+        "overwritten_examples": [],
+        "overwritten_entries": 0,
+        "overwritten_recovered": 0,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": []
+    },
+    {
+      "id": "_inbox",
+      "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/_inbox",
+      "files": 0,
+      "bytes": 0,
+      "newest": null,
+      "types": {},
+      "years": {},
+      "name_years": {},
+      "folders": [],
+      "subfolders": [],
+      "largest": [],
+      "integrity": { "zero_byte": [], "zero_byte_count": 0, "truncated": [], "truncated_count": 0, "partial": [] },
+      "support": { "files": 0, "bytes": 0 },
+      "ledger": {
+        "entries": 0,
+        "verified": 0,
+        "missing": 0,
+        "size_mismatch": 0,
+        "archived": 0,
+        "kept_as_duplicate": 0,
+        "kept_in_live": 0,
+        "overwritten_paths": 0,
+        "overwritten_versions": 0,
+        "overwritten_examples": [],
+        "overwritten_entries": 0,
+        "overwritten_recovered": 0,
+        "sha_mismatch": 0,
+        "sha_checked": true,
+        "missing_examples": []
+      },
+      "sources": []
+    }
+  ],
+  "jbook": {
+    "root": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification",
+    "template": "FY<year>/<NN_Organization>/<NN_Appropriation>/FY<year>_<cycle>_<org>_<approp>_<title>.<ext>",
+    "example": "FY2027/02_Army/30_Procurement/FY2027_PB_ARMY_PROC_Aircraft-Procurement-Army.pdf",
+    "catalog": {
+      "file": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/_catalog/tracking.csv",
+      "entries": 8672,
+      "downloaded": 8663,
+      "failed": 9,
+      "verified": 8663,
+      "missing": 0,
+      "mismatch": 0,
+      "not_in_catalog": 1,
+      "missing_examples": [],
+      "mismatch_examples": [],
+      "not_in_catalog_examples": ["FY2002/05_Defense-Wide/70_Defense-Health-Program/FY2002_PB_DW_DHP_I-PSC-OP32.xls"]
+    },
+    "failed": [
+      {
+        "id": "JB00309",
+        "fy": "2027",
+        "cycle": "PB",
+        "org": "DW",
+        "name": "FY2027_PB_DW_PROC_Defense-Strategic-Capital-Credit-Program-OSC-PROC-OSC-PB-2027.xml",
+        "url": "https://comptroller.war.gov/Portals/45/Documents/defbudget/FY2027/budget_justification/pdfs/02_Procurement/PROC_OSC_PB_2027.xml",
+        "http": "404",
+        "note": "404 Not Found; the PDF version of this book is in the library (JB00308)"
+      },
+      {
+        "id": "JB00355",
+        "fy": "2027",
+        "cycle": "PB",
+        "org": "DW",
+        "name": "FY2027_PB_DW_RDTE_Missile-Defense-Agency-MDA-RDTE-Vol2-MDA-RDTE-PB27-Justification-Book.xml",
+        "url": "https://comptroller.war.gov/Portals/45/Documents/defbudget/FY2027/budget_justification/pdfs/03_RDT_and_E/RDTE_Vol2_MDA_RDTE_PB27_Justification_Book.xml",
+        "http": "404",
+        "note": "404 Not Found; the PDF version of this book is in the library (JB00354)"
+      },
+      {
+        "id": "JB01103",
+        "fy": "2024",
+        "cycle": "PB",
+        "org": "DoW",
+        "name": "FY2024_PB_DoW_SUM_Operation-and-Maintenance-Overview-FY024-OM-Overview.pdf",
+        "url": "https://comptroller.war.gov/Portals/45/Documents/defbudget/FY2024/FY024_OM_Overview.pdf",
+        "http": "404",
+        "note": "404 Not Found; misspelled duplicate link, the document is in the library (JB01102)"
+      },
+      {
+        "id": "JB02823",
+        "fy": "2019",
+        "cycle": "OCO",
+        "org": "DW",
+        "name": "FY2019_OCO_DW_OM_OHDACA-OCO-OP-5.pdf",
+        "url": "https://comptroller.war.gov/Portals/45/Documents/defbudget/fy2019/budget_justification/pdfs/01_Operation_and_Maintenance/O_M_VOL_1_PART_2/OHDACA_OCO_OP-5.pdf",
+        "http": "404",
+        "note": "404 Not Found; no OHDACA section among the OCO requests in the combined volume (JB02820), so a separate OCO exhibit may never have been issued"
+      },
+      {
+        "id": "JB03885",
+        "fy": "2016",
+        "cycle": "OCO",
+        "org": "DW",
+        "name": "FY2016_OCO_DW_OM_OHDACA-OCO-OP-5.pdf",
+        "url": "https://comptroller.war.gov/Portals/45/Documents/defbudget/fy2016/budget_justification/pdfs/01_Operation_and_Maintenance/O_M_VOL_1_PART_2/OHDACA_OCO_OP-5.pdf",
+        "http": "404",
+        "note": "404 Not Found; no OHDACA section among the OCO requests in the combined volume (JB03881), so a separate OCO exhibit may never have been issued"
+      },
+      {
+        "id": "JB03953",
+        "fy": "2015",
+        "cycle": "AMD",
+        "org": "DoW",
+        "name": "FY2015_AMD_DoW_EXH_Military-Construction-Family-Housing-and-Base-Realignment-and-Closure-Program-C-1.pdf",
+        "url": "https://comptroller.war.gov/Portals/45/Documents/defbudget/fy2015/fy2015_c1a.pdf",
+        "http": "404",
+        "note": "404 Not Found; duplicate link, the amended C-1 is in the library (JB03957)"
+      },
+      {
+        "id": "JB04006",
+        "fy": "2015",
+        "cycle": "AMD",
+        "org": "DoW",
+        "name": "FY2015_AMD_DoW_SUM_US-Navy-Amended-Budget-Documentation.pdf",
+        "url": "http://www.finance.hq.navy.mil/FMB/15pres/FY15_OM_OCO_Book.pdf",
+        "http": "",
+        "note": "retired Navy site is gone; the Navy July 2014 OCO request book, with its O&M sections, is in the library (JB04063)"
+      },
+      {
+        "id": "JB06818",
+        "fy": "2006",
+        "cycle": "PB",
+        "org": "ARMY",
+        "name": "FY2006_PB_ARMY_PROC_Chemical-Demilitarization-Construction-Defense.pdf",
+        "url": "https://www.asafm.army.mil/Portals/72/Documents/BudgetMaterial/20062007/base%20budget/cdcd/cdcd.pdf",
+        "http": "404",
+        "note": "404 Not Found; not in the 2005 or 2017 Internet Archive copies of the Army site or on GlobalSecurity.org"
+      },
+      {
+        "id": "JB08147",
+        "fy": "2002",
+        "cycle": "PB",
+        "org": "DW",
+        "name": "FY2002_PB_DW_DHP_I-PSC-OP32.xls",
+        "url": "https://comptroller.war.gov/Portals/45/Documents/defbudget/fy2002/budget_justification/pdfs/09_Defense_Health_Program/vol1/I_PSC_OP32.xls",
+        "http": "200",
+        "note": "publisher serves an empty (0-byte) file; Internet Archive copies from 2003 on are empty too; parse: File size is 0 bytes"
+      }
+    ],
+    "fy_org": {
+      "FY1996": { "02_Army": 1 },
+      "FY1997": { "02_Army": 1, "04_AirForce-SpaceForce": 8 },
+      "FY1998": { "01_DoW-OSD-Summary": 10, "02_Army": 6, "04_AirForce-SpaceForce": 10 },
+      "FY1999": { "01_DoW-OSD-Summary": 12, "02_Army": 14, "04_AirForce-SpaceForce": 20 },
+      "FY2000": { "01_DoW-OSD-Summary": 8, "02_Army": 27, "04_AirForce-SpaceForce": 25, "05_Defense-Wide": 111 },
+      "FY2001": { "01_DoW-OSD-Summary": 15, "02_Army": 27, "04_AirForce-SpaceForce": 27, "05_Defense-Wide": 96 },
+      "FY2002": { "01_DoW-OSD-Summary": 13, "02_Army": 24, "04_AirForce-SpaceForce": 29, "05_Defense-Wide": 132 },
+      "FY2003": { "01_DoW-OSD-Summary": 16, "02_Army": 26, "04_AirForce-SpaceForce": 30, "05_Defense-Wide": 232 },
+      "FY2004": { "01_DoW-OSD-Summary": 17, "02_Army": 26, "04_AirForce-SpaceForce": 30, "05_Defense-Wide": 310 },
+      "FY2005": { "01_DoW-OSD-Summary": 20, "02_Army": 33, "04_AirForce-SpaceForce": 30, "05_Defense-Wide": 302 },
+      "FY2006": { "01_DoW-OSD-Summary": 19, "02_Army": 26, "04_AirForce-SpaceForce": 23, "05_Defense-Wide": 129 },
+      "FY2007": { "01_DoW-OSD-Summary": 19, "02_Army": 44, "04_AirForce-SpaceForce": 28, "05_Defense-Wide": 175 },
+      "FY2008": { "01_DoW-OSD-Summary": 28, "02_Army": 56, "04_AirForce-SpaceForce": 33, "05_Defense-Wide": 257 },
+      "FY2009": { "01_DoW-OSD-Summary": 28, "02_Army": 47, "04_AirForce-SpaceForce": 29, "05_Defense-Wide": 164 },
+      "FY2010": { "01_DoW-OSD-Summary": 24, "02_Army": 35, "03_Navy-MarineCorps": 38, "04_AirForce-SpaceForce": 33, "05_Defense-Wide": 185 },
+      "FY2011": {
+        "01_DoW-OSD-Summary": 25,
+        "02_Army": 47,
+        "03_Navy-MarineCorps": 40,
+        "04_AirForce-SpaceForce": 33,
+        "05_Defense-Wide": 161,
+        "06_Special-Funds-and-Transfer-Accounts": 1
+      },
+      "FY2012": {
+        "01_DoW-OSD-Summary": 27,
+        "02_Army": 41,
+        "03_Navy-MarineCorps": 41,
+        "04_AirForce-SpaceForce": 32,
+        "05_Defense-Wide": 176,
+        "06_Special-Funds-and-Transfer-Accounts": 1
+      },
+      "FY2013": {
+        "01_DoW-OSD-Summary": 31,
+        "02_Army": 42,
+        "03_Navy-MarineCorps": 40,
+        "04_AirForce-SpaceForce": 32,
+        "05_Defense-Wide": 170,
+        "06_Special-Funds-and-Transfer-Accounts": 1
+      },
+      "FY2014": {
+        "01_DoW-OSD-Summary": 45,
+        "02_Army": 42,
+        "03_Navy-MarineCorps": 41,
+        "04_AirForce-SpaceForce": 33,
+        "05_Defense-Wide": 162,
+        "06_Special-Funds-and-Transfer-Accounts": 1
+      },
+      "FY2015": {
+        "01_DoW-OSD-Summary": 52,
+        "02_Army": 42,
+        "03_Navy-MarineCorps": 45,
+        "04_AirForce-SpaceForce": 36,
+        "05_Defense-Wide": 162,
+        "06_Special-Funds-and-Transfer-Accounts": 6
+      },
+      "FY2016": {
+        "01_DoW-OSD-Summary": 28,
+        "02_Army": 39,
+        "03_Navy-MarineCorps": 42,
+        "04_AirForce-SpaceForce": 33,
+        "05_Defense-Wide": 153,
+        "06_Special-Funds-and-Transfer-Accounts": 5
+      },
+      "FY2017": {
+        "01_DoW-OSD-Summary": 62,
+        "02_Army": 66,
+        "03_Navy-MarineCorps": 49,
+        "04_AirForce-SpaceForce": 48,
+        "05_Defense-Wide": 185,
+        "06_Special-Funds-and-Transfer-Accounts": 9
+      },
+      "FY2018": {
+        "01_DoW-OSD-Summary": 57,
+        "02_Army": 48,
+        "03_Navy-MarineCorps": 41,
+        "04_AirForce-SpaceForce": 39,
+        "05_Defense-Wide": 155,
+        "06_Special-Funds-and-Transfer-Accounts": 4
+      },
+      "FY2019": {
+        "01_DoW-OSD-Summary": 30,
+        "02_Army": 39,
+        "03_Navy-MarineCorps": 42,
+        "04_AirForce-SpaceForce": 30,
+        "05_Defense-Wide": 148,
+        "06_Special-Funds-and-Transfer-Accounts": 5
+      },
+      "FY2020": {
+        "01_DoW-OSD-Summary": 29,
+        "02_Army": 40,
+        "03_Navy-MarineCorps": 39,
+        "04_AirForce-SpaceForce": 33,
+        "05_Defense-Wide": 151,
+        "06_Special-Funds-and-Transfer-Accounts": 6
+      },
+      "FY2021": {
+        "01_DoW-OSD-Summary": 30,
+        "02_Army": 41,
+        "03_Navy-MarineCorps": 37,
+        "04_AirForce-SpaceForce": 35,
+        "05_Defense-Wide": 148,
+        "06_Special-Funds-and-Transfer-Accounts": 6
+      },
+      "FY2022": {
+        "01_DoW-OSD-Summary": 48,
+        "02_Army": 43,
+        "03_Navy-MarineCorps": 37,
+        "04_AirForce-SpaceForce": 36,
+        "05_Defense-Wide": 152,
+        "06_Special-Funds-and-Transfer-Accounts": 7
+      },
+      "FY2023": {
+        "01_DoW-OSD-Summary": 28,
+        "02_Army": 43,
+        "03_Navy-MarineCorps": 37,
+        "04_AirForce-SpaceForce": 37,
+        "05_Defense-Wide": 156,
+        "06_Special-Funds-and-Transfer-Accounts": 5
+      },
+      "FY2024": {
+        "01_DoW-OSD-Summary": 48,
+        "02_Army": 38,
+        "03_Navy-MarineCorps": 36,
+        "04_AirForce-SpaceForce": 32,
+        "05_Defense-Wide": 152,
+        "06_Special-Funds-and-Transfer-Accounts": 4
+      },
+      "FY2025": {
+        "01_DoW-OSD-Summary": 39,
+        "02_Army": 38,
+        "03_Navy-MarineCorps": 36,
+        "04_AirForce-SpaceForce": 32,
+        "05_Defense-Wide": 115,
+        "06_Special-Funds-and-Transfer-Accounts": 6
+      },
+      "FY2026": {
+        "01_DoW-OSD-Summary": 22,
+        "02_Army": 76,
+        "03_Navy-MarineCorps": 36,
+        "04_AirForce-SpaceForce": 55,
+        "05_Defense-Wide": 218,
+        "06_Special-Funds-and-Transfer-Accounts": 6
+      },
+      "FY2027": {
+        "01_DoW-OSD-Summary": 22,
+        "02_Army": 71,
+        "03_Navy-MarineCorps": 37,
+        "04_AirForce-SpaceForce": 31,
+        "05_Defense-Wide": 210,
+        "06_Special-Funds-and-Transfer-Accounts": 6
+      }
+    },
+    "org_approp": {
+      "01_DoW-OSD-Summary": { "00_Summary-Overview-Briefings": 263, "01_DoW-Budget-Exhibits-M1-O1-P1-R1-C1-RF1": 589 },
+      "02_Army": {
+        "00_Summary-Overview-Briefings": 74,
+        "10_Military-Personnel": 101,
+        "20_Operation-and-Maintenance": 217,
+        "30_Procurement": 312,
+        "40_RDTandE": 235,
+        "50_Military-Construction": 80,
+        "55_Family-Housing": 36,
+        "57_Base-Realignment-and-Closure": 32,
+        "60_Working-Capital-and-Revolving-Funds": 31,
+        "90_Other-Accounts": 71
+      },
+      "03_Navy-MarineCorps": {
+        "00_Summary-Overview-Briefings": 100,
+        "10_Military-Personnel": 72,
+        "20_Operation-and-Maintenance": 110,
+        "30_Procurement": 242,
+        "40_RDTandE": 95,
+        "50_Military-Construction": 27,
+        "55_Family-Housing": 19,
+        "57_Base-Realignment-and-Closure": 13,
+        "60_Working-Capital-and-Revolving-Funds": 18,
+        "90_Other-Accounts": 18
+      },
+      "04_AirForce-SpaceForce": {
+        "00_Summary-Overview-Briefings": 69,
+        "10_Military-Personnel": 122,
+        "20_Operation-and-Maintenance": 247,
+        "30_Procurement": 178,
+        "40_RDTandE": 116,
+        "50_Military-Construction": 117,
+        "55_Family-Housing": 24,
+        "57_Base-Realignment-and-Closure": 43,
+        "60_Working-Capital-and-Revolving-Funds": 32,
+        "90_Other-Accounts": 14
+      },
+      "05_Defense-Wide": {
+        "00_Summary-Overview-Briefings": 3,
+        "10_Military-Personnel": 3,
+        "20_Operation-and-Maintenance": 1716,
+        "30_Procurement": 626,
+        "40_RDTandE": 861,
+        "50_Military-Construction": 528,
+        "55_Family-Housing": 33,
+        "57_Base-Realignment-and-Closure": 90,
+        "60_Working-Capital-and-Revolving-Funds": 169,
+        "70_Defense-Health-Program": 796,
+        "90_Other-Accounts": 42
+      },
+      "06_Special-Funds-and-Transfer-Accounts": { "20_Operation-and-Maintenance": 10, "90_Other-Accounts": 69 }
+    },
+    "cycles": { "PB": 7973, "OCO": 351, "AMD": 164, "SUPP": 122, "GWOT": 33, "SUPP-Hurricane": 20 },
+    "support": [
+      { "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/_catalog", "files": 14 },
+      { "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/_tools", "files": 21 },
+      { "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/_derived", "files": 15853 },
+      { "path": "/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/11-Budget-Justification/_lexar-logs", "files": 16 }
+    ]
+  },
+  "totals": { "files": 20043, "bytes": 121844101477 }
+}

@@ -8,6 +8,7 @@ export type ActionId =
   | "sam.collect"
   | "usaspending.backfill"
   | "raw.inventory"
+  | "raw.audit"
   | "promote.raw"
   | "kb.sync"
   | "eval.quiz"

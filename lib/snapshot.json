@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-19T23:55:15",
+ "generated": "2026-12-21T15:13:05",
  "sources": [
   {
    "id": "approps-defense-acts",
@@ -1265,8 +1265,8 @@
  "raw": [
   {
    "path": "01-Regulations/Treasury-CARS",
-   "files": 3,
-   "bytes": 20199
+   "files": 12,
+   "bytes": 8690387
   },
   {
    "path": "01-Regulations/Treasury-GTAS",
@@ -1275,8 +1275,8 @@
   },
   {
    "path": "01-Regulations/Treasury-USSGL-TFM",
-   "files": 788,
-   "bytes": 573162972
+   "files": 979,
+   "bytes": 639660216
   },
   {
    "path": "02-DoD-Guidance/SFIS-DoD-Standard-COA",
@@ -1290,28 +1290,58 @@
   },
   {
    "path": "04-Reference-Data/USAspending",
-   "files": 47,
-   "bytes": 14405806984
+   "files": 50,
+   "bytes": 79742478727
   },
   {
    "path": "07-Financial-Statements-and-Audit-Reports/DoD-Wide",
-   "files": 260,
-   "bytes": 1302391621
+   "files": 259,
+   "bytes": 1262705091
   },
   {
    "path": "08-CRS-Congressional-Research-Service/All-Reports",
-   "files": 1500,
-   "bytes": 980687849
+   "files": 6379,
+   "bytes": 4916458553
+  },
+  {
+   "path": "09-Statute-and-Enactment/Bills",
+   "files": 1509,
+   "bytes": 979327345
+  },
+  {
+   "path": "09-Statute-and-Enactment/Public-Laws",
+   "files": 220,
+   "bytes": 90284488
+  },
+  {
+   "path": "09-Statute-and-Enactment/Statutes-at-Large",
+   "files": 168,
+   "bytes": 1562557019
+  },
+  {
+   "path": "10-Congressional-Direction/Committee-Prints",
+   "files": 33,
+   "bytes": 518470282
+  },
+  {
+   "path": "10-Congressional-Direction/Committee-and-Conference-Reports",
+   "files": 506,
+   "bytes": 866018854
+  },
+  {
+   "path": "10-Congressional-Direction/Explanatory-Statements",
+   "files": 29,
+   "bytes": 435519613
   },
   {
    "path": "10-Congressional-Direction/Hearings",
-   "files": 2,
-   "bytes": 996904156
+   "files": 7,
+   "bytes": 2985781090
   },
   {
    "path": "10-Congressional-Direction/Mandated-Reports",
-   "files": 31,
-   "bytes": 2585389441
+   "files": 1131,
+   "bytes": 4304540630
   },
   {
    "path": "11-Budget-Justification/FY1996",
@@ -1479,6 +1509,16 @@
    "bytes": 12084388
   },
   {
+   "path": "11-Budget-Justification/_derived",
+   "files": 15853,
+   "bytes": 3081004685
+  },
+  {
+   "path": "11-Budget-Justification/_lexar-logs",
+   "files": 16,
+   "bytes": 68885133
+  },
+  {
    "path": "11-Budget-Justification/_tools",
    "files": 21,
    "bytes": 312635
@@ -1487,18 +1527,18 @@
  "live": [
   {
    "path": "01-Regulations",
-   "files": 240,
-   "bytes": 520777776
+   "files": 239,
+   "bytes": 520724247
   },
   {
    "path": "02-DoD-Guidance",
-   "files": 321,
-   "bytes": 848116299
+   "files": 90,
+   "bytes": 149268834
   },
   {
    "path": "04-Reference-Data",
    "files": 250,
-   "bytes": 77728948843
+   "bytes": 77728960783
   },
   {
    "path": "06-Financial-Systems",
@@ -1527,8 +1567,8 @@
   },
   {
    "path": "11-Budget-Justification",
-   "files": 5340,
-   "bytes": 7425974382
+   "files": 81,
+   "bytes": 35597703
   },
   {
    "path": "12-Oversight",

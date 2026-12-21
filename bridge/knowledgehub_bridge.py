@@ -154,6 +154,7 @@ ACTIONS = {
     "harness.ask": lambda p: ([PY, str(HARNESS / "ask2script.py"), "--ask", _ask(p)], HARNESS),
     "harness.approve": lambda p: ([PY, str(HARNESS / "ask2script.py"), "--run", _run_id(p), "--approve"], HARNESS),
     # internal (run in a thread, logged like the others)
+    "raw.audit": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "raw_inventory.py"), *(["--full"] if p.get("full") else [])], AI),
     "raw.inventory": "internal",
     "promote.raw": "internal",
 }
@@ -280,7 +281,7 @@ def tail(path: Path, n: int = 200) -> list[str]:
         return []
 
 
-EXPECTED = {"usaspending-db_20261206.zip": 156e9, "usaspending-db-subset_20261206.zip": 4.6e9}
+EXPECTED = {"usaspending-db_20261206.zip": 189_551_380_234, "usaspending-db-subset_20261206.zip": 89_813_965_197}  # Content-Length, 2026-12-19
 
 
 def downloads() -> dict:
@@ -369,6 +370,11 @@ class H(BaseHTTPRequestHandler):
                                         "running": [j["action"] for j in JOBS.values() if j["status"] == "running"]})
             if p == "inventory":
                 return self._send(200, inventory())
+            if p == "raw-inventory":
+                f = AI / "logs/raw-inventory.json"
+                if not f.exists():
+                    return self._send(404, {"error": "no raw inventory yet: run the raw.audit action"})
+                return self._send(200, json.loads(f.read_text()))
             if p == "sources":
                 return self._send(200, {"sources": sources()})
             if p == "downloads":

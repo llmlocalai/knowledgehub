@@ -34,7 +34,7 @@ export default function Models() {
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
       <PageHeader
-        index="07"
+        index="08"
         section="AI / Models"
         title="Local weights,"
         accent="zero cloud"

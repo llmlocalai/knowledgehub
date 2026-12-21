@@ -30,7 +30,7 @@ export default function Architecture() {
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
       <PageHeader
-        index="11"
+        index="12"
         section="Operations / Architecture"
         title="From one click"
         accent="to one job"

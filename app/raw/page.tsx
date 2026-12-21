@@ -1,11 +1,14 @@
 "use client";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ResponsiveContainer, Tooltip, Treemap } from "recharts";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
 import { useJobs } from "@/components/JobsProvider";
 import { useBridge } from "@/components/useBridge";
+import { useRawInventory } from "@/components/useRawInventory";
+import { accounted, issues, JBOOK_ID, yearRange } from "@/lib/rawinv";
 import { type Inv, RAW as SNAP, rawByDomain, SNAPSHOT_AT, sum } from "@/lib/data";
 import { gb, num } from "@/lib/format";
 import { STAGES } from "@/lib/pipeline";
@@ -45,6 +48,9 @@ export default function Raw() {
     [RAW, domains],
   );
   const picked = RAW.find(r => r.path === pick);
+  const { inv } = useRawInventory();
+  const detail = (id: string) => inv.domains.find(x => x.id === id);
+  const href = (id: string) => (id === JBOOK_ID ? "/jbooks" : `/raw/${id}`) as "/jbooks";
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
       <PageHeader
@@ -76,9 +82,53 @@ export default function Raw() {
           </div>
         )}
       </Panel>
+      <Panel label="Inventory and integrity" code={`SCAN ${inv.generated.slice(0, 16).replace("T", " ")}${inv.full_hash ? " · SHA-256" : ""}`} status="ok" flush>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[980px] text-sm">
+            <thead>
+              <tr className="border-b border-line/70">
+                {["Domain", "Files", "Volume", "Years", "Verified", "Issues", "Location", ""].map(h => <th key={h} className="hud-label px-4 py-2.5 text-left">{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {inv.domains.filter(x => x.files > 0).map(x => {
+                const is = issues(x);
+                const jb = x.id === JBOOK_ID ? inv.jbook : null;
+                const verified = jb ? `${num(jb.catalog.verified)}/${num(jb.catalog.downloaded)} catalog` : x.ledger.entries ? `${num(accounted(x.ledger))}/${num(x.ledger.entries)} ledger` : "no ledger";
+                const flags = [is.zero && `${is.zero} empty`, is.truncated && `${is.truncated} truncated`, is.overwritten && `${is.overwritten} overwritten`, is.missing && `${is.missing} missing`, is.partial && `${is.partial} downloading`].filter(Boolean) as string[];
+                return (
+                  <tr key={x.id} className="border-b border-line/40 last:border-0 hover:bg-[var(--glass)]">
+                    <td className="px-4 py-2.5"><Link href={href(x.id)} className="font-medium text-text hover:text-brand">{x.id}</Link></td>
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono tabular-nums text-text">{num(jb ? jb.catalog.verified + jb.catalog.not_in_catalog : x.files)}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono tabular-nums text-text">{gb(x.bytes)}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-text">{yearRange(x) ?? ""}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-text">{verified}</td>
+                    <td className="px-4 py-2.5 text-xs">{flags.length ? flags.map(f => <span key={f} className="mr-1.5 inline-block whitespace-nowrap rounded-full border border-warn/60 px-2 py-0.5 font-mono text-warn">{f}</span>) : <span className="font-mono text-ok">clean</span>}</td>
+                    <td className="max-w-[320px] px-4 py-2.5"><span className="mono block truncate text-xs text-text" title={x.path}>{x.path.replace("/Volumes/AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank", "…")}</span></td>
+                    <td className="px-4 py-2.5"><Link href={href(x.id)} className="text-brand" aria-label={`Open ${x.id}`}><ChevronRight size={16} /></Link></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {domains.map((d, i) => (
           <Panel key={d.path} delay={i * 0.03} label={<span style={{ color: colorFor(d.path) }}>{d.path}</span>} code={`${num(d.files)} · ${gb(d.bytes)}`}>
+            {detail(d.path) && (() => {
+              const x = detail(d.path)!; const yr = yearRange(x); const t = Object.entries(x.types).slice(0, 4);
+              return (
+                <div className="mb-3 flex flex-col gap-2">
+                  <span className="mono truncate text-xs text-text" title={x.path}>{x.path}</span>
+                  <div className="flex flex-wrap gap-1.5 text-xs">
+                    {yr && <span className="chip">{yr}</span>}
+                    {t.map(([e, n]) => <span key={e} className="chip"><span className="mono">{e}</span>{num(n)}</span>)}
+                  </div>
+                  <Link href={href(x.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-2">{x.id === JBOOK_ID ? "Open the J-book library" : "Open inventory"}<ChevronRight size={13} /></Link>
+                </div>
+              );
+            })()}
             <div className="mb-3 h-1 overflow-hidden rounded-full bg-line/60">
               <div className="h-full rounded-full" style={{ width: `${(d.bytes / total.bytes) * 100}%`, background: colorFor(d.path), boxShadow: `0 0 10px ${colorFor(d.path)}` }} />
             </div>

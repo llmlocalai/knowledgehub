@@ -30,11 +30,11 @@ export function PageHeader({
       {(meta.length > 0 || actions) && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.25 }} className="flex flex-col items-start gap-4 lg:items-end">
           {meta.length > 0 && (
-            <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-[repeat(auto-fit,minmax(0,auto))] sm:grid-flow-col">
+            <dl className="flex flex-wrap gap-x-8 gap-y-3">
               {meta.map(([k, v]) => (
                 <div key={k} className="min-w-0">
                   <dt className="hud-label">{k}</dt>
-                  <dd className="font-display mt-1 text-xl font-bold tabular-nums tracking-tight text-text">{v}</dd>
+                  <dd className="font-display mt-1 whitespace-nowrap text-xl font-bold tabular-nums tracking-tight text-text">{v}</dd>
                 </div>
               ))}
             </dl>

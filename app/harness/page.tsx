@@ -44,7 +44,7 @@ export default function Harness() {
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
       <PageHeader
-        index="09"
+        index="10"
         section="AI / Harness"
         title="Ask in plain words."
         accent="Get tested code."

@@ -13,8 +13,8 @@ type DL = { items: { name: string; bytes: number; expected: number | null; modif
 const DEMO: DL = {
   free_gb: 901,
   items: [
-    { name: "usaspending-db-subset_20261206.zip", bytes: 2.0e9, expected: 4.6e9, modified: 0, active: true },
-    { name: "usaspending-db_20261206.zip", bytes: 0, expected: 156e9, modified: 0, active: false },
+    { name: "usaspending-db-subset_20261206.zip", bytes: 13.5e9, expected: 89.8e9, modified: 0, active: true },
+    { name: "usaspending-db_20261206.zip", bytes: 0, expected: 189.6e9, modified: 0, active: false },
     { name: "04-Reference-Data/USAspending/Award-Data-Archive/Contracts/FY2017_097_Contracts_Full_20261206.zip.part", bytes: 0.31e9, expected: null, modified: 0, active: true },
     { name: "10-Congressional-Direction/Hearings/_large/CHRG-117hhrg48808.pdf.part", bytes: 0.08e9, expected: 0.37e9, modified: 0, active: true },
   ],
@@ -49,7 +49,7 @@ export default function Monitor() {
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-8">
       <PageHeader
-        index="05"
+        index="06"
         section="Knowledge / Monitor"
         title="Downloads in"
         accent="flight"
