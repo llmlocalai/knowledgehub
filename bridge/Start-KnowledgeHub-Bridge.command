@@ -8,6 +8,16 @@ set -e
 if ! /sbin/mount | grep -q "on /Volumes/AI_DATA "; then echo "AI_DATA is not mounted."; exit 1; fi
 DIR="/Volumes/AI_DATA/apps/knowledgehub-bridge"
 ENVF="$DIR/bridge.env"
+# Run from the repo copy: put the current bridge files in place first, keeping the old ones beside them.
+SRC="$(cd "$(dirname "$0")" && pwd)"
+if [ "$SRC" != "$DIR" ]; then
+  mkdir -p "$DIR"; OLDV="$DIR/previous-$(date +%Y%m%d-%H%M%S)"; mkdir "$OLDV"
+  for f in knowledgehub_bridge.py kh_flows.py kh_model.py kh_search.py raw_inventory.py; do
+    [ -f "$DIR/$f" ] && cp -p "$DIR/$f" "$OLDV/"
+    cp "$SRC/$f" "$DIR/$f"
+  done
+  echo "Installed the bridge from $SRC (old files in $OLDV)"
+fi
 LABEL="com.macllp.knowledgehub-bridge"
 LA="$HOME/Library/LaunchAgents"
 LOG="/Volumes/AI_DATA/logs/knowledgehub-bridge.log"

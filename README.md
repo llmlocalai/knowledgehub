@@ -21,6 +21,19 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 | Flow editor | React Flow (@xyflow/react) 13 |
 | Lint/format | Biome 2.6 (`npm run lint`, `npm run format`) |
 
+## Command center (3D)
+
+`/` shows the building in `public/foundry-app/` (plain ES modules, three.js 0.170 copied into the folder, no build step). The earlier home page is at `/status`.
+
+| File | Holds |
+|---|---|
+| `data.js` | Rooms, blocks, sockets, loops, missions, spare blocks and the written asks behind "Build it". Edit this to change the building |
+| `pages.js` | The page behind each room |
+| `scene.js`, `models.js` | The 3D scene and every model, drawn in code |
+| `app.js` | The front end: ask bar, missions, rehearsal, live runs, approvals |
+
+Rehearse starts nothing. "Run on the Mac" appears when `/api/bridge/health` reports the flow runner. Missions run in `bridge/kh_flows.py` on the Mac, one JSON file per mission in `logs/hub-flows/`, so closing the page changes nothing and a restarted bridge can resume. Test the runner with no model and no Mac: `python3 bridge/test_flows.py`.
+
 ## Pages
 
 | Page | What it does |
@@ -41,14 +54,14 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 
 ## Security
 
-* The browser never holds the bridge token. `/api/bridge/*` adds it server-side and forwards 6 routes only.
+* The browser never holds the bridge token. `/api/bridge/*` adds it server-side and forwards only the routes in its allowlist. It refuses a POST that comes from another site.
 * Live POSTs are refused unless `HUB_PASS` is set; `HUB_PASS` turns on HTTP Basic auth for the whole hub.
 * The bridge (`bridge/knowledgehub_bridge.py`) listens on 127.0.0.1, checks a bearer token in constant time, and runs only whitelisted actions as fixed argv lists (no shell). Parameters are validated: source ids against `sources.json` (manual-only refused), raw paths against `^\d\d-...` with no `..`, run ids against the harness pattern, kb_sync minutes clamped to 1-120, at most 3 jobs at once.
 * Promote copies, never moves, and never overwrites.
 
 ## Go live
 
-1. On the Mac, copy `bridge/` to `/Volumes/AI_DATA/apps/knowledgehub-bridge/` (already done if this came from the MACLLP session) and double-click `Start-KnowledgeHub-Bridge.command`. It creates `bridge.env` with a random token, starts the bridge on :8790 and opens Tailscale Funnel on :10000.
+1. On the Mac, double-click `bridge/Start-KnowledgeHub-Bridge.command`. It copies the bridge into `/Volumes/AI_DATA/apps/knowledgehub-bridge/`, keeps the old files in a dated folder, creates `bridge.env` with a random token, starts the bridge on :8790 and opens Tailscale Funnel on :10000.
 2. In Vercel, project `knowledgehub`, add env vars `BRIDGE_URL` (the Funnel URL), `BRIDGE_TOKEN` (from `bridge.env`) and `HUB_PASS`, then redeploy.
 
 ## Develop

@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 // Search runs embeddings + pgvector + rerank on the Mac and can take over a minute.
 export const maxDuration = 120;
 
-const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^raw-inventory$/, /^sources$/, /^logs$/, /^logs\/[a-z0-9-]{2,40}$/, /^downloads$/, /^models$/, /^search$/];
-const POST_OK = [/^jobs$/, /^search$/];
+const ALLOWED = [/^health$/, /^jobs$/, /^jobs\/[a-z0-9-]{4,40}$/, /^inventory$/, /^raw-inventory$/, /^sources$/, /^logs$/, /^logs\/[a-z0-9-]{2,40}$/, /^downloads$/, /^models$/, /^search$/, /^jobs\/[a-z0-9-]{4,40}\/cancel$/, /^flows$/, /^flows\/\d{8}-\d{6}-[a-f0-9]{6}(\/signal)?$/, /^runs$/, /^runs\/\d{8}-\d{6}-[a-z0-9-]{1,80}$/, /^scores$/];
+const POST_OK = [/^jobs$/, /^search$/, /^jobs\/[a-z0-9-]{4,40}\/cancel$/, /^flows$/, /^flows\/[0-9a-f-]+\/signal$/];
 
 async function forward(req: NextRequest, path: string[]) {
   const sub = path.join("/");
@@ -18,6 +18,9 @@ async function forward(req: NextRequest, path: string[]) {
     return NextResponse.json({ ok: false, mode: "demo", writable: false, detail: "BRIDGE_URL / BRIDGE_TOKEN not set: demo mode" }, { status: sub === "health" ? 200 : 503 });
   }
   if (req.method === "POST" && !POST_OK.some(r => r.test(sub))) return NextResponse.json({ error: "method not allowed" }, { status: 405 });
+  // The browser sends the saved password with every request, so another site must not be able to post on the owner's behalf.
+  const site = req.headers.get("sec-fetch-site");
+  if (req.method === "POST" && site && site !== "same-origin") return NextResponse.json({ error: "cross-site request refused" }, { status: 403 });
   if (req.method === "POST" && !process.env.HUB_PASS) {
     return NextResponse.json({ error: "live triggers are disabled until HUB_PASS is set on the deployment" }, { status: 403 });
   }

@@ -13,13 +13,23 @@ fixed argv list (no shell). Parameters are validated before they reach argv.
   GET  /downloads         in-progress downloads with progress, last line of each log
   GET  /models            Ollama installed + loaded models, mlx server, harness roles
   POST /jobs              {"action": "...", "params": {...}} -> {"id": ...}
+  POST /jobs/<id>/cancel  stop a job this bridge started
+  GET  /flows, /flows/<id>?since=N   missions run by kh_flows.py
+  POST /flows             {"mission": "...", "params": {...}, "rounds": 2, "extra": []}
+  POST /flows/<id>/signal {"signal": "approve|send_back|pause|resume|stop", "note": "..."}
+  GET  /runs, /runs/<id>  harness runs: which wait for approval, the spec, the result
+  GET  /scores            harness and mission results over time
   POST /search            {"mode": "kb"|"claims", "collection": "DOD-FM", "query": "..."} (read-only)
 """
 from __future__ import annotations
 
-import fcntl, hmac, json, os, re, shutil, subprocess, sys, threading, time, uuid
+import fcntl, hmac, json, os, re, shutil, signal, subprocess, sys, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kh_flows  # noqa: E402
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 BANK = AI / "knowledge-bank/DOD-FM-Knowledge-Bank"
@@ -49,6 +59,8 @@ LOGS = {
 }
 
 JOBS: dict[str, dict] = {}
+PROCS: dict[str, subprocess.Popen] = {}
+CANCELLED: set[str] = set()
 LOCK = threading.Lock()
 
 
@@ -190,7 +202,8 @@ def _internal(job, action, params, log):
 def _finish(job: dict, rc: int) -> None:
     """Mark a job done or failed and keep a small record next to its log, so the result
     survives a bridge restart (JOBS lives in memory only)."""
-    job.update(status="done" if rc == 0 else "failed", rc=rc, finished=time.time())
+    job.update(status="cancelled" if job["id"] in CANCELLED else "done" if rc == 0 else "failed", rc=rc, finished=time.time())
+    PROCS.pop(job["id"], None)
     try:
         (JOBLOG / f"{job['id']}.json").write_text(json.dumps({k: v for k, v in job.items() if k != "log"}))
     except OSError:
@@ -258,11 +271,12 @@ def start_job(action: str, params: dict) -> dict:
         job["cmd"] = " ".join(a if len(a) < 80 else a[:77] + "..." for a in argv[1:])
         log = open(path, "w")
         try:
-            proc = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+            proc = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
                                     env={**os.environ, "PYTHONUNBUFFERED": "1"})
         except OSError as e:
             log.close()
             raise Bad(f"could not start {Path(argv[1]).name}: {e}") from e
+        PROCS[jid] = proc
         def waiter():
             rc = proc.wait(); log.close()
             _finish(job, rc)
@@ -270,6 +284,28 @@ def start_job(action: str, params: dict) -> dict:
     with LOCK:
         JOBS[jid] = job
     return job
+
+
+def cancel_job(jid: str) -> bool:
+    """Stop a job this bridge started: the whole process group, asked first, ended after 10 seconds."""
+    p = PROCS.get(jid)
+    if not p or p.poll() is not None:
+        return False
+    CANCELLED.add(jid)
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except OSError:
+        return False
+    def hard():
+        try:
+            p.wait(10)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+    threading.Thread(target=hard, daemon=True).start()
+    return True
 
 
 def tail(path: Path, n: int = 200) -> list[str]:
@@ -343,6 +379,28 @@ def search(body: dict) -> dict:
         return {"error": (r.stderr or r.stdout)[-600:]}
 
 
+def model(role: str, messages: list) -> dict:
+    """One model call by role, through the harness (kh_model.py), with the harness's own memory rule."""
+    helper = Path(__file__).resolve().parent / "kh_model.py"
+    try:
+        r = subprocess.run([PY, str(helper), role], cwd=HARNESS, input=json.dumps(messages), capture_output=True, text=True, timeout=1000,
+                           env={**os.environ, "KH_HARNESS": str(HARNESS)})
+        return json.loads(next(l for l in reversed(r.stdout.splitlines()) if l.startswith("@@KH@@"))[6:])
+    except subprocess.TimeoutExpired:
+        return {"error": "the model did not answer in 1000 seconds"}
+    except Exception:  # noqa: BLE001
+        return {"error": "the model helper failed"}
+
+
+FLOWS: "kh_flows.Flows" = None  # type: ignore[assignment]
+
+
+def load_flows() -> None:
+    global FLOWS
+    FLOWS = kh_flows.Flows(AI / "logs/hub-flows", Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace")), HARNESS / "runs/runs.jsonl",
+                           start_job, job_view, cancel_job, search, model, sources, inventory)
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "KnowledgeHubBridge/1.0"
 
@@ -367,6 +425,8 @@ class H(BaseHTTPRequestHandler):
             if p == "health":
                 du = shutil.disk_usage(AI)
                 return self._send(200, {"ok": True, "host": os.uname().nodename, "ai_data_free_gb": round(du.free / 1e9),
+                                        "flows": True, "missions": [k for k in kh_flows.MISSIONS],
+                                        "waiting": sum(1 for f in FLOWS.list() if f["status"] == "waiting"),
                                         "running": [j["action"] for j in JOBS.values() if j["status"] == "running"]})
             if p == "inventory":
                 return self._send(200, inventory())
@@ -381,6 +441,21 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, downloads())
             if p == "models":
                 return self._send(200, models())
+            if p == "flows":
+                return self._send(200, {"flows": FLOWS.list()})
+            if p == "runs":
+                return self._send(200, {"runs": FLOWS.runs()})
+            if p == "scores":
+                return self._send(200, FLOWS.scores())
+            m = re.fullmatch(r"flows/(\d{8}-\d{6}-[a-f0-9]{6})", p)
+            if m:
+                since = (parse_qs(self.path.partition("?")[2]).get("since") or ["0"])[0]
+                v = FLOWS.view(m.group(1), int(since) if since.isdigit() else 0)
+                return self._send(200, v) if v else self._send(404, {"error": "no such mission"})
+            m = re.fullmatch(r"runs/(\d{8}-\d{6}-[a-z0-9-]{1,80})", p)
+            if m:
+                v = FLOWS.run_detail(m.group(1))
+                return self._send(200, v) if v else self._send(404, {"error": "no such run"})
             if p == "logs":
                 return self._send(200, {"logs": [{"name": k, "exists": v.exists()} for k, v in LOGS.items()]})
             m = re.fullmatch(r"jobs/([a-z0-9-]{4,40})", p)
@@ -399,7 +474,9 @@ class H(BaseHTTPRequestHandler):
         if not self._auth():
             return self._send(401, {"error": "unauthorized"})
         route = self.path.strip("/")
-        if route not in ("jobs", "search"):
+        sig = re.fullmatch(r"flows/(\d{8}-\d{6}-[a-f0-9]{6})/signal", route)
+        stop = re.fullmatch(r"jobs/([a-z0-9-]{4,40})/cancel", route)
+        if route not in ("jobs", "search", "flows") and not sig and not stop:
             return self._send(404, {"error": "not found"})
         try:
             n = int(self.headers.get("Content-Length", "0"))
@@ -408,9 +485,15 @@ class H(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
             if route == "search":
                 return self._send(200, search(body))
+            if route == "flows":
+                return self._send(200, FLOWS.start(body))
+            if sig:
+                return self._send(200, FLOWS.signal(sig.group(1), body))
+            if stop:
+                return self._send(200, {"cancelled": cancel_job(stop.group(1))})
             j = start_job(str(body.get("action", "")), dict(body.get("params") or {}))
             return self._send(200, {"id": j["id"], "cmd": j["cmd"], "status": j["status"]})
-        except Bad as e:
+        except (Bad, kh_flows.Bad) as e:
             return self._send(400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
             return self._send(500, {"error": str(e)})
@@ -419,5 +502,15 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if len(TOKEN) < 24:
         sys.exit("KH_BRIDGE_TOKEN missing or shorter than 24 characters")
+    load_flows()
+
+    def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
+        for p in list(PROCS.values()):
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+            except OSError:
+                pass
+        os._exit(0)
+    signal.signal(signal.SIGTERM, bye)
     print(f"KnowledgeHub bridge on 127.0.0.1:{PORT}  AI_DATA={AI}  python={PY}")
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

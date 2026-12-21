@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { BookOpen, Boxes, Cpu, Database, FolderArchive, Gauge, GitBranch, LayoutDashboard, ListChecks, type LucideIcon, Puzzle, Search, Wrench } from "lucide-react";
+import { Activity, BookOpen, Boxes, Cpu, Database, FolderArchive, Gauge, GitBranch, LayoutDashboard, ListChecks, type LucideIcon, Puzzle, Search, Wrench } from "lucide-react";
 
 export type NavItem = { href: Route; label: string; icon: LucideIcon };
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
@@ -7,6 +7,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Knowledge",
     items: [
       { href: "/", label: "Command center", icon: LayoutDashboard },
+      { href: "/status", label: "Pipeline status", icon: Activity },
       { href: "/pipeline", label: "Knowledge pipeline", icon: GitBranch },
       { href: "/sources", label: "Sources", icon: Database },
       { href: "/raw", label: "Raw store", icon: FolderArchive },

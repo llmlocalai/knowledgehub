@@ -1,0 +1,763 @@
+"""kh_flows.py - the flow runner behind the command center. Stdlib only, loaded by knowledgehub_bridge.py.
+
+A flow is one mission run on the Mac. It keeps its state in logs/hub-flows/<id>.json after every step, so a
+closed browser changes nothing and a restarted bridge can resume it. Each mission is a fixed list of steps.
+A step may finish, stop for the owner (a gate), or send the flow back to an earlier step (a loop, with a limit).
+
+  script   ask -> spec -> approve -> build -> verify -> reflex -> report          repair loop inside the harness
+  answer   search -> rerank -> claims -> expert -> checker -> report              checker sends a weak answer back
+  source   sources -> raw -> approve -> promote -> extract..index -> search       gate before anything is promoted
+  cvn      sources -> raw -> lead -> search -> worker -> reconcile -> checker -> approve -> report
+           reconcile sends the lead back for another round until a round finds nothing new
+
+Nothing here takes a shell string. Jobs go through the bridge's own whitelist (start_job). Models are called by
+role through the harness. One flow at a time holds the large-model lease; the others wait and say so.
+"""
+from __future__ import annotations
+
+import json, re, threading, time, uuid
+from pathlib import Path
+
+ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
+RUN = re.compile(r"\d{8}-\d{6}-[a-z0-9-]{1,80}")
+MISSIONS = {
+    "script": ["ask", "spec", "approve", "build", "verify", "reflex", "report"],
+    "answer": ["search", "rerank", "claims", "expert", "checker", "report"],
+    "source": ["sources", "raw", "approve", "promote", "extract", "chunk", "embed", "index", "search", "evals"],
+    "cvn": ["sources", "raw", "lead", "search", "worker", "reconcile", "checker", "approve", "report"],
+}
+LOOPS = {"answer": ("checker", "expert", "recheck", 3), "cvn": ("reconcile", "lead", "breaks", 10), "script": ("verify", "build", "repair", 4)}
+MODEL_STEPS = {"spec", "build", "expert", "checker", "lead", "worker", "second"}
+LIVE = ("running", "waiting", "paused")
+
+
+class Bad(Exception):
+    pass
+
+
+class Fail(Exception):
+    """The step ended badly. The flow stops here and can be resumed from this step."""
+
+
+class Halt(Exception):
+    """The owner stopped the flow."""
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9.%$]+", " ", str(s).lower()).strip()
+
+
+def quote_ok(quote: str, passage: str) -> bool:
+    """A quote counts only when its words stand together in the passage. No stitching with '...'."""
+    q = _norm(quote)
+    return len(q) >= 12 and "..." not in str(quote) and q in _norm(passage)
+
+
+def json_part(text: str):
+    """The JSON object or list in a model reply."""
+    t = re.sub(r"^```[a-z]*|```$", "", str(text).strip(), flags=re.M)
+    for a, b in (("{", "}"), ("[", "]")):
+        i, j = t.find(a), t.rfind(b)
+        if 0 <= i < j and (a == "{" or t.find("{") < 0 or i < t.find("{")):
+            try:
+                return json.loads(t[i:j + 1])
+            except ValueError:
+                continue
+    i, j = t.find("["), t.rfind("]")
+    if 0 <= i < j:
+        return json.loads(t[i:j + 1])
+    raise ValueError("no JSON in the reply")
+
+
+class Flows:
+    def __init__(self, root: Path, workspace: Path, runs_file: Path, start_job, job_view, cancel_job, search, model, sources, inventory):
+        self.root, self.ws, self.runs_file = Path(root), Path(workspace), Path(runs_file)
+        self.start_job, self.job_view, self.cancel_job = start_job, job_view, cancel_job
+        self.search_fn, self.model_fn, self.sources_fn, self.inventory_fn = search, model, sources, inventory
+        self.poll = 1.5
+        self.mem: dict[str, dict] = {}
+        self.sig: dict[str, list] = {}
+        self.cv = threading.Condition(threading.RLock())
+        self.lease = threading.Lock()
+        self.lease_by = ""
+        self.root.mkdir(parents=True, exist_ok=True)
+        for f in sorted(self.root.glob("*.json"))[-200:]:
+            try:
+                s = json.loads(f.read_text())
+            except (OSError, ValueError):
+                continue
+            if s.get("status") in LIVE:                      # the bridge stopped while this flow ran
+                s["status"] = "interrupted"
+                self._event(s, s.get("at") or "", "note", "The bridge restarted during this step. Press Resume to run the step again.")
+                self._save(s)
+            self.mem[s["id"]] = s
+
+    # ---- state
+    def _save(self, s: dict) -> None:
+        f = self.root / f"{s['id']}.json"
+        t = f.with_suffix(".tmp")
+        t.write_text(json.dumps(s, default=str))
+        t.replace(f)
+
+    def _event(self, s: dict, block: str, kind: str, text: str, **kw) -> None:
+        s["seq"] = s.get("seq", 0) + 1
+        s["events"].append({"n": s["seq"], "t": time.time(), "block": block, "kind": kind, "text": str(text)[:600], **kw})
+        s["events"] = s["events"][-400:]
+        s["updated"] = time.time()
+
+    def _tell(self, s, block, kind, text, **kw):
+        with self.cv:
+            self._event(s, block, kind, text, **kw)
+            self._save(s)
+
+    def view(self, fid: str, since: int = 0) -> dict | None:
+        with self.cv:
+            s = self.mem.get(fid)
+            if not s:
+                return None
+            v = {k: x for k, x in s.items() if k != "ctx"}
+            v["events"] = [e for e in s["events"] if e["n"] > since]
+            v["ledger"] = (s["ctx"].get("ledger") or [])[-60:]
+            v["lease"] = self.lease_by
+            return json.loads(json.dumps(v, default=str))
+
+    def list(self) -> list[dict]:
+        with self.cv:
+            keep = ("id", "mission", "title", "status", "at", "round", "rounds", "started", "finished", "why", "ask")
+            return [{k: s.get(k) for k in keep} for s in sorted(self.mem.values(), key=lambda s: -s["started"])][:60]
+
+    # ---- commands from the front end
+    def start(self, body: dict) -> dict:
+        m = str(body.get("mission", ""))
+        if m not in MISSIONS:
+            raise Bad("this mission cannot run yet" if m == "tune" else "unknown mission")
+        p = dict(body.get("params") or {})
+        ask = str(p.get("ask", "")).strip()
+        if m != "source" and not (20 if m == "script" else 10) <= len(ask) <= 2000:
+            raise Bad("say what you need in 20 to 2000 characters" if m == "script" else "say what you need in 10 to 2000 characters")
+        params = {"ask": ask}
+        if m == "source":
+            sid = str(p.get("source", ""))
+            row = next((x for x in self.sources_fn() if x["id"] == sid), None)
+            if not row:
+                raise Bad("pick a registered source")
+            if row["manual"]:
+                raise Bad("that source is collected by hand")
+            params.update(source=sid, dest=row["dest"], title=row["title"], query=str(p.get("query", "")).strip()[:300], quiz=bool(p.get("quiz")))
+        try:
+            rounds = int(body.get("rounds") or 2)
+        except (TypeError, ValueError):
+            raise Bad("rounds must be a number") from None
+        rounds = max(1, min(LOOPS[m][3] if m in LOOPS else 1, rounds))
+        plan = list(MISSIONS[m])
+        for x in list(body.get("extra") or [])[:4]:          # blocks plugged into open sockets
+            after, kind, sid = str(x.get("after", "")), str(x.get("kind", "")), str(x.get("id", ""))
+            if kind not in ("gate", "second"):
+                raise Bad(f"the {kind or 'plugged-in'} block is not built yet, so this mission cannot run with it")
+            if after not in plan or not re.fullmatch(r"s\d", sid):
+                raise Bad("bad socket")
+            if kind == "second" and m not in ("answer", "cvn"):
+                raise Bad("the second checker works on answers and evidence only")
+            plan.insert(plan.index(after) + 1, f"{kind}:{sid}")
+        with self.cv:
+            if sum(1 for s in self.mem.values() if s["status"] in LIVE) >= 4:
+                raise Bad("four missions are open already. Finish or stop one first")
+            fid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+            s = {"id": fid, "mission": m, "title": (ask or params.get("title", ""))[:120], "ask": ask, "params": params, "plan": plan, "i": 0,
+                 "at": plan[0].split(":")[-1], "status": "running", "round": 1, "rounds": rounds, "done": [], "gate": None, "events": [], "seq": 0,
+                 "started": time.time(), "finished": None, "why": "", "result": None, "ctx": {}}
+            self.mem[fid] = s
+            self._event(s, s["at"], "start", "Mission started.")
+            self._save(s)
+        self._go(fid)
+        return self.view(fid)
+
+    def signal(self, fid: str, body: dict) -> dict:
+        k, note = str(body.get("signal", "")), str(body.get("note", "")).strip()[:2000]
+        if k not in ("approve", "send_back", "pause", "resume", "stop"):
+            raise Bad("unknown signal")
+        with self.cv:
+            s = self.mem.get(fid)
+            if not s:
+                raise Bad("no such mission")
+            if k in ("approve", "send_back") and s["status"] != "waiting":
+                raise Bad("this mission is not waiting for you")
+            if k == "send_back" and len(note) < 5:
+                raise Bad("say what should change")
+            if k == "approve" and s["gate"] and s["gate"].get("needs_note") and len(note) < 5:
+                raise Bad("this step needs your answer in the note")
+            if k == "resume" and s["status"] in ("interrupted", "failed", "stopped"):
+                s.update(status="running", why="", finished=None)
+                self.sig[fid] = []
+                self._event(s, s["at"], "note", "Resumed by you.")
+                self._save(s)
+                self._go(fid)
+                return self.view(fid)
+            if s["status"] not in LIVE:
+                raise Bad(f"this mission is {s['status']}")
+            self.sig.setdefault(fid, []).append((k, note))
+            self.cv.notify_all()
+        return self.view(fid)
+
+    def _go(self, fid):
+        threading.Thread(target=self._run, args=(fid,), daemon=True, name=f"flow-{fid}").start()
+
+    # ---- the loop
+    def _check(self, s) -> None:
+        """Between and inside steps: obey pause and stop."""
+        with self.cv:
+            q = self.sig.setdefault(s["id"], [])
+            while True:
+                ks = [k for k, _ in q]
+                if "stop" in ks:
+                    raise Halt()
+                if "pause" in ks and "resume" not in ks[ks.index("pause"):]:
+                    if s["status"] != "paused":
+                        s["status"] = "paused"
+                        self._event(s, s["at"], "note", "Paused by you.")
+                        self._save(s)
+                    self.cv.wait(2)
+                    continue
+                if s["status"] == "paused":
+                    s["status"] = "running"
+                    self._event(s, s["at"], "note", "Resumed by you.")
+                    self._save(s)
+                q[:] = [x for x in q if x[0] not in ("pause", "resume")]
+                return
+
+    def _wait_owner(self, s, block, title, body="", needs_note=False) -> tuple[str, str]:
+        with self.cv:
+            self.sig[s["id"]] = [x for x in self.sig.get(s["id"], []) if x[0] == "stop"]
+            s.update(status="waiting", gate={"block": block, "title": title, "body": str(body)[:20000], "needs_note": needs_note})
+            self._event(s, block, "gate", title)
+            self._save(s)
+            while True:
+                for k, note in self.sig.get(s["id"], []):
+                    if k == "stop":
+                        raise Halt()
+                    if k in ("approve", "send_back"):
+                        self.sig[s["id"]] = []
+                        s.update(status="running", gate=None)
+                        self._event(s, block, "decision", ("Approved." if k == "approve" else "Sent back.") + (f" {note}" if note else ""))
+                        self._save(s)
+                        return k, note
+                self.cv.wait(2)
+
+    def _run(self, fid):
+        s = self.mem[fid]
+        have = False
+        try:
+            while s["i"] < len(s["plan"]):
+                self._check(s)
+                name = s["plan"][s["i"]]
+                kind, _, sid = name.partition(":")
+                block = sid or kind
+                s["at"] = block
+                self._tell(s, block, "step", "Started.")
+                if kind in MODEL_STEPS and not have:
+                    have = self._take_lease(s, block)
+                back = getattr(self, "s_" + kind)(s, block)
+                if kind in ("approve", "gate") and have:
+                    self._drop_lease(); have = False
+                with self.cv:
+                    if back:
+                        to, loop, why = back
+                        j = next(n for n, x in enumerate(s["plan"]) if x.partition(":")[0] == to)
+                        if loop != "sent_back":
+                            s["round"] += 1
+                        self._event(s, block, "loop", why, to=to, loop=loop, round=s["round"])
+                        s["done"] = [d for d in s["done"] if d not in [x.split(":")[-1] for x in s["plan"][j:]]]
+                        s["i"] = j
+                    else:
+                        s["done"].append(block)
+                        s["i"] += 1
+                    self._save(s)
+                if s["plan"][min(s["i"], len(s["plan"]) - 1)].partition(":")[0] in ("approve", "gate") and have:
+                    self._drop_lease(); have = False      # never hold the models while waiting for a person
+            with self.cv:
+                s.update(status="done", finished=time.time())
+                self._event(s, s["at"], "done", "Mission finished.")
+                self._save(s)
+        except Halt:
+            self._end(s, "stopped", "Stopped by you.")
+        except Fail as e:
+            self._end(s, "failed", str(e))
+        except Exception as e:  # noqa: BLE001
+            self._end(s, "failed", f"{type(e).__name__}: {e}")
+        finally:
+            if have:
+                self._drop_lease()
+            with self.cv:
+                self.sig.pop(fid, None)
+
+    def _end(self, s, status, why):
+        with self.cv:
+            s.update(status=status, why=why[:600], finished=time.time(), gate=None)
+            self._event(s, s["at"], status, why)
+            self._save(s)
+
+    def _take_lease(self, s, block) -> bool:
+        told = False
+        while not self.lease.acquire(timeout=1):
+            self._check(s)
+            if not told:
+                self._tell(s, block, "note", "Waiting for the large models. Another mission is using them.")
+                told = True
+        self.lease_by = s["id"]
+        return True
+
+    def _drop_lease(self):
+        self.lease_by = ""
+        self.lease.release()
+
+    # ---- helpers for steps
+    def _job(self, s, block, action, params, watch=None) -> dict:
+        try:
+            j = self.start_job(action, params)
+        except Exception as e:  # noqa: BLE001  (the bridge's own Bad)
+            raise Fail(f"{action}: {e}") from e
+        self._tell(s, block, "job", f"{action} started.", job=j["id"])
+        try:
+            while True:
+                v = self.job_view(j["id"]) or {}
+                if watch:
+                    watch()
+                if v.get("status") != "running":
+                    return v
+                self._check(s)
+                time.sleep(self.poll)
+        except Halt:
+            self.cancel_job(j["id"])
+            self._tell(s, block, "note", f"{action} was cancelled on the Mac.")
+            raise
+
+    def _ask_model(self, s, block, role, system, user) -> str:
+        self._check(s)
+        r = self.model_fn(role, [{"role": "system", "content": system}, {"role": "user", "content": user}])
+        self._check(s)
+        if r.get("error") or not str(r.get("text", "")).strip():
+            raise Fail(f"{role} model: {r.get('error') or 'empty reply'}")
+        self._tell(s, block, "model", f"{r.get('model', role)} answered in {r.get('seconds', 0)} s.")
+        return r["text"]
+
+    def _ask_json(self, s, block, role, system, user):
+        err = ""
+        for _ in range(2):
+            t = self._ask_model(s, block, role, system, user + (f"\n\nYour last reply was rejected: {err}. Reply with the JSON only." if err else ""))
+            try:
+                return json_part(t)
+            except ValueError as e:
+                err = str(e)[:160]
+        raise Fail(f"{role} model gave no usable JSON: {err}")
+
+    def _passages(self, s, block, queries, mode="kb") -> int:
+        seen = {p["ref"] for p in s["ctx"].setdefault("passages", [])}
+        new = 0
+        for q in queries:
+            self._check(s)
+            r = self.search_fn({"mode": mode, "collection": "DOD-FM", "query": q[:480]})
+            if r.get("error"):
+                self._tell(s, block, "note", f"Search problem: {r['error']}")
+                continue
+            for p in r.get("results") or r.get("claims") or []:
+                text = str(p.get("text") or p.get("claim") or "")[:1600]
+                ref = f"{p.get('source') or p.get('source_path') or 'claim'}::{p.get('chunk', p.get('id', ''))}"
+                if text and ref not in seen:
+                    seen.add(ref); new += 1
+                    s["ctx"]["passages"].append({"id": f"P{len(seen)}", "ref": ref, "text": text, "kind": mode, "round": s["round"]})
+        return new
+
+    def _show(self, s, only=None, room=14000) -> str:
+        out, n = [], 0
+        for p in s["ctx"].get("passages", []):
+            if only and p["round"] != only:
+                continue
+            t = f"[{p['id']}] {p['ref']}\n{p['text']}\n"
+            if n + len(t) > room:
+                break
+            out.append(t); n += len(t)
+        return "\n".join(out)
+
+    # ---- script mission: the ask-to-script harness
+    def s_ask(self, s, b):
+        self._tell(s, b, "out", s["params"]["ask"])
+
+    def s_spec(self, s, b):
+        c = s["ctx"]
+        notes = c.get("notes") or []
+        ask = s["params"]["ask"] + "".join(f"\n\nOwner's note on the last specification: {n}" for n in notes)
+        v = self._job(s, b, "harness.ask", {"ask": ask[:2000]})
+        tail = "\n".join(v.get("tail") or [])
+        run, st = re.findall(r'"run":\s*"([^"]+)"', tail), re.findall(r'"status":\s*"([^"]+)"', tail)
+        if not run or not RUN.fullmatch(run[-1]):
+            raise Fail("the harness returned no run id. Read the job log")
+        c["run"] = s["run"] = run[-1]
+        if st[-1:] != ["awaiting_approval"]:
+            why = re.findall(r'"reason":\s*"((?:[^"\\]|\\.)*)"', tail)
+            raise Fail(f"spec {st[-1] if st else 'failed'}: {why[-1] if why else 'read the job log'}")
+        spec = self._run_file("spec.json", c["run"])
+        n = len((json.loads(spec) if spec else {}).get("acceptance") or [])
+        self._tell(s, b, "out", f"Spec written with {n} acceptance checks.")
+
+    def _run_file(self, rel, run) -> str:
+        f = self.ws / run / rel
+        try:
+            return f.read_text(encoding="utf-8", errors="replace")[:60000]
+        except OSError:
+            return ""
+
+    def s_approve(self, s, b):
+        m, c = s["mission"], s["ctx"]
+        if m == "script":
+            k, note = self._wait_owner(s, b, "Read the spec. Approve it to build, or send it back with a note.", self._run_file("spec.md", c["run"]))
+            if k == "send_back":
+                c.setdefault("notes", []).append(note)
+                return "spec", "sent_back", note
+        elif m == "source":
+            p = s["params"]
+            if not p["dest"].startswith("_raw/"):
+                self._tell(s, b, "note", "This source writes to the live tree, so there is nothing to promote.")
+                return None
+            k, note = self._wait_owner(s, b, f"Copy {p['dest'][5:]} into the live tree?", "The files are copied, never moved, and nothing is overwritten. The next step extracts and indexes them.")
+            if k == "send_back":
+                raise Halt()
+        else:
+            led = c.get("ledger") or []
+            body = "\n".join(f"- {f['fact']} ({f['ref']})" + ("" if f.get("ok", True) else "  DISPUTED: " + f.get("why", "")) for f in led)
+            k, note = self._wait_owner(s, b, f"{len(led)} facts found in {s['round']} rounds. Accept them, or send the lead back with a direction.", body)
+            if k == "send_back":
+                c["direction"] = note
+                return "lead", "sent_back", note
+        return None
+
+    def s_build(self, s, b):
+        c, pos = s["ctx"], [0]
+        steps = self.ws / c["run"] / "steps.jsonl"
+        try:
+            pos[0] = len(steps.read_text().splitlines())
+        except OSError:
+            pass
+
+        def watch():                                        # turn the harness's own steps into events
+            try:
+                rows = steps.read_text(encoding="utf-8").splitlines()
+            except OSError:
+                return
+            for line in rows[pos[0]:]:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    return
+                pos[0] += 1
+                st = r.get("stage")
+                if st == "build":
+                    bad = r.get("failed") or []
+                    ok = not bad and not r.get("error") and not r.get("dispute")
+                    self._tell(s, "build", "out", f"Try {r.get('attempt')}: " + (f"{r.get('tests', 0)} tests pass." if ok else r.get("error") or r.get("dispute") or f"{len(bad)} of {r.get('tests', 0)} tests fail."))
+                    if not ok:
+                        self._tell(s, "verify", "loop", "The failing tests go back to the builder.", to="build", loop="repair", round=r.get("attempt", 1))
+                elif st == "repair":
+                    self._tell(s, "verify", "loop", "The checker's findings go back to the builder.", to="build", loop="repair", round=s["round"])
+                elif st in ("tests", "verify"):
+                    self._tell(s, "verify" if st == "verify" else "build", "out", f"{st}: {r.get('status') or 'written'}" + (f", {r.get('passed')} of {r.get('checks')} checks pass." if st == "verify" else "."))
+        v = self._job(s, b, "harness.approve", {"run": c["run"]}, watch)
+        tail = "\n".join(v.get("tail") or [])
+        st = re.findall(r'"status":\s*"([^"]+)"', tail)
+        c["status"] = st[-1] if st else "error"
+        if c["status"] in ("needs_help", "error", "rejected"):
+            why = re.findall(r'"reason":\s*"((?:[^"\\]|\\.)*)"', tail)
+            raise Fail(f"{c['status']}: {(why[-1] if why else 'read the job log')[:500]}")
+
+    def s_verify(self, s, b):
+        c = s["ctx"]
+        ev = json.loads(self._run_file("evidence.json", c["run"]) or "{}")
+        rows = ev.get("evidence") or []
+        self._tell(s, b, "out", f"{sum(1 for e in rows if e.get('pass'))} of {len(rows)} acceptance checks pass. Harness status: {c['status']}.")
+        if c["status"] == "needs_answer":
+            qs = (ev.get("open_questions") or []) + (ev.get("unsupported_rules") or [])
+            k, note = self._wait_owner(s, b, "The harness will not guess these. Answer them and it writes the spec again.", "\n".join(f"- {q}" for q in qs), needs_note=True)
+            c.setdefault("notes", []).append(note)
+            return "spec", "sent_back", note
+        return None
+
+    def s_reflex(self, s, b):
+        """Done needs proof: every check passes, and no blocking finding, or the flow does not say done."""
+        ev = json.loads(self._run_file("evidence.json", s["ctx"]["run"]) or "{}")
+        rows = ev.get("evidence") or []
+        block = [f for f in ev.get("findings") or [] if f.get("level") == "block"]
+        if not rows or not all(e.get("pass") for e in rows) or ev.get("other_failed") or block:
+            raise Fail("the harness said done and the evidence does not support it")
+        self._tell(s, b, "out", "The evidence supports done." + (" The checker left flags to read." if s["ctx"]["status"] == "delivered_flagged" else ""))
+
+    # ---- answer mission
+    def s_search(self, s, b):
+        c = s["ctx"]
+        if s["mission"] == "source":
+            q = s["params"].get("query") or s["params"]["title"]
+            r = self.search_fn({"mode": "kb", "collection": "DOD-FM", "query": q[:480]})
+            rs = r.get("results") or []
+            stem = s["params"]["dest"].replace("_raw/", "").strip("/")
+            hit = [p for p in rs if stem.lower() in str(p.get("source", "")).lower()]
+            c["hit"] = len(hit)
+            self._tell(s, b, "out", f"\"{q}\" returned {len(rs)} passages, {len(hit)} from this source.")
+            return
+        if c.get("dry"):
+            return self._tell(s, b, "out", "Nothing new to search for.")
+        qs = c.get("queries") or [s["params"]["ask"]]
+        n = self._passages(s, b, qs)
+        c["new_passages"] = n
+        self._tell(s, b, "out", f"{n} new passages from {len(qs)} searches.")
+        if not c["passages"]:
+            raise Fail("the library returned no passages for this. Collect a source that covers it first")
+
+    def s_rerank(self, s, b):
+        self._tell(s, b, "out", "The search tool reranked the shortlist in the same call.")
+
+    def s_claims(self, s, b):
+        n = self._passages(s, b, [s["params"]["ask"]], "claims")
+        self._tell(s, b, "out", f"{n} verified claims added.")
+
+    def s_expert(self, s, b):
+        c = s["ctx"]
+        fix = c.get("objections") or []
+        c["answer"] = self._ask_model(s, b, "specialist",
+            "You answer DoD financial management questions from the passages given. Use only what they say. Put the passage id in square brackets, "
+            "like [P2], after every statement. If the passages do not answer it, say so plainly. Plain sentences, 250 words at most.",
+            f"Question: {s['params']['ask']}\n\nPassages:\n{self._show(s)}" + (f"\n\nYour last answer:\n{c.get('answer', '')}\n\nA checker objected:\n" + "\n".join(f"- {o}" for o in fix) + "\nFix each point or drop the statement." if fix else ""))
+        ids = {p["id"] for p in c["passages"]}
+        c["cited"] = sorted({x for x in re.findall(r"P\d+", c["answer"]) if x in ids}, key=lambda x: int(x[1:]))
+        c["fake"] = sorted({x for x in re.findall(r"\[(P\d+)\]", c["answer"])} - ids)
+        self._tell(s, b, "out", f"Answer written with {len(c['cited'])} sources.")
+
+    def _dispute(self, s, b, role):
+        c = s["ctx"]
+        if s["mission"] == "answer":
+            use = [p for p in c["passages"] if p["id"] in c["cited"]] or c["passages"][:6]
+            r = self._ask_json(s, b, role, 'You check an answer against its sources. List every statement the cited passages do not support. Reply with JSON only: {"objections": ["..."]}. An empty list means every statement is supported.',
+                               f"Question: {s['params']['ask']}\n\nAnswer:\n{c['answer']}\n\nCited passages:\n" + "\n".join(f"[{p['id']}] {p['text']}" for p in use))
+            obj = [str(o)[:300] for o in (r.get("objections") if isinstance(r, dict) else r) or []][:8]
+            obj += [f"{f} is not one of the passages" for f in c.get("fake") or []]
+            if not c["cited"]:
+                obj.append("The answer cites no passage")
+            c["objections"] = obj
+            return obj
+        led = c.get("ledger") or []
+        if not led:
+            return []
+        r = self._ask_json(s, b, role, 'You check facts against their quotes. Reply with JSON only: {"disputed": [{"id": "F1", "why": "..."}]}. List a fact only when its quote does not support it.',
+                           "\n".join(f"{f['id']}: {f['fact']}\n   quote: \"{f['quote']}\"" for f in led[-40:]))
+        bad = {str(x.get("id")): str(x.get("why", ""))[:200] for x in (r.get("disputed") if isinstance(r, dict) else r) or [] if isinstance(x, dict)}
+        for f in led:
+            if f["id"] in bad:
+                f.update(ok=False, why=bad[f["id"]])
+        return list(bad)
+
+    def s_checker(self, s, b, role="checker"):
+        bad = self._dispute(s, b, role)
+        self._tell(s, b, "out", f"{len(bad)} {'objections' if s['mission'] == 'answer' else 'facts disputed'}.")
+        if s["mission"] == "answer" and bad:
+            if s["round"] < s["rounds"]:
+                return "expert", "recheck", "; ".join(bad)[:400]
+            self._tell(s, b, "note", "The round limit is reached. The report lists what stays unsupported.")
+        return None
+
+    def s_second(self, s, b):
+        return self.s_checker(s, b, "worker")
+
+    # ---- source mission
+    def s_sources(self, s, b):
+        if s["mission"] == "source":
+            v = self._job(s, b, "collect.source", {"source": s["params"]["source"]})
+            if v.get("status") != "done":
+                raise Fail("the collector failed: " + " ".join((v.get("tail") or [])[-3:])[:400])
+        rows = self.sources_fn()
+        self._tell(s, b, "out", f"{len(rows)} sources registered, {sum(1 for r in rows if r.get('health') == 'ok')} healthy.")
+
+    def s_raw(self, s, b):
+        inv = self.inventory_fn()
+        if s["mission"] == "source":
+            rel = s["params"]["dest"].replace("_raw/", "")
+            rows = [r for r in inv["raw"] + inv["live"] if r["path"] == rel or rel.startswith(r["path"] + "/") or r["path"].startswith(rel)]
+            self._tell(s, b, "out", f"{sum(r['files'] for r in rows[:1])} files under {rel}.")
+        else:
+            self._tell(s, b, "out", f"{sum(r['files'] for r in inv['raw']):,} raw files on hand, {sum(r['files'] for r in inv['live']):,} live.")
+
+    def s_promote(self, s, b):
+        d = s["params"]["dest"]
+        if not d.startswith("_raw/"):
+            return
+        v = self._job(s, b, "promote.raw", {"path": d[5:].strip("/")})
+        if v.get("status") != "done":
+            raise Fail("promote failed: " + " ".join((v.get("tail") or [])[-2:])[:400])
+        self._tell(s, b, "out", ((v.get("tail") or [""])[-1])[:300])
+
+    def s_extract(self, s, b):
+        v = self._job(s, b, "kb.sync", {"minutes": 30})
+        if v.get("status") != "done":
+            raise Fail("kb_sync failed: " + " ".join((v.get("tail") or [])[-3:])[:400])
+        self._tell(s, b, "out", ((v.get("tail") or [""])[-1])[:300] or "kb_sync finished.")
+
+    def _covered(self, s, b):
+        self._tell(s, b, "out", "Done inside the same kb_sync run.")
+
+    s_chunk = s_embed = s_index = _covered
+
+    def s_evals(self, s, b):
+        if s["params"].get("quiz"):
+            v = self._job(s, b, "eval.quiz", {})
+            self._tell(s, b, "out", " ".join((v.get("tail") or [])[-2:])[:300])
+        else:
+            self._tell(s, b, "out", "This source is searchable." if s["ctx"].get("hit") else "The test search did not return this source. Look at Chunk and Embed next.")
+        self._report(s)
+
+    # ---- evidence mission: lead, search, extract, reconcile, repeat
+    def s_lead(self, s, b):
+        c = s["ctx"]
+        led = "\n".join(f"- {f['fact']}" for f in (c.get("ledger") or [])[-40:]) or "none yet"
+        old = c.setdefault("asked", [])
+        r = self._ask_json(s, b, "specialist", 'You lead a search for evidence in a DoD financial library. Plan the next searches. Use the exact names, line items, appropriations and fiscal years a document would print. Never repeat a search. Reply with JSON only: {"queries": ["...", "..."], "why": "one sentence"}. Four queries at most.',
+                           f"Mission: {s['params']['ask']}\n\nRound {s['round']} of {s['rounds']}.\nFacts so far:\n{led}\n\nSearches already made:\n" + ("\n".join(f"- {q}" for q in old) or "none")
+                           + (f"\n\nThe owner says: {c['direction']}" if c.get("direction") else ""))
+        qs = [str(q).strip()[:300] for q in (r.get("queries") if isinstance(r, dict) else r) or [] if len(str(q).strip()) >= 3]
+        c["queries"] = [q for q in dict.fromkeys(qs) if _norm(q) not in {_norm(o) for o in old}][:4] or ([s["params"]["ask"]] if not old else [])
+        c.pop("direction", None)
+        if not c["queries"]:
+            self._tell(s, b, "out", "The lead has no new search to make.")
+            c["queries"] = []
+            s["ctx"]["dry"] = True
+            return
+        old += c["queries"]
+        self._tell(s, b, "out", "Next searches: " + "; ".join(c["queries"]))
+
+    def s_worker(self, s, b):
+        c = s["ctx"]
+        fresh = self._show(s, only=s["round"], room=16000)
+        c["found"] = []
+        if not fresh:
+            self._tell(s, b, "out", "No new passages to read this round.")
+            return
+        r = self._ask_json(s, b, "worker", 'You read passages and pull out the facts that serve the mission. Every fact needs a quote copied exactly from one passage, with no "..." and no joining of sentences. Reply with JSON only: {"facts": [{"passage": "P1", "fact": "one plain sentence", "subject": "what it measures", "period": "fiscal year or date", "value": "the number with its unit, or empty", "quote": "..."}]}. An empty list is a good answer when nothing fits.',
+                           f"Mission: {s['params']['ask']}\n\nPassages:\n{fresh}")
+        c["found"] = [f for f in (r.get("facts") if isinstance(r, dict) else r) or [] if isinstance(f, dict)][:40]
+        self._tell(s, b, "out", f"{len(c['found'])} facts proposed.")
+
+    def s_reconcile(self, s, b):
+        """Plain code, no model: check each quote, drop repeats, find values that disagree."""
+        c = s["ctx"]
+        led, text = c.setdefault("ledger", []), {p["id"]: p for p in c["passages"]}
+        have, new, dropped = {_norm(f["fact"]) for f in led} | {_norm(f["quote"]) for f in led}, 0, 0
+        for f in c.get("found") or []:
+            p = text.get(str(f.get("passage")))
+            if not p or not quote_ok(f.get("quote", ""), p["text"]) or not str(f.get("fact", "")).strip():
+                dropped += 1
+                continue
+            if _norm(f["fact"]) in have or _norm(f["quote"]) in have:
+                continue
+            nums = re.findall(r"\d[\d,.]*", str(f.get("value") or ""))
+            if nums and not all(n.strip(".,").replace(",", "") in p["text"].replace(",", "") for n in nums):
+                dropped += 1
+                continue
+            have |= {_norm(f["fact"]), _norm(f["quote"])}
+            new += 1
+            led.append({"id": f"F{len(led) + 1}", "fact": str(f["fact"])[:400], "subject": str(f.get("subject", ""))[:120], "period": str(f.get("period", ""))[:40],
+                        "value": str(f.get("value") or "")[:80], "quote": str(f["quote"])[:600], "ref": p["ref"], "round": s["round"], "ok": True})
+        groups: dict = {}
+        for f in led:
+            if f["value"] and f["subject"]:
+                groups.setdefault((_norm(f["subject"]), _norm(f["period"])), {}).setdefault(_norm(f["value"]), []).append(f["id"])
+        c["breaks"] = [{"subject": k[0], "period": k[1], "values": v} for k, v in groups.items() if len(v) > 1]
+        c["found"] = []
+        s["score"] = {"facts": len(led), "new": new, "dropped": dropped, "breaks": len(c["breaks"])}
+        self._tell(s, b, "out", f"{new} new facts, {dropped} dropped for a bad quote, {len(c['breaks'])} values that disagree.", score=s["score"])
+        if c.pop("dry", False) or not new:
+            self._tell(s, b, "note", "This round found nothing new, so the loop ends.")
+        elif s["round"] < s["rounds"]:
+            return "lead", "breaks", f"Round {s['round']} added {new} facts. The lead looks again."
+        return None
+
+    # ---- report
+    def _report(self, s):
+        c, L = s["ctx"], [f"# {s['title'] or s['mission']}", "", f"Mission `{s['mission']}`, flow `{s['id']}`, {s['round']} round(s), {time.strftime('%Y-%m-%d %H:%M')}.", ""]
+        by = {p["id"]: p for p in c.get("passages") or []}
+        if s["mission"] == "script":
+            L += [self._run_file("delivery/README.md", c["run"]) or "The delivery has no README.", "", f"Files: `workspace/{c['run']}/delivery/`"]
+        elif s["mission"] == "answer":
+            L += [c["answer"], "", "## Sources", ""] + [f"- [{i}] {by[i]['ref']}" for i in c["cited"]]
+            if c.get("objections"):
+                L += ["", "## Still unsupported", ""] + [f"- {o}" for o in c["objections"]]
+        elif s["mission"] == "cvn":
+            led = c.get("ledger") or []
+            L += ["## Facts", "", "| Id | Fact | Value | Period | Source | Check |", "|---|---|---|---|---|---|"]
+            L += [f"| {f['id']} | {f['fact']} | {f['value']} | {f['period']} | {f['ref']} | {'ok' if f['ok'] else 'disputed: ' + f.get('why', '')} |".replace("\n", " ") for f in led]
+            if c.get("breaks"):
+                L += ["", "## Values that disagree", ""] + [f"- {x['subject']} {x['period']}: " + "; ".join(f"{v} ({', '.join(i)})" for v, i in x["values"].items()) for x in c["breaks"]]
+            L += ["", "## Searches made", ""] + [f"- {q}" for q in c.get("asked") or []]
+        else:
+            L += [f"- {e['block']}: {e['text']}" for e in s["events"] if e["kind"] == "out"]
+        text = "\n".join(L) + "\n"
+        (self.root / f"{s['id']}.md").write_text(text, encoding="utf-8")
+        s["result"] = text[:40000]
+
+    def s_report(self, s, b):
+        self._report(s)
+        self._tell(s, b, "out", "Report written.")
+
+    # ---- reads for the approval inbox and the scoreboard
+    def runs(self) -> list[dict]:
+        """Harness runs, newest first, with the ones that wait for the owner marked."""
+        out = []
+        try:
+            ds = sorted((d for d in self.ws.iterdir() if RUN.fullmatch(d.name)), key=lambda d: d.name, reverse=True)[:60]
+        except OSError:
+            return out
+        mine = {s["ctx"].get("run"): s["id"] for s in self.mem.values()}
+        for d in ds:
+            try:
+                st = json.loads((d / "state.json").read_text())
+                ask = (d / "ask.md").read_text(encoding="utf-8")[:240]
+            except (OSError, ValueError):
+                continue
+            out.append({"run": d.name, "status": st.get("status"), "created": st.get("created"), "ask": ask, "flow": mine.get(d.name)})
+        return out
+
+    def run_detail(self, run: str) -> dict | None:
+        if not RUN.fullmatch(run) or not (self.ws / run / "ask.md").exists():
+            return None
+        return {"run": run, "ask": self._run_file("ask.md", run), "spec": self._run_file("spec.md", run), "readme": self._run_file("delivery/README.md", run),
+                "steps": self._run_file("steps.jsonl", run).splitlines()[-40:]}
+
+    def scores(self) -> dict:
+        days: dict = {}
+        try:
+            for line in self.runs_file.read_text(encoding="utf-8").splitlines():
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                d = days.setdefault(str(r.get("ts", ""))[:10], {"day": str(r.get("ts", ""))[:10], "runs": 0, "delivered": 0, "stopped": 0, "seconds": 0})
+                d["runs"] += 1
+                d["delivered" if str(r.get("status", "")).startswith("delivered") else "stopped"] += 1
+                d["seconds"] += r.get("seconds") or 0
+        except OSError:
+            pass
+        with self.cv:
+            fl = [{"day": time.strftime("%Y-%m-%d", time.localtime(s["started"])), "mission": s["mission"], "status": s["status"], "rounds": s["round"],
+                   "minutes": round(((s["finished"] or time.time()) - s["started"]) / 60, 1), "score": s.get("score")} for s in self.mem.values()]
+        return {"harness": sorted(days.values(), key=lambda d: d["day"]), "flows": fl[-100:]}
+
+
+def _gate(self, s, b):
+    k, note = self._wait_owner(s, b, "Your gate. Approve to go on, or send it back with a note.", (s["ctx"].get("answer") or "")[:6000] or "\n".join(e["text"] for e in s["events"] if e["kind"] == "out")[-3000:])
+    if k == "send_back":
+        prev = s["plan"][max(0, s["i"] - 1)].partition(":")[0]
+        if s["mission"] == "script":
+            s["ctx"].setdefault("notes", []).append(note); prev = "spec"
+        elif s["mission"] == "answer":
+            s["ctx"]["objections"] = [f"The owner says: {note}"]; prev = "expert" if "expert" in s["done"] else prev
+        elif s["mission"] == "cvn":
+            s["ctx"]["direction"] = note; prev = "lead" if "lead" in s["done"] else prev
+        return prev, "sent_back", note
+    return None
+
+
+Flows.s_gate = _gate
