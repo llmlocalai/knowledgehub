@@ -61,7 +61,7 @@ Rehearse starts nothing. "Run on the Mac" appears when `/api/bridge/health` repo
 | Library | J-books | Budget justification books checked against their catalog | `GET /raw-inventory` |
 | Library | Pipeline | The nine stages, what each runs, its safety rule and its button | `POST /jobs` |
 | System | Downloads | Transfers in progress, four download jobs, collector logs | `GET /downloads`, `GET /logs/<name>` |
-| System | Models | Loaded and installed models, memory against the 56 GB limit, harness roles | `GET /models` |
+| System | Models | Loaded and installed models, memory against the 56 GB limit, harness roles. Starts the model services when they are off, with the Mac locked or unlocked (`bridge/kh_services.py`) | `GET /models`, `POST /jobs` |
 | System | Job log | Jobs started from this browser, kept on the device | |
 | System | Connections | How a click becomes a job, and the safeguards | `GET /health` |
 

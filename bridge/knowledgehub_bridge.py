@@ -188,6 +188,8 @@ ACTIONS = {
     "harness.approve": lambda p: ([PY, str(HARNESS / "ask2script.py"), "--run", _run_id(p), "--approve"], HARNESS),
     "train.adapter": lambda p: ([PY, str(Path(__file__).resolve().parent / "kh_tune.py"), "train", *_tune_dirs(p), _base_model(), str(max(50, min(3000, int(p.get("iters", 600)))))], AI),
     "train.exam": lambda p: ([PY, str(Path(__file__).resolve().parent / "kh_tune.py"), "exam", *_tune_dirs(p), _base_model()], AI),
+    # turn the model services on; works with the screen locked
+    "models.start": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "kh_services.py")], AI),
     # internal (run in a thread, logged like the others)
     "raw.audit": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "raw_inventory.py"), *(["--full"] if p.get("full") else [])], AI),
     "raw.inventory": "internal",
@@ -359,6 +361,16 @@ def downloads() -> dict:
     return {"items": items, "logs": logs, "free_gb": round(shutil.disk_usage(AI).free / 1e9)}
 
 
+def stay_awake() -> bool:
+    """Keep the Mac from idle sleep while the bridge runs, so the site and missions answer with the
+    screen locked. The display may still turn off. caffeinate ends when this process ends."""
+    try:
+        subprocess.Popen(["/usr/bin/caffeinate", "-i", "-s", "-w", str(os.getpid())], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
+
+
 def models() -> dict:
     import urllib.request
     out = {"ollama": {}, "mlx": None}
@@ -448,7 +460,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if p == "health":
                 du = shutil.disk_usage(AI)
-                return self._send(200, {"ok": True, "host": os.uname().nodename, "ai_data_free_gb": round(du.free / 1e9),
+                return self._send(200, {"ok": True, "host": os.uname().nodename, "keep_awake": globals().get("AWAKE", False), "ai_data_free_gb": round(du.free / 1e9),
                                         "flows": True, "missions": [k for k in kh_flows.MISSIONS],
                                         "waiting": sum(1 for f in FLOWS.list() if f["status"] == "waiting"),
                                         "running": [j["action"] for j in JOBS.values() if j["status"] == "running"]})
@@ -535,6 +547,7 @@ if __name__ == "__main__":
     if len(TOKEN) < 24:
         sys.exit("KH_BRIDGE_TOKEN missing or shorter than 24 characters")
     load_flows()
+    AWAKE = stay_awake()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         for p in list(PROCS.values()):

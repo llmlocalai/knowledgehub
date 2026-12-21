@@ -1,4 +1,7 @@
 "use client";
+import { Play } from "lucide-react";
+import JobConsole from "@/components/JobConsole";
+import { useJobs } from "@/components/JobsProvider";
 import { useBridge } from "@/components/useBridge";
 import { gb } from "@/lib/format";
 import { PageHeader } from "@/components/hud/PageHeader";
@@ -27,6 +30,8 @@ const DEMO: Models = {
 
 export default function Models() {
   const live = useBridge<Models>("models", 10000);
+  const { jobs, start, mode } = useJobs();
+  const starting = jobs.find(j => j.action === "models.start" && Date.now() - j.started < 600_000);
   const d = live.data ?? DEMO;
   const off = !!d.ollama.installed_error;
   const loaded = d.ollama.loaded ?? [];
@@ -38,8 +43,12 @@ export default function Models() {
         description={`Every model runs on the Mac Studio. Ollama may hold ${gb(CEILING)} of its ${gb(RAM)}. ${live.data ? "Read from the Mac now." : "The Mac is not connected, so this is the last known set."}`}
         meta={[["Installed", off ? "not known" : installed.length], ["Loaded", loaded.length], ["Memory in use", gb(used)]]} />
       {off && (
-        <p className="card border-l-[9px] !border-l-[var(--bad)] p-4" role="alert"><b>The models are off.</b> The Mac answers, but Ollama does not. Open <b>Start AI Local Server</b> on the Mac's desktop, then wait a minute. No mission can run until then.</p>
+        <div className="card grid gap-3 border-l-[9px] !border-l-[var(--bad)] p-4" role="alert">
+          <p><b>The models are off.</b> The Mac answers, but Ollama does not, so no mission can run. You can start them from here, with the Mac locked or unlocked.</p>
+          <div><button type="button" className="btn btn-primary" disabled={!mode.canRun || starting?.status === "running"} onClick={() => start("models.start", "Start the models", {}, [])}><Play size={13} />{starting?.status === "running" ? "Starting" : "Start the models"}</button></div>
+        </div>
       )}
+      {starting && <Panel label="Starting the models" flush><JobConsole job={starting} height={220} /></Panel>}
       <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
         <Panel label="Memory" status={off || used > CEILING ? "bad" : "ok"} bodyClassName="flex flex-col items-center gap-4">
           <RadialGauge size={210} value={used / RAM} marker={CEILING / RAM} label={gb(used)} sub={`of ${gb(RAM)}. The red mark is the ${gb(CEILING)} limit.`} />

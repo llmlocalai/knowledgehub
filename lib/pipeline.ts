@@ -13,7 +13,8 @@ export type ActionId =
   | "kb.sync"
   | "eval.quiz"
   | "harness.ask"
-  | "harness.approve";
+  | "harness.approve"
+  | "models.start";
 
 export type Stage = {
   id: string;
