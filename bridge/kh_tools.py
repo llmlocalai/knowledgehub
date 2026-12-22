@@ -5,6 +5,8 @@
   library remove <name>
   repo add <owner/name>              a shallow copy to read in references/. Nothing in it is run.
   skill add <file.json>              writes skills/<name>/SKILL.md and keeps the version it replaces
+  model pull <tag>                   downloads an Ollama model and shows how far it is. Refused when the disk would get full
+  model try <tag> <question>         asks one question and says how fast it answers
   skill on|off <name>                moves the folder between skills/ and skills-off/
 """
 from __future__ import annotations
@@ -102,6 +104,41 @@ def repo(name: str) -> int:
     return 0
 
 
+TAG = re.compile(r"[a-z0-9][a-z0-9._-]{1,60}(/[a-z0-9._-]{1,60})?(:[a-zA-Z0-9._-]{1,60})?")
+OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+
+
+def model(op: str, tag: str, *words) -> int:
+    import urllib.error, urllib.request
+    if not TAG.fullmatch(tag):
+        sys.exit("a model is a name from ollama.com/library, such as qwen3:4b")
+    ask = lambda path, body: urllib.request.urlopen(urllib.request.Request(f"{OLLAMA}/api/{path}", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}), timeout=900)
+    try:
+        if op == "try":
+            q = " ".join(words)[:600]; t = time.time(); print(f"asking {tag}: {q}", flush=True)
+            r = json.loads(ask("generate", {"model": tag, "prompt": q, "stream": False, "options": {"num_predict": 500}}).read())
+            n, s = r.get("eval_count", 0), max(r.get("eval_duration", 1) / 1e9, .001)
+            print("\n" + re.sub(r"<think>.*?</think>", "", r.get("response", ""), flags=re.S).strip()[:3000] + f"\n\nDONE {n / s:.0f} words and word parts a second. It took {r.get('load_duration', 0) / 1e9:.1f} s to wake up and {time.time() - t:.1f} s in all.")
+            return 0
+        free = shutil.disk_usage(AI).free; big = 0; shown = -1
+        for line in ask("pull", {"model": tag}):
+            d = json.loads(line)
+            if d.get("error"):
+                sys.exit(f"Ollama says: {d['error']}")
+            big = max(big, d.get("total") or 0)
+            if big > free - float(os.environ.get("KH_KEEP_GB", "60")) * 1e9:
+                sys.exit(f"stopped: it needs {big / 1e9:.0f} GB and 60 GB must stay free")
+            p = int((d.get("completed") or 0) / d["total"] * 100) if d.get("total") else shown
+            if p != shown and p % 2 == 0 and big > 1e7:
+                shown = p; print(f"{p}% of {big / 1e9:.1f} GB", flush=True)
+        print(f"DONE {tag} is on this Mac. It has no job yet: give it a role after it passes an exam.")
+        return 0
+    except urllib.error.HTTPError as e:
+        sys.exit(f"Ollama says: {e.read().decode(errors='replace')[:200]}")
+    except OSError as e:
+        sys.exit(f"Ollama does not answer: {e}. Press Start the models")
+
+
 def skill(op: str, arg: str) -> int:
     on, off = H / "skills", H / "skills-off"
     if op in ("on", "off"):
@@ -127,4 +164,4 @@ def skill(op: str, arg: str) -> int:
 
 if __name__ == "__main__":
     kind, *rest = sys.argv[1:]
-    sys.exit({"library": lambda: library(*rest), "repo": lambda: repo(rest[1]), "skill": lambda: skill(*rest)}[kind]())
+    sys.exit({"library": lambda: library(*rest), "repo": lambda: repo(rest[1]), "skill": lambda: skill(*rest), "model": lambda: model(*rest)}[kind]())

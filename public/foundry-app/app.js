@@ -10,7 +10,7 @@ let D = { placed: {}, swap: { embed: "qwen", worker: "q38" }, mission: "script",
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.swap && s.placed && MISSIONS.some(m => m.id === s.mission)) D = { ...D, ...s, ask: s.ask || {}, sol: s.sol || "weapon-cost-cvn79" }; if (!s?.v5) D.swap.embed = "qwen"; D.v5 = 1; } catch {}
 const past = [], future = [], R = { token: 0, i: -1, round: 1, on: false, paused: false, wait: null, done: new Set(), log: [] };
 const L = { lab: null, on: false, write: false, health: null, flow: null, seen: 0, flows: [], runs: [], scores: null, models: null, sources: [], job: null, out: null, later: "", form: false, q: [], busy: false };
-const FULL = ["map", "solutions", "tuning", "improve", "missions", "guide", "steps", "tracker", "play", "plan", "fmr", "facts", "setup"]; let SOL = []; try { SOL = await (await fetch("./solutions.json")).json(); } catch {}
+const FULL = ["map", "solutions", "tuning", "improve", "missions", "guide", "steps", "tracker", "play", "plan", "fmr", "facts", "setup", "build"]; let SOL = []; try { SOL = await (await fetch("./solutions.json")).json(); } catch {}
 let page = "building", sel = null, tab = "tele", held = null, fresh = null, hov = null, gl = false, room = null, rounds = 2, labels = true, pics = {}, stn = "learn", gq = "", step = "lib.download", play1 = null, tf = "all", open2 = ""; try { const s = localStorage.getItem(KEY + ".step"); if (ALLSTEPS.some(a => a.key === s)) step = s; } catch {}
 
 const spare = k => SPARES.find(s => s.kind === k), rm = id => ROOMS.find(r => r.id === id), mission = () => MISSIONS.find(m => m.id === D.mission);

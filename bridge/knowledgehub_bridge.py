@@ -268,7 +268,7 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace"))
 kh_tools_pkg = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
 TOOLS = str(HERE / "kh_tools.py")
-ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.recheck": "ref"}   # only one job of a group at a time
+ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval"}   # only one job of a group at a time
 
 def _paras(p):
     ids = [int(x) for x in list(p.get("ids") or [])[:12] if str(x).isdigit()]
@@ -277,6 +277,21 @@ def _paras(p):
     return ",".join(map(str, ids))
 
 
+def _tag(p):
+    s = str(p.get("model", "")).strip()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,60}(/[a-z0-9._-]{1,60})?(:[A-Za-z0-9._-]{1,60})?", s):
+        raise Bad("a model is a name from ollama.com/library, such as qwen3:4b")
+    return s
+
+
+def _question(p):
+    q = str(p.get("ask", "")).strip()
+    if not 3 <= len(q) <= 600 or q.startswith("-"):
+        raise Bad("type a question")
+    return q
+
+
+NIGHTLY = AGENT / "nightly"
 USA_FYS = [a for fy in range(2008, 2021) for a in ("--fy", str(fy))]
 
 ACTIONS = {
@@ -307,6 +322,16 @@ ACTIONS = {
     "ref.prefer": lambda p: ([PY, str(HERE / "kh_ref.py"), "prefer", "on" if p.get("on") else "off"], AI),
     "fact.draft": lambda p: ([PY, str(HERE / "kh_fact.py"), "draft", _paras(p)], AI),
     "fact.recheck": lambda p: ([PY, str(HERE / "kh_fact.py"), "recheck"], AI),
+    # one button for each step of a build that ran only at night before
+    "model.pull": lambda p: ([SYS_PY, TOOLS, "model", "pull", _tag(p)], AI),
+    "model.try": lambda p: ([SYS_PY, TOOLS, "model", "try", _tag(p), _question(p)], AI),
+    "kb.embed": lambda p: ([PY, str(NIGHTLY / "embed_backfill.py"), "--collection", "DOD-FM", "--max", "20000"], AGENT),
+    "kb.cites": lambda p: ([PY, str(NIGHTLY / "citations.py"), "--index"], AGENT),
+    "kb.defines": lambda p: ([PY, str(NIGHTLY / "defines.py"), "--index"], AGENT),
+    "eval.search": lambda p: ([PY, str(NIGHTLY / "retrieval_eval.py"), "--run", "--variant", "hub"], AGENT),
+    "eval.chat": lambda p: ([PY, str(NIGHTLY / "chat_eval.py"), "--reps", "1"], AGENT),
+    "eval.claims": lambda p: ([PY, str(NIGHTLY / "claim_fidelity.py"), "--n", "40"], AGENT),
+    "eval.code": lambda p: ([PY, str(HARNESS / "evals/run_bench.py"), "--label", "hub", "--tasks", "t01"], HARNESS),
     # internal (run in a thread, logged like the others)
     "raw.audit": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "raw_inventory.py"), *(["--full"] if p.get("full") else [])], AI),
     "raw.inventory": "internal",
@@ -576,6 +601,17 @@ PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists
 
 def reference(b: dict) -> dict:
     """Open one chapter of the master list, or find a paragraph. Nothing is changed."""
+    if b.get("op") == "code":        # read one script of the fixed list
+        try:
+            return kh_setup.code(AI, str(b.get("name", "")), kh_trace.clean)
+        except ValueError as e:
+            raise Bad(str(e)) from e
+    if b.get("op") == "rag":         # look inside one search
+        r = subprocess.run([PY, str(HERE / "kh_rag.py"), _question({"ask": b.get("q")})], cwd=AGENT, capture_output=True, text=True, timeout=36, env={**os.environ, "KH_AGENT": str(AGENT)})
+        v = json.loads(next((l for l in reversed(r.stdout.splitlines()) if l.startswith("@@KH@@")), '@@KH@@{"error": "the library did not answer"}')[6:])
+        if v.get("error"):
+            raise Bad(v["error"])
+        return v
     if not kh_ref.DB.exists():
         raise Bad("the master list is not built yet. Press Build the master list")
     if b.get("op") == "unit":

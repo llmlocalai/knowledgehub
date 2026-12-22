@@ -122,3 +122,4 @@ Search runs through `bridge/kh_search.py` with the agent-server environment, so 
 - `/fmr`: the FMR master list, `bridge/kh_ref.py`, saved in `data/reference/fmr.sqlite`. Every paragraph with edition, volume, chapter, page and four checks. No AI.
 - `/facts`: gold facts, `bridge/kh_fact.py`, saved in `data/reference/facts.sqlite`. Six checks, then the owner decides. Gold facts come first in search and become study cards.
 - Tests: `python3 bridge/test_ref.py`.
+- `/build`: the build guide (`public/foundry-app/build.js`). 15 builds in order, 95 steps, each with its button, Terminal command, script, where to look and the Mac's own evidence that it works. `Read the script` opens a file from the fixed list `CODE` in `bridge/kh_setup.py`. `bridge/kh_rag.py` shows both halves of one hybrid search.

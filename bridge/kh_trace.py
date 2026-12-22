@@ -211,7 +211,10 @@ JOBS = {"collect.source": ("Download a source", "_collector/collect.py"), "colle
         "eval.quiz": ("Quiz the agent", "nightly/agent_quiz.py"), "harness.ask": ("Write a spec", "harness/ask2script.py"), "harness.approve": ("Build and test a script", "harness/ask2script.py"), "train.adapter": ("Train an adapter", "kh_tune.py"),
         "train.exam": ("Sealed exam", "kh_tune.py"), "models.start": ("Start the models", "kh_services.py"), "raw.audit": ("Check the raw store", "raw_inventory.py"), "raw.inventory": ("Count the files", "knowledgehub_bridge.py"), "promote.raw": ("Move a folder into the library", "knowledgehub_bridge.py"),
         "library.add": ("Add a library", "kh_tools.py"), "library.remove": ("Remove a library", "kh_tools.py"), "repo.add": ("Copy a GitHub repo", "kh_tools.py"), "skill.add": ("Save a skill", "kh_tools.py"), "skill.switch": ("Switch a skill", "kh_tools.py"),
-        "project.plan": ("Plan a project", "harness/ask2project.py"), "project.build": ("Build a project", "harness/ask2project.py")}
+        "project.plan": ("Plan a project", "harness/ask2project.py"), "project.build": ("Build a project", "harness/ask2project.py"),
+        "ref.build": ("Build the FMR master list", "kh_ref.py"), "ref.exam": ("FMR paragraph exam", "kh_ref.py"), "ref.prefer": ("Rank the FMR editions", "kh_ref.py"), "fact.draft": ("Draft gold facts", "kh_fact.py"), "fact.recheck": ("Check the gold facts", "kh_fact.py"),
+        "model.pull": ("Download a model", "kh_tools.py"), "model.try": ("Try a model", "kh_tools.py"), "kb.embed": ("Give cards their numbers", "nightly/embed_backfill.py"), "kb.cites": ("Link citations", "nightly/citations.py"), "kb.defines": ("Link definitions", "nightly/defines.py"),
+        "eval.search": ("Search exam", "nightly/retrieval_eval.py"), "eval.chat": ("Chat exam", "nightly/chat_eval.py"), "eval.claims": ("Check a sample of notes", "nightly/claim_fidelity.py"), "eval.code": ("Code exam", "harness/evals/run_bench.py")}
 WORKER = {"harness.ask", "harness.approve", "project.plan", "project.build"}
 
 
@@ -223,7 +226,7 @@ def feed(ai: Path, workspace: Path, jobs: list[dict], flows: list[dict], nt: dic
     for j in jobs + old:
         name, script = JOBS.get(j.get("action"), (j.get("action"), ""))
         p = j.get("params") or {}
-        out.append({"id": j["id"], "at": j.get("started"), "end": j.get("finished"), "what": name, "of": clean(str(p.get("source") or p.get("path") or p.get("name") or p.get("package") or p.get("repo") or p.get("run") or p.get("ask") or ""))[:160],
+        out.append({"id": j["id"], "at": j.get("started"), "end": j.get("finished"), "what": name, "of": clean(str(p.get("source") or p.get("path") or p.get("name") or p.get("package") or p.get("model") or p.get("repo") or p.get("run") or p.get("ask") or ""))[:160],
                     "by": "site", "script": script, "model": roles.get("worker", "") if j.get("action") in WORKER else "", "state": j.get("status"), "kind": "job"})
     for f in flows:
         out.append({"id": f["id"], "at": f.get("started"), "end": f.get("finished"), "what": f.get("mission"), "of": str(f.get("title") or "")[:160], "by": "evening" if f.get("auto") else "site", "script": "kh_flows.py",

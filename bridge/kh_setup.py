@@ -3,7 +3,7 @@
 Key values are never read out: a key counts as set when its line has something after the equals sign."""
 from __future__ import annotations
 
-import os, re, shutil
+import ast, os, re, shutil
 from pathlib import Path
 
 APPS = [  # name, what it is for, how to tell, how to get it, needed
@@ -28,6 +28,38 @@ KEYS = [  # name, what for, where to get it
     ("DATA_GOV_API_KEY", "govinfo: public laws, U.S. Code, committee reports.", "https://api.data.gov/signup/"), ("SAM_API_KEY", "SAM.gov entity and contract data.", "https://sam.gov/profile/details"),
     ("SMTP_USER", "The mailbox that sends the daily report.", "Your mail account"), ("SMTP_APP_PASSWORD", "The app password for that mailbox.", "Your mail account, app passwords"), ("REPORT_TO", "Who gets the daily report.", "Any address"),
 ]
+
+
+# The scripts a person may read on the site. A fixed list: nothing else can be opened, and keys are blanked before anything leaves the Mac.
+CODE = {k: v for v in """knowledge-bank/DOD-FM-Knowledge-Bank/_collector/collect.py knowledge-bank/DOD-FM-Knowledge-Bank/_collector/fetch_large.py knowledge-bank/DOD-FM-Knowledge-Bank/_collector/dedupe.py
+ knowledge-bank/DOD-FM-Knowledge-Bank/_collector/daily-cycle.sh knowledge-bank/DOD-FM-Knowledge-Bank/_collector/daily_report.py ollama-env.sh
+ apps/agent-server/kb_sync.py apps/agent-server/kb_extract.py apps/agent-server/kb_ingest.py apps/agent-server/kb_embed.py apps/agent-server/pgschema.sql apps/agent-server/agent_loop.py apps/agent-server/answer_guard.py
+ apps/agent-server/mem_budget.py apps/agent-server/model_roles.json apps/agent-server/tools/knowledge_base.py apps/agent-server/tools/citation_keys.py apps/agent-server/tools/define_keys.py apps/agent-server/tools/passage_dedup.py apps/agent-server/backends/rerank_server.py
+ apps/agent-server/nightly/embed_backfill.py apps/agent-server/nightly/citations.py apps/agent-server/nightly/defines.py apps/agent-server/nightly/retrieval_eval.py apps/agent-server/nightly/agent_quiz.py apps/agent-server/nightly/chat_eval.py
+ apps/agent-server/nightly/claim_fidelity.py apps/agent-server/nightly/claim_verify.py apps/agent-server/nightly/corroboration_audit.py apps/agent-server/nightly/scheduler.py apps/agent-server/nightly/seal_evals.py
+ apps/harness/contract.json apps/harness/ask2script.py apps/harness/ask2project.py apps/harness/h/stages.py apps/harness/h/llm.py apps/harness/h/sandbox.py apps/harness/h/reflex.py apps/harness/h/skills.py apps/harness/h/brief.py apps/harness/evals/run_bench.py
+ apps/harness/prompts/spec.md apps/harness/prompts/tests.md apps/harness/prompts/build.md
+ apps/knowledgehub-bridge/knowledgehub_bridge.py apps/knowledgehub-bridge/kh_flows.py apps/knowledgehub-bridge/kh_lab.py apps/knowledgehub-bridge/kh_ref.py apps/knowledgehub-bridge/kh_fact.py apps/knowledgehub-bridge/kh_tune.py apps/knowledgehub-bridge/kh_rag.py
+ apps/knowledgehub-bridge/kh_paper.py apps/knowledgehub-bridge/kh_tools.py apps/knowledgehub-bridge/kh_services.py apps/knowledgehub-bridge/kh_trace.py apps/knowledgehub-bridge/kh_signs.py apps/knowledgehub-bridge/kh_setup.py apps/knowledgehub-bridge/kh_model.py apps/knowledgehub-bridge/raw_inventory.py""".split() for k in ["/".join(v.split("/")[-2:])]}
+
+
+def code(ai: Path, name: str, clean) -> dict:
+    """One script to read: its own note, its parts with the first line of what each does, and its text."""
+    if name not in CODE:
+        raise ValueError("that script is not on the reading list")
+    f = ai / CODE[name]
+    if not f.is_file():
+        raise ValueError(f"{CODE[name]} is not on this Mac")
+    raw = f.read_text(errors="replace"); t = clean(raw); parts, note = [], ""
+    if f.suffix == ".py":
+        try:
+            tree = ast.parse(raw); note = clean(ast.get_docstring(tree) or "")[:1800]
+            for n in tree.body:
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    parts.append({"name": n.name, "line": n.lineno, "size": (n.end_lineno or n.lineno) - n.lineno + 1, "what": clean((ast.get_docstring(n) or "").split("\n\n")[0].replace("\n", " "))[:200]})
+        except SyntaxError:
+            pass
+    return {"name": name, "path": f"/Volumes/AI_DATA/{CODE[name]}", "note": note, "parts": parts, "lines": t.count("\n") + 1, "at": f.stat().st_mtime, "text": t[:90_000], "cut": len(t) > 90_000}
 
 
 def _there(p: str) -> bool:

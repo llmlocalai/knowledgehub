@@ -1,18 +1,26 @@
 import type { Route } from "next";
-import { Activity, BookMarked, BookOpen, Boxes, Building2, ClipboardList, Cpu, Database, FolderArchive, Footprints, Gauge, GitBranch, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Map as MapIcon, Medal, PackageCheck, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
+import { Activity, BookMarked, BookOpen, Boxes, Building2, ClipboardList, Cpu, Database, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Map as MapIcon, Medal, PackageCheck, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
 
 export type NavItem = { href: Route; label: string; icon: LucideIcon; hint?: string };
 
 // Views the command center draws itself. Each has its own address; the 3D building stays loaded between them.
-export const VIEWS: Record<string, string> = { "/": "building", "/map": "map", "/solutions": "solutions", "/tuning": "tuning", "/improve": "improve", "/missions": "missions", "/guide": "guide", "/steps": "steps", "/tracker": "tracker", "/trees": "play", "/plan": "plan", "/fmr": "fmr", "/facts": "facts", "/install": "setup" };
+export const VIEWS: Record<string, string> = { "/": "building", "/map": "map", "/solutions": "solutions", "/tuning": "tuning", "/improve": "improve", "/missions": "missions", "/guide": "guide", "/steps": "steps", "/tracker": "tracker", "/trees": "play", "/plan": "plan", "/fmr": "fmr", "/facts": "facts", "/install": "setup", "/build": "build" };
 export const viewPath = (view: string) => Object.keys(VIEWS).find(p => VIEWS[p] === view) ?? (view === "building" ? "/" : `/#${view}`);
 
 const v = (href: string, label: string, icon: LucideIcon): NavItem => ({ href: href as Route, label, icon });
 export const MAIN: NavItem[] = [
-  v("/", "Building", Building2), v("/steps", "Step by step", Footprints), v("/tracker", "Tracker", Activity), v("/trees", "Trees", Split), v("/map", "Map", MapIcon), v("/solutions", "Solutions", Lightbulb), v("/tuning", "Tuning", SlidersHorizontal),
+  v("/", "Building", Building2), v("/build", "Build it", Hammer), v("/steps", "Step by step", Footprints), v("/tracker", "Tracker", Activity), v("/solutions", "Solutions", Lightbulb), v("/tuning", "Tuning", SlidersHorizontal),
   v("/improve", "Improve", TrendingUp), v("/missions", "Missions", Rocket),
 ];
 export const MENUS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Learn",
+    items: [
+      { href: "/trees" as Route, label: "Decision trees", icon: Split, hint: "Which way? 14 trees, every step" },
+      { href: "/guide" as Route, label: "How it works", icon: HelpCircle, hint: "The whole path with live measures" },
+      { href: "/map" as Route, label: "Map", icon: MapIcon, hint: "All blocks, plugged together" },
+    ],
+  },
   {
     label: "Library",
     items: [
@@ -29,7 +37,6 @@ export const MENUS: { label: string; items: NavItem[] }[] = [
   {
     label: "System",
     items: [
-      { href: "/guide" as Route, label: "How it works", icon: HelpCircle, hint: "The whole path in pictures" },
       { href: "/install" as Route, label: "Install list", icon: PackageCheck, hint: "Programs, models, libraries, keys" },
       { href: "/monitor", label: "Downloads", icon: Gauge, hint: "Transfers and collector logs" },
       { href: "/models", label: "Models", icon: Cpu, hint: "What is loaded in memory" },

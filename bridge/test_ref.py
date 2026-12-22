@@ -54,4 +54,24 @@ kh_fact.recheck(); ok("a changed rule takes the gold away", kh_fact.table()["cou
 (TMP / "k").mkdir(); (TMP / "k/collector.env").write_text("DATA_GOV_API_KEY=secret123\nSAM_API_KEY=\n"); (TMP / "Do-It.command").write_text("#!/bin/zsh\n# Do-It.command (2026): does it.\n")
 v = kh_setup.setup(TMP, TMP, TMP / "k"); ok("a key is only set or not set", "secret123" not in json.dumps(v) and [k["have"] for k in v["keys"][:2]] == [True, False])
 ok("a start file explains itself", v["starters"][0]["what"] == "does it.")
+import re, subprocess, threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+(TMP / "apps/harness").mkdir(parents=True); (TMP / "apps/harness/ask2script.py").write_text('"""A note.\n\nMore."""\nAPI_KEY = "abc123secret"\ndef go():\n    """Goes."""\n')
+import kh_trace  # noqa: E402
+v = kh_setup.code(TMP, "harness/ask2script.py", kh_trace.clean)
+ok("a script opens with its parts and without its keys", v["parts"][0]["what"] == "Goes." and v["note"].startswith("A note") and "abc123secret" not in json.dumps(v))
+ok("only scripts of the list open", all(no(lambda n=n: kh_setup.code(TMP, n, str)) for n in ("bridge.env", "../bridge.env", "_collector/collector.env", "")) and not any("env" in k and k != "AI_DATA/ollama-env.sh" and "ollama" not in k for k in kh_setup.CODE))
+class O(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_POST(self):
+        b = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); self.send_response(200); self.end_headers()
+        if self.path.endswith("generate"): self.wfile.write(json.dumps({"response": "<think>hm</think>An order placed.", "eval_count": 50, "eval_duration": 1e9, "load_duration": 2e9}).encode()); return
+        size = 9e14 if b["model"] == "huge:1b" else 2e9
+        for p in (0, .5, 1): self.wfile.write((json.dumps({"status": "pulling", "total": size, "completed": size * p}) + "\n").encode())
+srv = HTTPServer(("127.0.0.1", 0), O); threading.Thread(target=srv.serve_forever, daemon=True).start()
+def tool(*a): return subprocess.run([sys.executable, str(Path(__file__).with_name("kh_tools.py")), "model", *a], capture_output=True, text=True, env={**os.environ, "KH_KEEP_GB": "1", "OLLAMA_URL": f"http://127.0.0.1:{srv.server_port}"})
+r = tool("pull", "small:1b"); ok("a model download shows how far it is", "50% of 2.0 GB" in r.stdout and "DONE small:1b" in r.stdout)
+r = tool("pull", "huge:1b"); ok("a model that would fill the disk is refused", r.returncode and "must stay free" in r.stderr)
+r = tool("try", "small:1b", "What is an obligation?"); ok("a model answers and says how fast", "An order placed." in r.stdout and "50 words" in r.stdout and "hm<" not in r.stdout)
+ok("a strange name is refused", tool("pull", "../../x").returncode and tool("pull", "--help").returncode)
 print(f"{N[0]} of {N[1]} pass"); sys.exit(N[0] != N[1])
