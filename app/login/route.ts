@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 function page(next: string, note: string, status: number, bad = false) {
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Sign in | MACLLP command center</title><link rel="icon" href="/icon.svg">
+<title>Sign in | MACLLP command center</title><link rel="icon" href="/icon.svg"><script src="/foundry-app/i18n.js"></script>
 <link rel="stylesheet" href="/foundry-app/theme.css"><script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="system"&&matchMedia("(prefers-color-scheme:dark)").matches)document.documentElement.classList.add("dark")}catch(e){}</script>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr);background:var(--bg);color:var(--ink);font:400 var(--f3)/1.5 var(--sans);-webkit-font-smoothing:antialiased}
@@ -75,7 +75,7 @@ var p=document.getElementById("pw"),s=document.getElementById("see"),g=document.
 s.onclick=function(){var on=p.type==="password";p.type=on?"text":"password";s.textContent=on?"Hide":"Show";s.setAttribute("aria-pressed",on);p.focus()};
 document.forms[0].onsubmit=function(){p.type="password";g.disabled=true;g.textContent="Signing in…"};
 addEventListener("pageshow",function(){g.disabled=false;g.textContent="Sign in"});
-</script></body></html>`;
+</script><p data-en style="text-align:center"><a href="#" onclick="KH_TR.set('en')">English</a> &nbsp; <a href="#" onclick="KH_TR.set('zh')">中文</a></p><script>KH_TR.start()</script></body></html>`;
   return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "same-origin" } });
 }
 

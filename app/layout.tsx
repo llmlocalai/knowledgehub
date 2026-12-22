@@ -3,6 +3,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { CommandFrame } from "@/components/CommandFrame";
+import { Guide } from "@/components/Guide";
 import Providers from "@/components/Providers";
 import { SiteHeader } from "@/components/site-header";
 
@@ -20,11 +21,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head><script src="/foundry-app/i18n.js" /></head>
       <body>
         <Providers>
           <SiteHeader />
           <CommandFrame />
           {children}
+          <Guide />
         </Providers>
         <Analytics />
         <SpeedInsights />

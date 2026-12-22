@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, RefreshCw, Search } from "lucide-react";
+import { ChevronDown, MessageCircleQuestion, Moon, Sun, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -31,12 +31,21 @@ export function SiteHeader() {
   const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   useEffect(() => {
     setReady(true);
+    window.KH_TR?.start(); // after React has taken over the page, so both agree on the text
     const el = ref.current;
     if (!el) return;
     const o = new ResizeObserver(() => document.documentElement.style.setProperty("--hd", `${el.offsetHeight}px`));
     o.observe(el);
     return () => o.disconnect();
   }, []);
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    const look = () => setLeft(window.KH_TR?.zh ? window.KH_TR.waiting().length : 0);
+    look();
+    window.addEventListener("kh:zh", look); window.addEventListener("storage", look); window.addEventListener("kh:lang", look);
+    return () => { window.removeEventListener("kh:zh", look); window.removeEventListener("storage", look); window.removeEventListener("kh:lang", look); };
+  }, []);
+  const zh = ready && !!window.KH_TR?.zh;
   const dark = ready && resolvedTheme === "dark";
   const tab = (href: string) => ({ href: href as "/", "aria-current": isActive(href, path) ? ("page" as const) : undefined });
   return (
@@ -67,8 +76,13 @@ export function SiteHeader() {
         <Link href="/models" prefetch={false} className="kh-mode" style={{ color: asleep || error ? "var(--bad)" : mode.live ? "var(--ok)" : "var(--mag)" }} title={error || (asleep ? "The Mac is connected. One of its model servers is off." : "") || bridge.health?.detail || (ready && mode.live ? `Next automatic sync ${clock(sync.next())}` : undefined)}>{asleep && !error ? "Models off" : mode.label}</Link>
         <button type="button" className={`btn ${list.length ? "btn-primary" : ""}`} disabled={busy} title={list.length ? `Send ${list.length} waiting and read the Mac now` : "Read the Mac now"} onClick={() => sync.now()}><RefreshCw size={13} />{busy ? "Syncing" : list.length ? `Sync now (${list.length})` : "Sync now"}</button>
         {something && <button type="button" className="btn" aria-pressed={follow > 0} title="Look every 15 seconds for up to 10 minutes" onClick={() => sync.follow(follow === 0)}>{follow > 0 ? "Following" : "Follow"}</button>}
+        <button type="button" className="btn btn-ask" title="Ask how, where, why, who and what comes next" onClick={() => window.dispatchEvent(new Event("kh:guide"))}><MessageCircleQuestion size={14} />Ask the guide</button>
         <button type="button" className="btn" aria-label="Search or run a command" title="Search or run a command (⌘K)" onClick={() => window.dispatchEvent(new Event("kh:palette"))}><Search size={14} /></button>
-        <button type="button" className="btn" onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? "Light" : "Dark"}</button>
+        <div className="kh-lang" role="group" aria-label="Language" data-en>
+          <button type="button" className="btn" aria-pressed={!zh} title="English" onClick={() => zh && window.KH_TR?.set("en")}>EN</button>
+          <button type="button" className="btn" aria-pressed={zh} title={left ? `${left} 句新内容还没有中文。点“立即同步”，本机模型会翻译。` : "整个网站显示中文"} onClick={() => !zh && window.KH_TR?.set("zh")}>中文{zh && left > 0 ? ` (${left})` : ""}</button>
+        </div>
+        <button type="button" className="btn" aria-label={dark ? "Light" : "Dark"} title={dark ? "Light" : "Dark"} onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? <Sun size={14} /> : <Moon size={14} />}</button>
         {bridge.health?.login && <form method="post" action="/logout"><button type="submit" className="btn">Sign out</button></form>}
       </div>
     </header>

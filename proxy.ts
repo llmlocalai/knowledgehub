@@ -8,7 +8,7 @@ export function proxy(req: NextRequest) {
   const pass = process.env.HUB_PASS;
   const path = req.nextUrl.pathname;
   // The sign-in page and the theme it uses are the only things open to a visitor without the password.
-  const open = path === "/login" || path === "/logout" || path === "/foundry-app/theme.css" || path.startsWith("/foundry-app/fonts/");
+  const open = path === "/login" || path === "/logout" || path === "/foundry-app/theme.css" || path === "/foundry-app/i18n.js" || path.startsWith("/foundry-app/fonts/");
   if (!pass || open) return NextResponse.next();
   if (validSession(req.cookies.get(COOKIE)?.value, pass)) return NextResponse.next();
   // A page goes to the sign-in form. Data and scripts get a plain 401 that the pages recognize.

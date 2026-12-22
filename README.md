@@ -122,4 +122,17 @@ Search runs through `bridge/kh_search.py` with the agent-server environment, so 
 - `/fmr`: the FMR master list, `bridge/kh_ref.py`, saved in `data/reference/fmr.sqlite`. Every paragraph with edition, volume, chapter, page and four checks. No AI.
 - `/facts`: gold facts, `bridge/kh_fact.py`, saved in `data/reference/facts.sqlite`. Six checks, then the owner decides. Gold facts come first in search and become study cards.
 - Tests: `python3 bridge/test_ref.py`.
-- `/build`: the build guide (`public/foundry-app/build.js`). 15 builds in order, 95 steps, each with its button, Terminal command, script, where to look and the Mac's own evidence that it works. `Read the script` opens a file from the fixed list `CODE` in `bridge/kh_setup.py`. `bridge/kh_rag.py` shows both halves of one hybrid search.
+- `/build`: the build guide (`public/foundry-app/build.js`). 17 builds in order, 107 steps, each with its button, Terminal command, script, where to look and the Mac's own evidence that it works. `Read the script` opens a file from the fixed list `CODE` in `bridge/kh_setup.py`. `bridge/kh_rag.py` shows both halves of one hybrid search.
+
+## Chinese
+
+`public/foundry-app/i18n.js` runs on every page. It cuts text into sentences, takes numbers, paths, file names and commands out, and looks each sentence up in `zh.json` (ships with the site) and in what the Mac translated since. A sentence with no Chinese waits in the browser and goes out with the next sync. `bridge/kh_zh.py` translates it with the local model and checks every pair with plain code: same numbers, every "no" and "only" kept, no English left over. What fails stays English. Your own corrections go into `data/i18n/my-words.json` on the Mac and win over everything. Text of an official paper shows its exact English under the Chinese. Mark such an element with `data-both`, and one that must never be translated with `data-en`.
+
+After you change text on the site, open each changed page in Chinese and press Sync now, or add the lines to `zh.json`.
+
+## The guide
+
+`components/Guide.tsx` is the panel, `bridge/kh_guide.py` the answer. Its notes are `public/foundry-app/guide-pack.json`, made from the site's own text: run `node scripts/build-guide-pack.mjs` after a text change (`--check` only compares). The local writer model (role `worker`) may use only the notes and the state of the Mac. Plain code takes out every sentence with a number, file or name that no note holds, or a yes where the note says no. A second model compares what is left with its note.
+
+`bridge/kh_check.py` compares what the site says with the real files on the Mac. Run it after a change to either side. Tests: `python3 bridge/test_site.py`.
+

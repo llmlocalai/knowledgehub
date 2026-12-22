@@ -28,3 +28,8 @@
   --acc: #ff8a3a; --acc2: #4cc9ea; --mag: #f09bff; --on: #0a0e15;
   --ok: #4be3a1; --warn: #ffc061; --bad: #ff8b7f;
 }
+/* Chinese: the reader's own system fonts, no wide letter spacing, no slanted type. */
+:root.zh-wait body { visibility: hidden; }
+:root[lang="zh-CN"] { --sans: "IBM Plex Sans", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "IBM Plex Mono", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", ui-monospace, monospace; --disp: "Instrument Serif", "Songti SC", "Noto Serif SC", "SimSun", serif; }
+:root[lang="zh-CN"] em { font-style: normal; }
+[data-orig]::after { content: "原文: " attr(data-orig); display: block; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--hair); color: var(--ink2); font: 400 var(--f2)/1.5 "IBM Plex Sans", system-ui, sans-serif; white-space: pre-wrap; }

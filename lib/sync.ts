@@ -3,7 +3,7 @@
 // Actions wait in a list and go out together with the next sync. Tabs share the copy and the list.
 export const HOUR = 3_600_000;
 const SNAP = "kh.snap.v1", LIST = "kh.outbox.v1", LOCK = "kh-sync";
-const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace", "ref", "facts", "setup"];
+const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace", "ref", "facts", "setup", "lang", "guide"];
 
 export type Action = { key: string; kind: "job" | "cancel" | "flow" | "signal" | "playbook" | "autopilot" | "coach" | "rate" | "paper" | "ref" | "fact"; body: Record<string, unknown>; label: string; at: number };
 export type Answer = { key: string; ok: boolean; error?: string; value?: { id?: string; cmd?: string; status?: string; cancelled?: boolean; paper?: unknown; ref?: unknown } };
@@ -15,6 +15,18 @@ type State = { snap: Snap | null; list: Action[]; busy: boolean; error: string; 
 const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? "") as T; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
+// Chinese: sentences that have none yet go out with each sync, and what the Mac has translated comes back.
+type Tr = { zh: boolean; start(): void; set(l: string): void; t(s: string): string; waiting(): string[]; learn(d: Record<string, string>): void; drop(k: string[]): void; size(): { site: number; mac: number } };
+declare global { interface Window { KH_TR?: Tr } }
+let trTimer: ReturnType<typeof setTimeout> | undefined, trTries = 0;
+function chinese(z?: { done?: Record<string, string>; failed?: string[]; left?: number }) {
+  if (!z || !window.KH_TR) return;
+  window.KH_TR.learn(z.done ?? {});
+  window.KH_TR.drop(z.failed ?? []);
+  clearTimeout(trTimer);
+  if (z.left && trTries < 6) { trTries++; trTimer = setTimeout(() => { if (document.visibilityState === "visible") go([], true); }, 25_000); } // the Mac is translating: ask again, six times at most
+}
+
 const EMPTY: State = { snap: null, list: [], busy: false, error: "", follow: 0 };
 let state = EMPTY, started = false, failedAt = 0, running: Promise<Answer[]> | null = null;
 const subs = new Set<() => void>(), answers = new Set<(a: Answer, x?: Action) => void>();
@@ -24,7 +36,7 @@ const set = (p: Partial<State>) => { state = { ...state, ...p }; for (const f of
 async function call(actions: Action[], want: string[]): Promise<Snap & { results?: Answer[] }> {
   const r = await fetch("/api/bridge/sync", {
     method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
-    body: JSON.stringify({ actions: actions.map(({ key, kind, body }) => ({ key, kind, body })), want, jobs: [...watch.jobs].slice(-20), flow: watch.flow }),
+    body: JSON.stringify({ actions: actions.map(({ key, kind, body }) => ({ key, kind, body })), want, jobs: [...watch.jobs].slice(-20), flow: watch.flow, zh: window.KH_TR?.zh ? window.KH_TR.waiting().slice(-200) : undefined }),
   });
   const d = await r.json().catch(() => ({ error: `the site answered ${r.status}` }));
   if (r.status === 401 && d.signin) { window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); throw new Error("sign in first"); }
@@ -39,7 +51,7 @@ async function run(only: string[] | null, light: boolean): Promise<Answer[]> {
     await navigator.locks.request(LOCK, async () => {
       const all = read<Action[]>(LIST, []), send = (only ? all.filter(a => only.includes(a.key)) : all).slice(0, 20);
       const d = await call(send, light ? ["flows"] : WANT);
-      const { results = [], ...rest } = d;
+      const { results = [], zh, ...rest } = d;
       const old = read<Snap | null>(SNAP, null);
       // A part the Mac could not read keeps its last value. A light call refreshes missions and jobs only and does not move the hourly clock.
       const snap: Snap = { ...old, ...rest, at: light && old ? old.at : Date.now() };
@@ -47,6 +59,8 @@ async function run(only: string[] | null, light: boolean): Promise<Answer[]> {
       const gone = new Set(results.map(x => x.key));
       write(LIST, read<Action[]>(LIST, []).filter(a => !gone.has(a.key)));
       failedAt = 0;
+      window.KH_TR?.learn((rest.lang as { mine?: Record<string, string> } | undefined)?.mine ?? {});
+      chinese(zh as never);
       set({ snap, list: read(LIST, []), error: "" });
       for (const x of results) { out.push(x); for (const f of answers) f(x, send.find(a => a.key === x.key)); }
     });
@@ -98,7 +112,7 @@ export const sync = {
     document.addEventListener("visibilitychange", check);
     window.addEventListener("storage", e => { if (e.key === SNAP || e.key === LIST) set({ snap: read(SNAP, null), list: read(LIST, []) }); });
   },
-  now: () => go(),
+  now: () => { trTries = 0; return go(); },
   // Put an action on the waiting list. It goes out with the next sync.
   add(kind: Action["kind"], body: Action["body"], label: string) {
     const key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

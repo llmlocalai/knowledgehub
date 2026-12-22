@@ -31,7 +31,7 @@ function build(b) {
 const shapeOf = b => k => (b.shape === "bot" ? ({ worker: MODELS.worker, expert: MODELS.expert, checker: MODELS.checker }[b.id] || (q => MODELS.checker(q, M.mustard)))(k) : MODELS[b.shape](k));
 
 function sign(text) {
-  const c = document.createElement("canvas"); c.width = 1024; c.height = 176; const x = c.getContext("2d"); x.font = "400 150px 'Instrument Serif',Georgia,serif"; x.textBaseline = "middle"; const [n, ...w] = text.split("  "); x.fillStyle = "#c92f14"; x.fillText(n, 8, 92); x.fillStyle = tone.ink; x.fillText(w.join(" "), 26 + x.measureText(n).width, 92);
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 176; const x = c.getContext("2d"); x.font = "400 150px 'Instrument Serif','Songti SC','Noto Serif SC',Georgia,serif"; x.textBaseline = "middle"; const [n, ...w] = text.split("  "); x.fillStyle = "#c92f14"; x.fillText(n, 8, 92); x.fillStyle = tone.ink; x.fillText(globalThis.KH_TR?.t(w.join(" ")) ?? w.join(" "), 26 + x.measureText(n).width, 92);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 12; return new T.Mesh(new T.PlaneGeometry(8.6, 1.48), new T.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
 }
 function windowAt(k, x, y, z, w, h, side) { // side: on the left wall

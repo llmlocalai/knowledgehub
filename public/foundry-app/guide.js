@@ -90,7 +90,7 @@ function plan(x) {
   const k = facts(x), lab = x.L.lab, seen = lab?.solutions?.reduce((a, s) => a + (s.facts || 0), 0) || 0;
   return [
     { t: "Connect the Mac", why: "The site reads it once an hour and on Sync now.", ok: x.L.on, now: x.L.on ? "connected" : "not connected", b: ["Sync now", 'data-act="syncnow"'] },
-    { t: "Ask one question", why: "The shortest full trip: search, answer, check. It took 39 seconds on December 21.", ok: k.done("answer"), now: k.done("answer") ? "done" : "not run yet", b: ["Ask a question", 'data-run2="answer"'] },
+    { t: "Ask one question", why: "The shortest full trip: search, answer, check. It took 40 seconds and 31 seconds in the two runs of December 21.", ok: k.done("answer"), now: k.done("answer") ? "done" : "not run yet", b: ["Ask a question", 'data-run2="answer"'] },
     { t: "Mark one result right or wrong", why: "Your verdict is the first thing the lab can learn from.", ok: k.rated.length > 0, now: `${k.rated.length} marked`, b: k.unrated[0] ? ["Open the newest result", `data-flow="${k.unrated[0].id}"`] : ["Ask a question first", 'data-run2="answer"'] },
     { t: "Get one tested script", why: "It proves the approval stop, the tests and the repair loop.", ok: k.done("script"), now: k.done("script") ? "done" : "not run yet", b: ["Describe a script", 'data-run2="script"'] },
     { t: "Fill the sealed exam", why: "Nothing can be judged without it. Write rows topic by topic. One document in ten goes to the exam.", ok: k.c.exam >= 16, now: `${k.c.exam} of 16 questions, ${k.c.train} training rows`, part: k.c.exam / 16, b: [`Write rows: ${k.topic}`, `data-topic="${x.esc(k.topic)}"`] },

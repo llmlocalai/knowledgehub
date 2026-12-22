@@ -35,7 +35,7 @@ async function forward(req: NextRequest, path: string[]) {
   }
   const url = `${base.replace(/\/$/, "")}/${sub}${req.nextUrl.search}`;
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), sub === "search" ? 100_000 : sub === "sync" ? 40_000 : 12_000);
+  const t = setTimeout(() => ctrl.abort(), sub === "search" ? 100_000 : sub === "sync" ? (body?.includes('"op":"guide"') ? 110_000 : 40_000) : 12_000);
   try {
     const r = await fetch(url, {
       method: req.method,

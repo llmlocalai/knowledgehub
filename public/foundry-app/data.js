@@ -3,8 +3,8 @@
 //        part = partly built, none = not built. Facts come from the repo, the bridge and the project notes.
 const STATES = {
   wired: { name: "Has a button", note: "The hub already has a trigger for this. It runs for real once the Mac bridge is connected." },
-  built: { name: "Runs, no button", note: "It works on the Mac today. The front end cannot start it yet." },
-  new: { name: "Code ready", note: "Written and tested on a stand-in on December 21. It has not run with real models yet. It starts working once this site is connected to the Mac." },
+  built: { name: "Runs, no button", note: "It works on the Mac today, as part of a larger step. This block has no button of its own in the building. See Build it for the ones that do." },
+  new: { name: "Code ready", note: "Written and tested. The Missions page shows whether it has already run on your Mac." },
   part: { name: "Partly built", note: "Some of it exists. See the gap below." },
   none: { name: "Not built", note: "Design only. The outline marks where it goes." },
 };
@@ -27,9 +27,9 @@ const BLOCKS = [
   { id: "promote", room: "intake", seq: 2, shape: "lift", name: "Promote", state: "wired", in: "docs", out: "docs",
     what: "Copies a chosen raw folder into the live tree. This is the deliberate step that starts extraction.", mac: "copy _raw/<domain> to <domain>, never overwrite", call: { action: "promote.raw", params: { path: "01-Regulations/Treasury-CARS" } } },
   { id: "extract", room: "intake", seq: 3, shape: "press", name: "Extract", state: "built", in: "docs", out: "text",
-    what: "Turns PDFs into Markdown with headings, reading order and tables.", mac: "kb_extract.py, called by kb_sync", gap: "Runs inside kb_sync, so it has no progress of its own. 182 scanned PDFs still need OCR." },
+    what: "Turns PDFs into Markdown with headings, reading order and tables.", mac: "kb_extract.py, called by kb_sync", gap: "Runs inside kb_sync, so it has no progress of its own. Word files need docling, which is not installed." },
   { id: "chunk", room: "library", seq: 0, shape: "slices", name: "Chunk", state: "built", in: "text", out: "chunks",
-    what: "Cuts text along its headings into passages, keeping the section path with each one.", mac: "kb_extract.py, structure-aware chunks", gap: "The current app never shows this step." },
+    what: "Cuts text along its headings into passages, keeping the section path with each one.", mac: "kb_extract.py, structure-aware chunks" },
   { id: "embed", room: "library", seq: 1, shape: "lattice", name: "Embed", state: "built", in: "chunks", out: "vectors",
     what: "Turns each passage into a vector so meaning can be searched.", mac: "kb_embed.py and embed_backfill.py", swap: "embed",
     proof: "2,812,682 DoD FM passages, 100% embedded on 12-20." },
@@ -40,7 +40,7 @@ const BLOCKS = [
   { id: "rerank", room: "library", seq: 4, shape: "bars", name: "Rerank", state: "built", in: "passages", out: "passages",
     what: "A small model re-reads the shortlist and puts the best passages first.", mac: "rerank_server.py :8091, Qwen3-Reranker-0.6B", proof: "Raised hit@10 from 0.77 to 0.89 with the older nomic model, in the 60,000-chunk test." },
   { id: "claims", room: "library", seq: 5, shape: "books", name: "Verified claims", state: "built", in: "passages", out: "passages",
-    what: "The nightly learner writes claims, then checks them against the source and retires the bad ones.", mac: "nightly/daily-cycle.sh", proof: "3,000 checked on 12-20, 339 retired." },
+    what: "The nightly learner writes claims, then checks them against the source and retires the bad ones.", mac: "nightly/claim_verify.py, run by daily-cycle.sh", proof: "3,000 checked on 12-20, 339 retired." },
   { id: "base", room: "forge", seq: 0, shape: "core", name: "Base model", state: "built", in: "signal", out: "model",
     what: "The open-weight model the DoD FM adapter starts from.", mac: "Qwen3.5-9B on MLX", gap: "Move to a larger base only after the 9B proves the data, the training and the exam." },
   { id: "dataset", room: "forge", seq: 1, shape: "cards", name: "Training set", state: "new", in: "passages, verdict", out: "rows",
@@ -56,7 +56,7 @@ const BLOCKS = [
   { id: "spec", room: "harness", seq: 1, shape: "drafting", name: "Spec", state: "built", in: "text", out: "text",
     what: "The worker writes the spec and its acceptance checks. The checker reviews it.", mac: "ask2script.py, spec stage" },
   { id: "approve", room: "harness", seq: 2, shape: "gate", name: "Your approval", state: "wired", gate: true, in: "text", out: "signal",
-    what: "The run stops here until you approve the spec or send it back.", mac: "ask2script.py --run <id> --approve", call: { action: "harness.approve", params: { run: "<run id>" } }, gap: "Finding the run, reading its spec and sending it back are new code. They work once the Mac is connected." },
+    what: "The run stops here until you approve the spec or send it back.", mac: "ask2script.py --run <id> --approve", call: { action: "harness.approve", params: { run: "<run id>" } }, gap: "A run waits until you decide. No answer means no." },
   { id: "build", room: "harness", seq: 3, shape: "arm", name: "Build", state: "built", in: "signal, text", out: "script",
     what: "The code agent writes the script against the tests.", mac: "ask2script.py, up to 4 tries" },
   { id: "verify", room: "harness", seq: 4, shape: "chamber", name: "Verify", state: "built", in: "script", out: "verdict",
@@ -122,7 +122,7 @@ const SOCKETS = [
 ];
 const SPARES = [
   { kind: "jbook", name: "J-book reader", shape: "books", in: ["docs"], what: "Pulls budget exhibits for one program out of the justification books.", mac: "_raw/11-Budget-Justification", state: "none" },
-  { kind: "ocr", name: "Scan reader (OCR)", shape: "lens", in: ["docs", "text"], what: "Reads scanned pages that hold no text layer.", mac: "to be chosen", state: "none" },
+  { kind: "ocr", name: "Scan reader (OCR)", shape: "lens", in: ["docs", "text"], what: "Reads scanned pages that hold no text layer.", mac: "kb_extract.py, Apple Vision", state: "built" },
   { kind: "sam", name: "SAM.gov lookup", shape: "drawers", in: ["table"], what: "Adds the registered entity to each vendor line.", mac: "_raw/04-Reference-Data/SAM-gov", state: "none" },
   { kind: "gate", name: "Approval gate", shape: "gate", in: ["docs", "text", "passages", "verdict", "table"], gate: true, what: "Stops the run until you approve.", mac: "kh_flows.py, gate step", state: "new" },
   { kind: "second", name: "Second checker", shape: "bot", tint: "#fbbf24", in: ["verdict"], what: "Asks one more model family to dispute the result. It goes after the checker, in an answer or a solution run.", mac: "kh_flows.py, on the worker model", state: "new" },

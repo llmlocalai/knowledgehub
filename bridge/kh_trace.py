@@ -214,7 +214,8 @@ JOBS = {"collect.source": ("Download a source", "_collector/collect.py"), "colle
         "project.plan": ("Plan a project", "harness/ask2project.py"), "project.build": ("Build a project", "harness/ask2project.py"),
         "ref.build": ("Build the FMR master list", "kh_ref.py"), "ref.exam": ("FMR paragraph exam", "kh_ref.py"), "ref.prefer": ("Rank the FMR editions", "kh_ref.py"), "fact.draft": ("Draft gold facts", "kh_fact.py"), "fact.recheck": ("Check the gold facts", "kh_fact.py"),
         "model.pull": ("Download a model", "kh_tools.py"), "model.try": ("Try a model", "kh_tools.py"), "kb.embed": ("Give cards their numbers", "nightly/embed_backfill.py"), "kb.cites": ("Link citations", "nightly/citations.py"), "kb.defines": ("Link definitions", "nightly/defines.py"),
-        "eval.search": ("Search exam", "nightly/retrieval_eval.py"), "eval.chat": ("Chat exam", "nightly/chat_eval.py"), "eval.claims": ("Check a sample of notes", "nightly/claim_fidelity.py"), "eval.code": ("Code exam", "harness/evals/run_bench.py")}
+        "eval.search": ("Search exam", "nightly/retrieval_eval.py"), "eval.chat": ("Chat exam", "nightly/chat_eval.py"), "eval.claims": ("Check a sample of notes", "nightly/claim_fidelity.py"), "eval.code": ("Code exam", "harness/evals/run_bench.py"),
+        "site.translate": ("Translate into Chinese", "kh_zh.py"), "site.check": ("Check this site against the Mac", "kh_check.py")}
 WORKER = {"harness.ask", "harness.approve", "project.plan", "project.build"}
 
 

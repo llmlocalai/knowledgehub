@@ -37,10 +37,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_flows  # noqa: E402
 import kh_lab  # noqa: E402
 import kh_fact  # noqa: E402
+import kh_guide  # noqa: E402
 import kh_ref  # noqa: E402
 import kh_setup  # noqa: E402
 import kh_signs  # noqa: E402
 import kh_trace  # noqa: E402
+import kh_zh  # noqa: E402
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 BANK = AI / "knowledge-bank/DOD-FM-Knowledge-Bank"
@@ -268,7 +270,7 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace"))
 kh_tools_pkg = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
 TOOLS = str(HERE / "kh_tools.py")
-ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval"}   # only one job of a group at a time
+ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "site.translate": "zh", "site.check": "site"}   # only one job of a group at a time
 
 def _paras(p):
     ids = [int(x) for x in list(p.get("ids") or [])[:12] if str(x).isdigit()]
@@ -332,6 +334,9 @@ ACTIONS = {
     "eval.chat": lambda p: ([PY, str(NIGHTLY / "chat_eval.py"), "--reps", "1"], AGENT),
     "eval.claims": lambda p: ([PY, str(NIGHTLY / "claim_fidelity.py"), "--n", "40"], AGENT),
     "eval.code": lambda p: ([PY, str(HARNESS / "evals/run_bench.py"), "--label", "hub", "--tasks", "t01"], HARNESS),
+    # the site itself: its Chinese, and whether it tells the truth about this Mac
+    "site.translate": lambda p: ([PY, str(HERE / "kh_zh.py"), *(["--all", str(AI / "git/knowledgehub/public/foundry-app/zh-keys.json")] if p.get("all") else [])], AI),
+    "site.check": lambda p: ([PY, str(HERE / "kh_check.py")], AI),
     # internal (run in a thread, logged like the others)
     "raw.audit": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "raw_inventory.py"), *(["--full"] if p.get("full") else [])], AI),
     "raw.inventory": "internal",
@@ -564,11 +569,11 @@ def search(body: dict) -> dict:
     return out
 
 
-def model(role: str, messages: list) -> dict:
+def model(role: str, messages: list, quick=False) -> dict:
     """One model call by role, through the harness (kh_model.py), with the harness's own memory rule."""
     helper = Path(__file__).resolve().parent / "kh_model.py"
     try:
-        r = subprocess.run([PY, str(helper), role], cwd=HARNESS, input=json.dumps(messages), capture_output=True, text=True, timeout=1000,
+        r = subprocess.run([PY, str(helper), role, *(["quick"] if quick else [])], cwd=HARNESS, input=json.dumps(messages), capture_output=True, text=True, timeout=1000,
                            env={**os.environ, "KH_HARNESS": str(HARNESS)})
         return json.loads(next(l for l in reversed(r.stdout.splitlines()) if l.startswith("@@KH@@"))[6:])
     except subprocess.TimeoutExpired:
@@ -596,11 +601,57 @@ PARTS = {"flows": lambda: FLOWS.list(), "runs": lambda: FLOWS.runs(), "scores": 
          "trace": lambda: kh_trace.trace(AI, WORK, list(JOBS.values()), FLOWS.list(), Path(os.environ.get("KH_AGENTS", str(Path.home() / "Library/LaunchAgents"))))}
 
 
-PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists() else {"at": 0, "paras": 0, "editions": {}, "exam": []}, facts=lambda: kh_fact.table(), setup=lambda: kh_setup.setup(AI, BANK, COLL))
+PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists() else {"at": 0, "paras": 0, "editions": {}, "exam": []}, facts=lambda: kh_fact.table(), setup=lambda: kh_setup.setup(AI, BANK, COLL), lang=lambda: kh_zh.state(), guide=lambda: guide_state())
+
+
+def now_lines() -> str:
+    """The state of the Mac in a few plain lines, for the guide."""
+    m, t = models(), []; fl = FLOWS.list(); s = kh_signs.signs(AI); day = lambda k: time.strftime("%B %d", time.localtime(s[k]["at"])) if k in s else "no record"
+    t.append("Ollama answers." if not m["ollama"].get("installed_error") else "Ollama is off. Press Start the models."); t.append("The specialist answers." if m.get("mlx") else "The specialist is off. Press Start the models.")
+    for st, w in (("waiting", "waiting for the owner's decision"), ("running", "running"), ("queued", "in line")):
+        r = [f["title"][:70] for f in fl if f["status"] == st]
+        t.append(f"Missions {w}: {len(r)}" + (f" ({'; '.join(r[:3])})" if r else "") + ".")
+    t.append("Buttons running now: " + (", ".join(j["action"] for j in JOBS.values() if j["status"] == "running") or "none") + ".")
+    if "search" in s: t.append(f"Search exam, {day('search')}: {round(s['search']['value'] * 100)}% in the first ten.")
+    if "quiz" in s: t.append(f"Quiz, {day('quiz')}: {s['quiz']['right']} of {s['quiz']['n']} right.")
+    if "index" in s: t.append(f"Cards in the library: {s['index']['value']:,}.")
+    if "nightly" in s: t.append(f"Last night shift, {day('nightly')}: {'finished well' if s['nightly']['ok'] else 'failed'}.")
+    if "backup" in s: t.append(f"Last database copy, {day('backup')}: {'worked' if s['backup']['ok'] else 'failed'}.")
+    c = FLOWS.lab()["tuning"]["counts"]; t.append(f"Study cards: {c['train']} of 200. Sealed questions: {c['exam']} of 16.")
+    try:
+        f = kh_fact.table(1); t.append("Gold facts: " + ", ".join(f"{v} {k}" for k, v in (f.get("counts") or {}).items()) + ".")
+    except Exception:  # noqa: BLE001
+        pass
+    return "\n".join(t)
+
+
+def guide_state() -> dict:
+    f = AI / "data/reference/site-check.json"
+    try:
+        c = json.loads(f.read_text()); c["rows"] = [r for r in c["rows"] if not r["ok"]][:20]
+    except (OSError, ValueError):
+        c = None
+    return {"notes": len(kh_guide.pack()), "checked": c}
+
+
+def chinese(keys: list) -> dict:
+    """What the Mac has in Chinese, and a start for what it has not."""
+    z = kh_zh.ask(keys)
+    if z["left"] and not any(j["action"] == "site.translate" and j["status"] in ("running", "waiting", "queued") for j in JOBS.values()):
+        try:
+            start_job("site.translate", {})
+        except Bad:
+            pass
+    return z
 
 
 def reference(b: dict) -> dict:
     """Open one chapter of the master list, or find a paragraph. Nothing is changed."""
+    if b.get("op") == "guide":       # a question about this stack, answered from its notes
+        try:
+            return kh_guide.ask(b, lambda r, m: model(r, m, True), search, now_lines())
+        except ValueError as e:
+            raise Bad(str(e)) from e
     if b.get("op") == "code":        # read one script of the fixed list
         try:
             return kh_setup.code(AI, str(b.get("name", "")), kh_trace.clean)
@@ -714,6 +765,11 @@ def sync(body: dict) -> dict:
                 out[k] = PARTS[k]()
             except Exception as e:  # noqa: BLE001  (one part that fails must not hide the others)
                 out["errors"][k] = str(e)[:200]
+    if isinstance(body.get("zh"), list):
+        try:
+            out["zh"] = chinese(body["zh"])
+        except Exception as e:  # noqa: BLE001
+            out["errors"]["zh"] = str(e)[:200]
     f = body.get("flow") or {}
     if isinstance(f, dict) and kh_flows.ID.fullmatch(str(f.get("id", ""))):
         out["flow"] = FLOWS.view(f["id"], int(f.get("since") or 0))

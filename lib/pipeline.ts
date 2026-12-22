@@ -31,6 +31,9 @@ export type Stage = {
   demo: string[];          // simulated log lines for demo mode ({p} = a parameter)
 };
 
+// A rehearsal says what it is. It never shows results that did not happen.
+const rehearsal = () => ["Rehearsal. Nothing runs on the Mac.", "A real run shows its own lines here, as the Mac writes them."];
+
 export const STAGES: Stage[] = [
   {
     id: "collect", n: 1, name: "Collect", short: "Fetch sources",
@@ -40,17 +43,7 @@ export const STAGES: Stage[] = [
     params: [{ key: "source", label: "Source", kind: "source", default: "cars-guides" }],
     output: "Files in _raw/<domain>/ or a live domain folder; manifest.jsonl, state.json",
     guard: "One collector at a time (flock). URLs already held are skipped. Files over 300 MB go to fetch_large.py.",
-    demo: [
-      "COLLECT v2 start - 1 source(s)",
-      "[1] {p} - resolving index",
-      "    index answered 200 (38 KB)",
-      "    + {p}/item-001.pdf (412 KB)  %PDF ok  sha new",
-      "    + {p}/item-002.pdf (1.2 MB)  %PDF ok  sha new",
-      "    ~ item-003.pdf alias of an existing file (not rewritten)",
-      "    + {p}/item-004.xlsx (88 KB)  PK ok  sha new",
-      "    -> 3 new/changed   failures: {}",
-      "DONE  3 new/changed   0 skipped   0 error(s)",
-    ],
+    demo: rehearsal(),
   },
   {
     id: "raw", n: 2, name: "Raw store", short: "Immutable originals",
@@ -59,7 +52,7 @@ export const STAGES: Stage[] = [
     action: "raw.inventory", actionLabel: "Re-count",
     output: "Inventory by domain (files, bytes)",
     guard: "Never edited, renamed or deleted in place.",
-    demo: ["walking _raw/ ...", "11-Budget-Justification  8,663 files  22.9 GB", "08-CRS  1,500 files  1.0 GB", "inventory written"],
+    demo: rehearsal(),
   },
   {
     id: "promote", n: 3, name: "Promote", short: "Raw to live",
@@ -69,7 +62,7 @@ export const STAGES: Stage[] = [
     params: [{ key: "path", label: "Raw path", kind: "text", default: "01-Regulations/Treasury-CARS" }],
     output: "Copies in the live tree (originals stay in _raw)",
     guard: "Source must be under _raw/. Copy only, never move. Refuses to overwrite.",
-    demo: ["promote {p}", "  copy 11 files (1.9 MB) -> live/{p}", "  skipped 0 (already present)", "promoted. Next kb_sync will extract these."],
+    demo: rehearsal(),
   },
   {
     id: "extract", n: 4, name: "Extract", short: "Layout-aware text",
@@ -93,22 +86,13 @@ export const STAGES: Stage[] = [
     params: [{ key: "minutes", label: "Max minutes", kind: "number", default: 10 }],
     output: "Hybrid index: vector + keyword, served by search_knowledge_base",
     guard: "Per-bank job lock; leaving the tree retires chunks rather than deleting them.",
-    demo: [
-      "kb_sync start  bank=DOD-FM  max-minutes={p}",
-      "  scan: 41,212 active files, 37 new/changed",
-      "  extract FY2027_PB_DW_RDTE_DARPA.pdf  ->  1,904 chunks (pymupdf4llm)",
-      "  embed  batch 1/24  64 chunks  qwen3-embedding  0.41 s",
-      "  embed  batch 24/24 ... ok",
-      "  index  upsert 1,904 rows into kb_dodfm (halfvec 768)",
-      "  retire 0 files that left the tree",
-      "kb_sync done  37 files  48,113 chunks  0 failed",
-    ],
+    demo: rehearsal(),
   },
   {
     id: "learn", n: 7, name: "Learn", short: "Atoms and claims",
     what: "The nightly learner reads documents in study order (type, tier, size) and writes atoms, passages and verified claims. Knowledge reaches answers through tools, not weights.",
     runsOn: "apps/agent-server/nightly/* (daily-cycle.sh steps 5-8)",
-    output: "5.77M atoms, 48,958 verified claims",
+    output: "Notes with their sources, in Postgres (brain.*)",
     demo: [],
   },
   {
@@ -117,7 +101,7 @@ export const STAGES: Stage[] = [
     runsOn: "apps/agent-server/nightly/agent_quiz.py --write",
     action: "eval.quiz", actionLabel: "Run quiz",
     output: "Scores in the eval dashboard",
-    demo: ["agent_quiz  75 items  arms: baseline, atoms", "  baseline 61/75", "  atoms    62/75", "  delta +1 (inside run-to-run noise)", "written eval-history.jsonl"],
+    demo: rehearsal(),
   },
   {
     id: "serve", n: 9, name: "Serve", short: "Tools and agents",
@@ -129,8 +113,8 @@ export const STAGES: Stage[] = [
 ];
 
 export const SPECIAL_ACTIONS: { action: ActionId; label: string; what: string; demo: string[] }[] = [
-  { action: "collect.daily", label: "Daily feeds now", what: "collect.py --cadence daily (CRS, SAR, TFM, CARS ...)", demo: ["COLLECT v2 start - 9 source(s)", "[1] crs-all-reports ...", "[2] sar-msar-whs-all-years ...", "DONE  412 new/changed"] },
-  { action: "fetch.large", label: "Fetch oversized files", what: "fetch_large.py streams files over the 300 MB cap", demo: ["9 oversized URLs", "OK   CHRG-117hhrg48808.pdf 372 MB", "OK   15-F-1687_FY1990_SARS.pdf 456 MB"] },
-  { action: "sam.collect", label: "SAM.gov extracts", what: "sam_collect.py: entity extract, exclusions, contract opportunities", demo: ["OK   SAM_PUBLIC_MONTHLY_V2_UTF8.zip 150.7 MB", "OK   ContractOpportunitiesFullCSV.csv 232.8 MB"] },
-  { action: "usaspending.backfill", label: "USAspending backfill", what: "usaspending_collect.py awards FY2008-2020 into _raw", demo: ["Resolved DoD toptier_agency_id = 126", "OK    FY2016_097_Contracts_Full.zip", "SKIP  (unchanged) FY2015_097_Contracts_Full.zip"] },
+  { action: "collect.daily", label: "Daily feeds now", what: "collect.py --cadence daily (CRS, SAR, TFM, CARS ...)", demo: rehearsal() },
+  { action: "fetch.large", label: "Fetch oversized files", what: "fetch_large.py streams files over the 300 MB cap", demo: rehearsal() },
+  { action: "sam.collect", label: "SAM.gov extracts", what: "sam_collect.py: entity extract, exclusions, contract opportunities", demo: rehearsal() },
+  { action: "usaspending.backfill", label: "USAspending backfill", what: "usaspending_collect.py awards FY2008-2020 into _raw", demo: rehearsal() },
 ];

@@ -10,7 +10,7 @@ APPS = [  # name, what it is for, how to tell, how to get it, needed
     ("Homebrew", "Installs the other command-line programs.", ["/opt/homebrew/bin/brew"], "https://brew.sh", True),
     ("Ollama", "Runs the big local AI models.", ["/Applications/Ollama.app", "/opt/homebrew/bin/ollama", "/usr/local/bin/ollama"], "https://ollama.com/download", True),
     ("PostgreSQL", "The database behind the library: words, numbers and notes.", ["/opt/homebrew/opt/postgresql*", "/Applications/Postgres.app", "/opt/homebrew/bin/postgres"], "brew install postgresql@17 pgvector", True),
-    ("Tailscale", "The private door that lets this site reach the Mac.", ["/Applications/Tailscale.app", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"], "https://tailscale.com/download", True),
+    ("Tailscale", "Gives the Mac a public web address for this site. Each request must bring the secret word.", ["/Applications/Tailscale.app", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"], "https://tailscale.com/download", True),
     ("Git", "Copies and tracks code.", ["/usr/bin/git", "/opt/homebrew/bin/git"], "xcode-select --install", True),
     ("GitHub Desktop", "Sends this site's code to GitHub with a button.", ["/Applications/GitHub Desktop.app"], "https://desktop.github.com", False),
     ("Node.js", "Runs the site on the Mac, and some plugs of the chat AI.", ["/opt/homebrew/bin/node", "/usr/local/bin/node"], "brew install node", True),
@@ -40,7 +40,7 @@ CODE = {k: v for v in """knowledge-bank/DOD-FM-Knowledge-Bank/_collector/collect
  apps/harness/contract.json apps/harness/ask2script.py apps/harness/ask2project.py apps/harness/h/stages.py apps/harness/h/llm.py apps/harness/h/sandbox.py apps/harness/h/reflex.py apps/harness/h/skills.py apps/harness/h/brief.py apps/harness/evals/run_bench.py
  apps/harness/prompts/spec.md apps/harness/prompts/tests.md apps/harness/prompts/build.md
  apps/knowledgehub-bridge/knowledgehub_bridge.py apps/knowledgehub-bridge/kh_flows.py apps/knowledgehub-bridge/kh_lab.py apps/knowledgehub-bridge/kh_ref.py apps/knowledgehub-bridge/kh_fact.py apps/knowledgehub-bridge/kh_tune.py apps/knowledgehub-bridge/kh_rag.py
- apps/knowledgehub-bridge/kh_paper.py apps/knowledgehub-bridge/kh_tools.py apps/knowledgehub-bridge/kh_services.py apps/knowledgehub-bridge/kh_trace.py apps/knowledgehub-bridge/kh_signs.py apps/knowledgehub-bridge/kh_setup.py apps/knowledgehub-bridge/kh_model.py apps/knowledgehub-bridge/raw_inventory.py""".split() for k in ["/".join(v.split("/")[-2:])]}
+ apps/knowledgehub-bridge/kh_paper.py apps/knowledgehub-bridge/kh_tools.py apps/knowledgehub-bridge/kh_services.py apps/knowledgehub-bridge/kh_trace.py apps/knowledgehub-bridge/kh_signs.py apps/knowledgehub-bridge/kh_setup.py apps/knowledgehub-bridge/kh_model.py apps/knowledgehub-bridge/raw_inventory.py apps/knowledgehub-bridge/kh_zh.py apps/knowledgehub-bridge/kh_guide.py apps/knowledgehub-bridge/kh_check.py git/knowledgehub/public/foundry-app/i18n.js git/knowledgehub/public/foundry-app/guide-pack.json""".split() for k in ["/".join(v.split("/")[-2:])]}
 
 
 def code(ai: Path, name: str, clean) -> dict:
