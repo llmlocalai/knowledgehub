@@ -3,8 +3,8 @@
 
 The page cuts its text into sentences and takes out numbers, paths, file names and commands: "Read {0} of {1}".
 This script gets those sentences, asks the local model for one Chinese sentence each, and checks every answer with plain code.
-A sentence that fails the check is tried again, then given to another model. If that fails too it stays English.
-Files in data/i18n: zh.json (what the Mac translated), queue.json (what waits), failed.json (what stays English, and why),
+The specialist, another model, then compares each long pair. A sentence that fails is tried once more. If that fails too it stays English.
+Files in data/i18n: checked-zh.json (what the Mac translated), checked-queue.json (what waits), checked-stays-english.json (and why),
 my-words.json (your own corrections: "English sentence": "Chinese". They win over everything, also over the Chinese that ships with the site).
 usage: kh_zh.py [--role specialist|worker] [--all file.json]     Run with the agent-server venv."""
 from __future__ import annotations
@@ -13,14 +13,14 @@ import json, os, re, sys, time
 from pathlib import Path
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA")); HOME = AI / "data/i18n"
-KNOWN, QUEUE, FAILED, MINE = HOME / "zh.json", HOME / "queue.json", HOME / "failed.json", HOME / "my-words.json"
+KNOWN, QUEUE, FAILED, MINE = HOME / "checked-zh.json", HOME / "checked-queue.json", HOME / "checked-stays-english.json", HOME / "my-words.json"      # zh.json next to them is from before the second reader and is no longer used
 SHIPPED = Path(os.environ.get("KH_SITE_ZH", AI / "git/knowledgehub/public/foundry-app/zh.json"))      # the site already has these: no model spends time on them
 STAY = ("Mac Studio", "GitHub", "Vercel", "Tailscale", "Ollama", "Claude", "Finder", "PostgreSQL", "FMR", "GAO", "OMB")      # names that are never translated
 SIZE, LONG = 10, 700
 
 # One English term, one Chinese term. DoD finance words follow Chinese government accounting usage, so an obligation is never just a duty.
 WORDS = {
-    "obligation": "债务承付", "obligations": "债务承付", "obligated": "已承付", "de-obligated": "撤销承付", "unliquidated obligation": "未清偿承付", "commitment": "承付预留", "appropriation": "拨款", "appropriations": "拨款", "apportionment": "拨款分配", "allotment": "拨款分拨", "unliquidated": "未清偿",
+    "Financial Management Regulation": "《财务管理条例》", "DoW Components": "国防部各组成单位", "DoD Components": "国防部各组成单位", "Components": "各组成单位", "Component": "组成单位", "expired": "过期", "disbursement": "支付", "period of availability": "可用期", "unobligated": "未承付", "obligation": "债务承付", "obligations": "债务承付", "obligated": "已承付", "de-obligated": "撤销承付", "unliquidated obligation": "未清偿承付", "commitment": "承付预留", "appropriation": "拨款", "appropriations": "拨款", "apportionment": "拨款分配", "allotment": "拨款分拨", "unliquidated": "未清偿",
     "outlay": "实际支出", "outlays": "实际支出", "expenditure": "支出", "expired funds": "过期资金", "expired account": "过期账户", "canceled": "已注销", "budget justification": "预算说明", "J-book": "预算说明书 (J-book)", "J-books": "预算说明书 (J-book)", "material weakness": "重大缺陷",
     "general ledger": "总账", "reconcile": "对账", "reconciles": "对账", "reconciler": "对账程序", "reconciliation": "对账", "ties out": "勾稽一致", "tie out": "勾稽", "corrective action": "纠正措施", "audit": "审计", "Comptroller": "主计长", "FMR": "FMR", "volume": "卷", "chapter": "章", "section": "节", "paragraph": "段落", "statute": "法律", "public law": "公法",
     "specialist": "专家模型", "worker": "执行模型", "checker": "审核模型", "code model": "代码模型", "code AI": "代码 AI", "thinking model": "思考模型", "lead": "领队", "coach": "教练", "harness": "执行框架", "agent": "智能体", "agents": "智能体", "agent fleet": "智能体团队", "fleet": "智能体团队", "mission": "任务", "missions": "任务", "job": "作业", "jobs": "作业", "goal": "目标", "brief": "任务书",
@@ -36,6 +36,15 @@ NAMES = set("""AI Mac macOS Ollama MLX PostgreSQL Postgres pgvector Tailscale Fu
 NUM = {"one": "一1单个", "two": "二两2双对", "three": "三3", "four": "四4", "five": "五5", "six": "六6", "seven": "七7", "eight": "八8", "nine": "九9", "ten": "十10", "eleven": "十一11", "twelve": "十二12", "fourteen": "十四14", "sixteen": "十六16", "seventeen": "十七17", "twenty": "二十20", "hundred": "百", "half": "半", "twice": "两二再双倍", "once": "一次旦旦就每"}
 
 
+CAPS = re.compile(r"(?<![\w-])(?=[\w-]*[A-Z][\w-]*[A-Z])[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z][A-Za-z0-9]*)*")
+LOUD = set("dod dow fm us your not all only must never real web search out wrong done ok no yes and or the open now new stop read write key note j-book j-books".split())
+
+
+def names(en: str) -> list[str]:
+    """Abbreviations and names with capitals inside: FFMIA, USAspending, ODCFO. They stand in the Chinese as they are."""
+    return [w for w in CAPS.findall(re.sub(r"\{\d+\}", " ", en)) if w.lower() not in LOUD and w.lower() not in {k.lower() for k in WORDS}]
+
+
 def check(en: str, zh: str) -> str:
     """Plain code, no AI: '' when the pair is good, or what is wrong with it."""
     slots = lambda s: sorted(re.findall(r"\{\d+\}", s))
@@ -49,12 +58,15 @@ def check(en: str, zh: str) -> str:
         return "the note of the last try is in it"
     if re.match(r"\d+[.、]", zh) and not re.match(r"\s*\d", en):
         return "a list number is in it"
+    for w in names(en):
+        if w not in zh and re.sub(r"s$", "", w) not in zh:
+            return f"the name {w} was changed"
     for name in STAY:
         if name in en and name not in zh:
             return f"the name {name} was changed"
     if small and not han:
         return "no Chinese in it"
-    left = [w for w in re.findall(r"[A-Za-z][A-Za-z'’]*", re.sub(r"\{\d+\}", " ", zh)) if w not in NAMES and not (w in words and (w.isupper() or not w.islower()))]
+    left = [w for w in re.findall(r"[A-Za-z][A-Za-z'’]*", re.sub(r"\{\d+\}", " ", zh)) if w not in NAMES and w + "s" not in words and not (w in words and (w.isupper() or not w.islower()))]
     if left:
         return f"English left over: {', '.join(left[:4])}"
     month = re.search(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|jan|feb|oct)", bare)
@@ -100,16 +112,20 @@ def prompt(batch: list[str], why: dict[str, str]) -> list[dict]:
     sys_ = ("You translate the text of a website into Simplified Chinese. The site explains a local AI system and U.S. defense financial management to its owner.\n"
             "Rules:\n1. One English text gives one Chinese text. Say everything the English says and nothing more. Never explain.\n2. {0}, {1} and so on stand for numbers, files or commands. Copy each one exactly once, where it belongs in the Chinese sentence.\n"
             "3. Use natural, short, plain Chinese, as in a good app. Buttons and titles stay short. Address the reader as 你.\n4. Keep product names in Latin letters: Ollama, Claude, Vercel, PostgreSQL, Mac, AI. Translate every other English word.\n5. Keep every no, not, never and only.\n6. Use this word list:\n" + words +
-            '\nReply with JSON only: {"1": "...", "2": "..."}')
+            '\n7. Copy every abbreviation as it stands, such as FFMIA, USSGL or OUSW(C). Never write out what it stands for.'
+            '\nReply with JSON only. For each number give the first three words of its English and then the Chinese: {"1": ["The first words", "..."], "2": ["Another English start", "..."]}')
     return [{"role": "system", "content": sys_}, {"role": "user", "content": (("Notes on earlier tries, never part of a translation: " + "; ".join(sorted({why[s] for s in batch if s in why})) + "\n\n") if why else "") + "\n".join(f"{i + 1}. {s}" for i, s in enumerate(batch))}]
 
 
-def answers(text: str) -> dict[str, str]:
+def answers(text: str) -> dict:
+    """The numbered replies. A translation comes as [first words of its English, Chinese], a verdict as one word."""
     m = re.search(r"\{.*\}", text or "", re.S)
     try:
-        return {str(k): v for k, v in json.loads(m[0]).items() if isinstance(v, str)}
-    except (TypeError, ValueError):
-        return {k: json.loads(f'"{v}"', strict=False) for k, v in re.findall(r'"(\d+)"\s*:\s*"((?:[^"\\]|\\.)*)"', text or "")}
+        return {str(k): v if isinstance(v, list) else str(v) for k, v in json.loads(m[0] if m else "", strict=False).items()}
+    except (TypeError, ValueError, AttributeError):
+        un = lambda x: json.loads(f'"{x}"', strict=False); S = r'"((?:[^"\\]|\\.)*)"'
+        two = {k: [un(a), un(b)] for k, a, b in re.findall(rf'"(\d+)"\s*:\s*\[\s*{S}\s*,\s*{S}\s*\]', text or "")}
+        return two or {k: un(v) for k, v in re.findall(rf'"(\d+)"\s*:\s*{S}', text or "")}
 
 
 def read(f: Path, d):
@@ -121,6 +137,25 @@ def read(f: Path, d):
 
 def write(f: Path, v) -> None:
     f.parent.mkdir(parents=True, exist_ok=True); t = f.with_suffix(".tmp"); t.write_text(json.dumps(v, ensure_ascii=False, indent=0), encoding="utf-8"); t.replace(f)
+
+
+def mine_of(s: str, v) -> str:
+    """The Chinese, only when it comes with the first words of this very sentence. A model can slip by one line."""
+    if not (isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v)): return ""
+    plain = lambda x: re.sub(r"[^a-z0-9]", "", x.lower()); a, b = plain(v[0]), plain(s)
+    return v[1] if a and (b.startswith(a) or a.startswith(b)) else ""
+
+
+def second(llm, pairs: dict[str, str]) -> list[str]:
+    """The specialist, another model than the writer, reads each pair. Returns the pairs it refuses. No verdict refuses too: English is safer than a wrong rule."""
+    if not pairs: return []
+    ks = list(pairs)
+    try:
+        got = answers(llm.chat("specialist", [{"role": "system", "content": "You compare English sentences with their Chinese translations. Answer yes when the Chinese says the same: same subject, same action, same condition, same limits, nothing missing, nothing new. Free wording is fine. Answer no when it is about something else, turns a meaning around, or names another law or office. {0} and {1} stand for numbers. Known terms: obligation = 债务承付, apportionment = 拨款分配, Components = 组成单位.\nReply with JSON only: {\"1\": \"yes\", \"2\": \"no\"}"},
+                                              {"role": "user", "content": "\n".join(f"{i + 1}. {k}\n   {pairs[k]}" for i, k in enumerate(ks))}], max_tokens=1500))
+    except Exception as e:  # noqa: BLE001
+        print(f"the second reader did not answer: {type(e).__name__}", flush=True); return ks
+    return [k for i, k in enumerate(ks) if not str(got.get(str(i + 1), "")).lower().startswith("y")]
 
 
 def good(k) -> bool:
@@ -164,24 +199,26 @@ def main(argv: list[str]) -> int:
                 got = answers(llm.chat(who, prompt(part, why), max_tokens=6000))
             except Exception as e:  # noqa: BLE001  (one failed call must not lose the others)
                 print(f"the model did not answer: {type(e).__name__}", flush=True); got = {}
-            known = read(KNOWN, {})                          # read again: a person may have corrected the file meanwhile
+            fit: dict[str, str] = {}; known = read(KNOWN, {})                          # read again: a person may have corrected the file meanwhile
             for j, s in enumerate(part):
-                z = tidy(s, got.get(str(j + 1), "")); bad = check(s, z) if z else "no answer"
+                z = mine_of(s, got.get(str(j + 1))); z = tidy(s, z) if z else ""; bad = check(s, z) if z else "no answer, or the answer of another sentence"
                 if bad: why[s] = bad; lost.append(s)
-                else: known.setdefault(s, z); n += 1
+                else: fit[s] = z
+            for s in second(llm, {s: z for s, z in fit.items() if len(s.split()) > 5}):
+                why[s] = "a second reader found another meaning"; lost.append(s); fit.pop(s)
+            for s, z in fit.items(): known.setdefault(s, z); n += 1
             write(KNOWN, known)
             print(f"{min(i + size, len(todo))} of {len(todo)}  {n} good, {len(lost)} to try again  ({who}, {time.time() - t0:.0f} s)", flush=True)
         return lost
-    site = read(SHIPPED, {})
+    site = read(SHIPPED, {}); tried: set[str] = set()
     while True:
         known, bad = read(KNOWN, {}), read(FAILED, {})
-        todo = [k for k in reversed(read(QUEUE, [])) if k not in known and k not in bad and k not in site]      # the page you look at asked last, so it comes first
+        todo = [k for k in reversed(read(QUEUE, [])) if k not in tried and k not in known and k not in bad and k not in site]      # the page you look at asked last, so it comes first
         if not todo: break
         why: dict[str, str] = {}
         rest = turn(role, todo, why, SIZE)
         rest = turn(role, rest, why, 3) if rest else []
-        rest = turn("specialist", rest, why, 4) if rest else []
-        write(FAILED, {**read(FAILED, {}), **{s: why[s] for s in rest}})
+        tried.update(todo); write(FAILED, {**read(FAILED, {}), **{s: why[s] for s in rest if not why[s].startswith("no answer")}})      # no answer: it stays in line for the next sync
     known = read(KNOWN, {}); write(QUEUE, [k for k in read(QUEUE, []) if k not in known and k not in site and k not in read(FAILED, {})])
     s = state(); print(f"DONE {n} sentences translated in {time.time() - t0:.0f} s. The Mac now holds {s['known']}. {s['failed']} stay English because a check failed.", flush=True)
     return 0

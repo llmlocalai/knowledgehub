@@ -25,6 +25,12 @@ z.write(z.KNOWN, {"Sync now": "立即同步"}); z.write(z.FAILED, {"Hello there 
 
 ok("a remark, a list number and a changed name are refused", z.check("{0} min ago, took {1} s.", "{0} 分钟前，耗时 {1} 秒。（上次尝试被拒绝：丢失了数字）") and z.check(", {0} more once the Mac is connected", "7. 连接 Mac 后 {0} 次更多") and z.check("the Mac Studio", "Mac 工作室") and not z.check("{0} min ago, took {1} s.", "{0} 分钟前，用了 {1} 秒。"))
 ok("older pairs are checked again", z.sound({"the Mac Studio": "Mac 工作室", "Sync now": "立即同步", "{0}-Regulations/OMB, {1} files": "{0}-法规，{1} 个文件"}) == {"Sync now": "立即同步"})
+ok("an answer of another sentence is refused", z.mine_of("Reloads every job that was paused.", ["Reloads every job", "重新加载"]) == "重新加载" and not z.mine_of("Reloads every job that was paused.", ["Runs the watchdog last", "最后执行看门狗"]) and not z.mine_of("Reloads it", "重新加载"))
+ok("an abbreviation stays", z.check("To comply with FFMIA, managers must consider this.", "为遵守《联邦财务报告法》，管理层必须考虑这一点。") and not z.check("To comply with FFMIA, managers must consider this.", "为遵守 FFMIA，管理层必须考虑这一点。") and not z.check("Components must not group multiple DTCs into one posting.", "各组成单位不得把多个 DTC 合并为一次过账。"))
+ok("a list reply is read, also a broken one", z.answers('{"1": ["Any amount not", "任何金额"]}') == {"1": ["Any amount not", "任何金额"]} and z.answers('{"1": ["Any amount not", "任何金额"], "2": ["x"') == {"1": ["Any amount not", "任何金额"]})
+class L:
+    chat = staticmethod(lambda r, m, **k: '{"1": "yes", "2": "no"}')
+ok("the second reader can refuse", z.second(L, {"a": "甲", "b": "乙", "c": "丙"}) == ["b", "c"])
 for q, want in [("What do I need before I build a hybrid RAG?", "build.rag"), ("How do I fine-tune a model?", "build.tune"), ("who approves gold facts", "facts"), ("how do I download a file bigger than 300 MB", "tree.raw.5"), ("where are the logs", "ask.logs"), ("which model writes code", "ask.models"), ("where do I approve a mission", "ask.approve"),
                 ("how do I add a skill", "skill"), ("how to install docling", "docling"), ("how do I start the bridge", "build.site.2"), ("is my backup safe", "safe"), ("what does kb_sync.py do", "kb.sync"), ("how do I see if a job worked", "ask.status")]:
     hit = [n["id"] for _, n in g.find(q, 3)]; ok(f"found: {q}", any(want in h for h in hit))

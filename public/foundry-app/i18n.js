@@ -4,7 +4,7 @@
 //   3  The Chinese comes from zh.json (ships with the site) and from what the Mac translated since (kept in this browser).
 //   4  A sentence with no Chinese yet stays English and waits in a list. Sync sends the list, the local model translates it, the next sync brings it back.
 (() => {
-  const LANG = "kh.lang", OWN = "kh.zh.v1", ASK = "kh.zhq.v1", get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const LANG = "kh.lang", OWN = "kh.zh.v2", ASK = "kh.zhq.v2", get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   let lang = "en"; try { lang = localStorage.getItem(LANG) === "zh" ? "zh" : "en"; } catch {}
   const root = document.documentElement, zh = lang === "zh"; if (zh) root.lang = "zh-CN";
   const KEEP = new RegExp([
@@ -27,7 +27,7 @@
   const part = s => { const [k, keep] = mask(s), v = know(k); return v !== undefined ? fill(v, keep) : !WORDS.test(bare(k)) ? s.trim() : null; };
   const JOIN = [[/: (?=\S)/, "："], [/ \| /, " | "], [/ (?=\()/, " "], [/, (?=[A-Z])/, "、"], [/; /, "；"], [/ → | -> /, " → "]];
   const parts = s => { for (const [r, by] of JOIN) { const l = by === "：" ? [s.slice(0, s.search(r)), s.slice(s.search(r) + 2)] : s.split(r); if (s.search(r) < 1 || l.length < 2) continue; const v = l.map(x => part(x) ?? part(x.replace(/^\((.*)\)$/, "$1")) ?? (by === "：" ? parts(x) : null)); if (v.every(x => x !== null)) return v.map((x, i) => /^\(/.test(l[i]) && !/^[(（]/.test(x) ? `(${x})` : x).join(by); } const m = /^(Open|Back to|after|fits|Collect|Yes:|No:) (.+)$/.exec(s); if (m) { const a = part(m[1]), b = part(m[2]); if (a !== null && b !== null) return a + (/^[A-Za-z]/.test(b) ? " " : "") + b; } return null; };
-  const one = s => { const [k, keep] = mask(s); if (!WORDS.test(bare(k)) || HAN.test(k)) return null; const v = know(k); if (v !== undefined) return fill(v, keep); const j = parts(s.trim()); if (j !== null) return j; DATE.lastIndex = 0; if (DATE.test(s)) { const [k2, keep2] = dated(s), v2 = know(k2); if (v2 !== undefined) return fill(v2, keep2); want(k2); return null; } want(k); return null; };
+  const one = s => { const [k, keep] = mask(s); if (!WORDS.test(bare(k)) || HAN.test(k)) return null; const v = know(k); if (v !== undefined) return fill(v, keep); const j = parts(s.trim()); if (j !== null) return j; if (/(?:…|\.\.\.)\s*$/.test(s) && s.length > 40) return null; /* half a sentence stays English: half a rule in Chinese can say the opposite */ DATE.lastIndex = 0; if (DATE.test(s)) { const [k2, keep2] = dated(s), v2 = know(k2); if (v2 !== undefined) return fill(v2, keep2); want(k2); return null; } want(k); return null; };
   // Chinese needs no space between sentences. A sentence that stays English keeps its own.
   const t = s => { if (!zh || !s || !WORDS.test(s)) return s; const head = /^\s*/.exec(s)[0], tail = /\s*$/.exec(s)[0]; let hit = false, out = ""; for (const p of cut(s.slice(head.length, s.length - tail.length || undefined))) { const v = one(p); if (v === null) out += p; else { hit = true; out += v; } } return hit ? head + out + (/[。！？：，]$/.test(out) ? "" : tail) : s; };
   const SKIP = "script,style,pre,textarea,kbd,.console,[data-en],[contenteditable]", CMD = /^\s*(?:python3?|cd|git|ollama|brew|open|curl|mkdir|psql|venv|npm|npx|pip|sudo|launchctl|POST|GET|\$|>)\b|&&|[={}|]|\\d/;
