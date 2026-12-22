@@ -526,7 +526,7 @@ def search(body: dict) -> dict:
         raise Bad("query must be 3-500 characters")
     helper = Path(__file__).resolve().parent / "kh_search.py"
     r = subprocess.run([PY, str(helper), mode, coll, q], cwd=AGENT, capture_output=True, text=True, timeout=90,
-                       env={**os.environ, "KH_AGENT": str(AGENT)})
+                       env={**os.environ, "KH_AGENT": str(AGENT), **kh_ref.search_env()})
     try:
         out = json.loads(r.stdout.strip().splitlines()[-1])
     except Exception:

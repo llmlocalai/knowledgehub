@@ -11,7 +11,7 @@ How a paragraph is checked: (1) a second PDF reader finds the same words on the 
 (3) the PDF's own bookmarks agree for sections and paragraphs, (4) it has words."""
 from __future__ import annotations
 
-import collections, hashlib, json, os, re, shutil, sqlite3, sys, time
+import collections, hashlib, json, os, re, sqlite3, sys, time
 from pathlib import Path
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
@@ -311,16 +311,16 @@ def unit(ed: str, vol: str, ch: str) -> dict:
 ASK = re.compile(r"(?i)(?:vol(?:ume|\.)?\s*)(\d{1,2}[ab]?)(?:\s*,?\s*(?:ch(?:apter|\.)?\s*)(\w+))?(?:\s*,?\s*(?:para(?:graph|\.)?|section|sec\.?|§)?\s*(\d{1,2}(?:\.\d{1,3})+))?")
 
 
-def find(q: str, n=12) -> dict:
+def find(q: str, n=12, only="") -> dict:
     c = connect(ro=True); m = ASK.search(q); rows = []
     if m and m[3]:
         rows = c.execute("SELECT * FROM paras WHERE num=? AND (vol=? OR vol LIKE ?) AND (?='' OR ch=?) ORDER BY edition, id LIMIT ?", (m[3], m[1].upper(), m[1].upper() + "_", m[2] or "", m[2] or "", n)).fetchall()
     if not rows:
-        stop = {"the", "a", "an", "of", "for", "to", "in", "is", "are", "what", "how", "does", "do", "and", "or", "fmr", "say", "about", "when", "can", "be", "on", "it", "i", "with"}
+        stop = {"the", "a", "an", "of", "for", "to", "in", "is", "are", "what", "how", "does", "do", "and", "or", "fmr", "say", "about", "when", "can", "be", "on", "it", "i", "with", "dod", "dow", "financial", "management", "regulation", "department", "defense", "war"} if re.search(r"(?i)financial management regulation|\bfmr\b", q) else {"the", "a", "an", "of", "for", "to", "in", "is", "are", "what", "how", "does", "do", "and", "or", "say", "about", "when", "can", "be", "on", "it", "i", "with"}
         w = [x for x in words(q) if x not in stop and len(x) > 1][:12]
         for glue in (" AND ", " OR "):
             if w and not rows:
-                rows = c.execute(f"SELECT p.* FROM fts JOIN paras p ON p.id=fts.rowid WHERE fts MATCH ? ORDER BY bm25(fts, 3.0, 1.0) + (p.edition='older') * 2.0 LIMIT ?", (glue.join(f'"{x}"' for x in w), n)).fetchall()
+                rows = c.execute(f"SELECT p.* FROM fts JOIN paras p ON p.id=fts.rowid WHERE fts MATCH ? AND (? = '' OR p.edition = ?) ORDER BY bm25(fts, 3.0, 1.0) + (p.edition='older') * 2.0 LIMIT ?", (glue.join(f'"{x}"' for x in w), only, only, n)).fetchall()
     tw = {r["id"]: ref(r) for r in c.execute(f"SELECT * FROM paras WHERE id IN ({','.join('?' * len(rows)) or 'NULL'})", [r["twin"] for r in rows])}
     out = [{**view(r), "now": tw.get(r["twin"])} for r in rows]
     c.close()
@@ -328,10 +328,14 @@ def find(q: str, n=12) -> dict:
 
 
 def cards(q: str, n=3) -> list[dict]:
-    """When a question names a paragraph, that paragraph itself, word for word. Used by search, so nothing is guessed."""
-    if not DB.exists() or not (ASK.search(q) or [0] * 4)[3]:
+    """The paragraph a question names, word for word. When it only says FMR, the closest paragraphs of the edition in force."""
+    if not DB.exists():
         return []
-    return [{"source": f"{r['ref']} [{EDITION[r['edition']].split(',')[0]}]", "chunk": r["id"], "text": f"{r['title']}. {r['text']}".strip(". ")[:1600], "relevance": 1.0, "source_authority": "master list, exact paragraph" + (f"; now {r['now']}" if r["now"] else "")} for r in find(q, n)["rows"][:n]]
+    m = ASK.search(q); named = bool(m and m[3])
+    if not named and not re.search(r"(?i)\bfmr\b|financial management regulation|7000\.14", q):
+        return []
+    rows = find(q, n)["rows"] if named else [r for r in find(q, 8, "current")["rows"] if len(r["text"]) > 60][:n]
+    return [{"source": f"{r['ref']} [{EDITION[r['edition']].split(',')[0]}]", "chunk": r["id"], "text": f"{r['title']}. {r['text']}".strip(". ")[:1600], "relevance": 1.0 if named else 0.9, "source_authority": ("master list, exact paragraph" if named else "master list, edition in force") + (f"; now {r['now']}" if r["now"] else "")} for r in rows]
 
 
 def one(pid: int):
@@ -340,25 +344,26 @@ def one(pid: int):
 
 
 # ------------------------------------------------ which edition does search bring back?
-OLD_RULES = [{"pattern": f"01-Regulations/FMR-DoD-7000.14-R/{p}", "tier": 2, "label": "older FMR edition; the September 2026 edition replaced it", "by": "knowledgehub"} for p in ("FMR-Vol", "Download-FMR")]
+RANK = OUT / "search-authority.json"   # this site's own copy. The shared file also steers the nightly learner, so it is never changed from here
+OLD_RULES = [{"pattern": f"01-Regulations/FMR-DoD-7000.14-R/{p}", "tier": 3, "label": "older FMR edition; the September 2026 edition replaced it"} for p in ("FMR-Vol", "Download-FMR")]
 
 
 def preferring() -> bool:
-    try:
-        return any(r.get("by") == "knowledgehub" for r in json.loads(AUTH.read_text())["DOD-FM"])
-    except Exception:  # noqa: BLE001
-        return False
+    return RANK.exists()
+
+
+def search_env() -> dict:
+    return {"AGENT_SOURCE_AUTHORITY_FILE": str(RANK)} if RANK.exists() else {}
 
 
 def prefer(on: bool) -> int:
-    d = json.loads(AUTH.read_text()); rules = [r for r in d["DOD-FM"] if r.get("by") != "knowledgehub"]
     if on:
-        rules = OLD_RULES + rules
-    shutil.copy2(AUTH, AUTH.with_name(f"source_authority.json.bak-{time.strftime('%Y%m%d-%H%M%S')}"))
-    d["DOD-FM"] = rules; t = AUTH.with_suffix(".tmp"); t.write_text(json.dumps(d, indent=1, ensure_ascii=False)); t.replace(AUTH)
+        d = json.loads(AUTH.read_text()); d["DOD-FM"] = OLD_RULES + d["DOD-FM"]; OUT.mkdir(parents=True, exist_ok=True); save(RANK, d)
+    elif RANK.exists():
+        RANK.replace(RANK.with_suffix(".off"))
     if SUM.exists():
         summary()
-    print(f"DONE the older volume files rank {'below' if on else 'the same as'} the September 2026 edition in search. The old file is kept beside it.\nMissions on this site use it from now on. The chat server uses it after its next restart.")
+    print(f"DONE the older volume files rank {'below' if on else 'the same as'} the September 2026 edition for every search and mission on this site.\nThe chat server and the nightly learner keep their own ranking.")
     return 0
 
 
@@ -366,7 +371,7 @@ def exam(n: int) -> int:
     """No model writes the questions. A question is a paragraph's own title, asked in a plain sentence. The answer key is the paragraph."""
     import asyncio, random
     agent = os.environ.get("KH_AGENT", str(AI / "apps/agent-server")); sys.path.insert(0, agent); os.chdir(agent)
-    os.environ.setdefault("AGENT_KB_TRACE_TAG", "hub-ref-exam")
+    os.environ.setdefault("AGENT_KB_TRACE_TAG", "hub-ref-exam"); os.environ.update(search_env())
     from tools.knowledge_base import search_knowledge_base
     c = connect(ro=True)
     pool = c.execute("""SELECT * FROM paras p WHERE edition='current' AND ok=1 AND depth BETWEEN 2 AND 4 AND length(text) BETWEEN 250 AND 2500 AND length(title) BETWEEN 14 AND 90 AND vol NOT LIKE '7%'
@@ -384,14 +389,15 @@ def exam(n: int) -> int:
             got = [len(want & runs(h.get("text") or "")) / max(1, min(len(want), len(runs(h.get("text") or "")))) for h in hits]
             at = next((i + 1 for i, g in enumerate(got) if g >= .5), None)
             src = [str(h.get("source", "")) for h in hits]; kind = ["current" if "Full-FMR" in s else "older" if "FMR-Vol" in s or "Download-FMR" in s else "other" for s in src]
-            rows.append({"ref": ref(p), "q": q, "at": at, "first": kind[0] if kind else "none", "top3": kind[:3]})
+            book = [x["id"] for x in find(q, 3, "current")["rows"]]
+            rows.append({"ref": ref(p), "q": q, "at": at, "book": p["id"] in book, "first": kind[0] if kind else "none", "top3": kind[:3]})
             print(f"{k + 1}/{len(pick)} {'found at ' + str(at) if at else 'not in the first 8'}; first card: {rows[-1]['first']} | {p['title'][:60]}", flush=True)
         return rows
     rows = asyncio.run(go()); m = len(rows)
     res = {"at": time.time(), "n": m, "top1": sum(r["at"] == 1 for r in rows), "top3": sum(bool(r["at"]) and r["at"] <= 3 for r in rows), "top8": sum(bool(r["at"]) for r in rows),
-           "older_first": sum(r["first"] == "older" for r in rows), "current_first": sum(r["first"] == "current" for r in rows), "prefer": preferring(), "missed": [{"ref": r["ref"], "q": r["q"], "first": r["first"]} for r in rows if not r["at"]][:12]}
+           "book3": sum(r["book"] for r in rows), "older_first": sum(r["first"] == "older" for r in rows), "current_first": sum(r["first"] == "current" for r in rows), "prefer": preferring(), "missed": [{"ref": r["ref"], "q": r["q"], "first": r["first"]} for r in rows if not r["at"]][:12]}
     s = json.loads(SUM.read_text()); s["exam"] = (s.get("exam", []) + [res])[-12:]; save(SUM, s)
-    print(f"DONE right paragraph in the first 3: {res['top3']} of {m}; in the first 8: {res['top8']} of {m}; an older edition came first {res['older_first']} times")
+    print(f"DONE right paragraph in the first 3: {res['top3']} of {m}; in the first 8: {res['top8']} of {m}; an older edition came first {res['older_first']} times; the master list alone has it in its first 3 for {res['book3']}")
     return 0
 
 

@@ -26,6 +26,9 @@ kh_ref.twins(); s = kh_ref.summary(); p = kh_ref.one(1)
 ok("an old number is carried to the new one", kh_ref.find("Volume 3, Chapter 8, paragraph 3.6.3")["rows"][0]["now"] == "DoW FMR Vol. 3, para. 8.6.3")
 ok("found by words, current edition first", [r["edition"] for r in kh_ref.find("return funds comptroller")["rows"]] == ["current", "older"])
 ok("a question that names a paragraph gets it", kh_ref.cards("What does Volume 3, paragraph 8.6.3 say?")[0]["chunk"] == 1 and kh_ref.cards("expired funds") == [])
+ok("a question that says FMR gets the edition in force", [x["chunk"] for x in kh_ref.cards("What does the FMR say about returning funds to the Comptroller?")] == [1])
+kh_ref.AUTH.parent.mkdir(parents=True); kh_ref.AUTH.write_text(json.dumps({"DOD-FM": [{"pattern": "01-", "tier": 1}]})); b4 = kh_ref.AUTH.read_text(); kh_ref.prefer(True)
+ok("the ranking switch has its own file and an undo", kh_ref.search_env() and json.loads(kh_ref.RANK.read_text())["DOD-FM"][0]["tier"] == 3 and kh_ref.AUTH.read_text() == b4 and not kh_ref.prefer(False) and not kh_ref.search_env())
 q = "must return funds within 30 days, except when the Comptroller approves"
 g = lambda fact, quote=q, judge=True, para=p: kh_fact.decide({**kh_fact.rules({"fact": fact, "quote": quote}, para), "judge": judge})[0]
 good = "A component must return funds within 30 days, except when the Comptroller approves more time."

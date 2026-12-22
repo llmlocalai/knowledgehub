@@ -81,7 +81,7 @@ def draft(ids: list[int]) -> int:
         if not p:
             print(f"paragraph {pid} is not in the master list"); continue
         ref = kh_ref.ref(p); print(f"{ref}, page {p['page']}: {p['title'][:70]}", flush=True)
-        got, writer = model("specialist", 'You turn one paragraph of a regulation into standalone facts. Use only this paragraph. Keep every condition, limit and number, and keep must, may, only and except as written. Name the subject, never "this paragraph". '
+        got, writer = model("specialist", 'You turn one paragraph of a regulation into standalone facts. Use only this paragraph. Keep every condition, limit and number, and keep must, may, only and except as written. Each fact is read alone, without the paragraph: name what it is about and when it applies, never "this paragraph" or a bare "any amount" or "such funds". '
                             'Copy the exact words that prove each fact. Add one question the fact answers and the shortest key that proves an answer right. Reply with JSON only: {"facts": [{"fact": "...", "quote": "copied exactly", "question": "...", "key": "..."}]}. Three facts at most. If the paragraph states no rule, definition, amount or duty, reply {"facts": []}.',
                             f"{ref}\nTitle: {p['title']}\n\n{p['text'][:6000]}")
         rows = [f for f in (got.get("facts") if isinstance(got, dict) else got) or [] if isinstance(f, dict) and f.get("fact")][:3]
@@ -90,7 +90,7 @@ def draft(ids: list[int]) -> int:
         ck = [rules(f, p) for f in rows]; ask = [i for i, c in enumerate(ck) if c["quote"] and c["numbers"]]; judge = ""
         if ask:
             try:
-                v, judge = model("checker", 'You check facts against one paragraph. For each fact answer yes only if the paragraph alone states it, with nothing added, dropped or changed. Look hard for a lost condition or a wrong subject. Reply with JSON only: {"verdicts": [{"n": 1, "ok": true, "why": "..."}]}',
+                v, judge = model("checker", 'You check facts against one paragraph. For each fact answer yes only if the paragraph alone states it, with nothing added, dropped or changed. Look hard for a lost condition or a wrong subject. Each fact is read alone, so also answer no when it sounds wider than the paragraph, because it does not name the kind of account, fund, person or case the paragraph is about. Reply with JSON only: {"verdicts": [{"n": 1, "ok": true, "why": "..."}]}',
                                  f"Paragraph {p['num']}, {p['title']}:\n{p['text'][:6000]}\n\nFacts:\n" + "\n".join(f"{i + 1}. {rows[i]['fact']}" for i in ask))
                 for x in (v.get("verdicts") if isinstance(v, dict) else []) or []:
                     i = int(x.get("n", 0)) - 1
