@@ -3,10 +3,10 @@
 // Actions wait in a list and go out together with the next sync. Tabs share the copy and the list.
 export const HOUR = 3_600_000;
 const SNAP = "kh.snap.v1", LIST = "kh.outbox.v1", LOCK = "kh-sync";
-const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace"];
+const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace", "ref", "facts", "setup"];
 
-export type Action = { key: string; kind: "job" | "cancel" | "flow" | "signal" | "playbook" | "autopilot" | "coach" | "rate" | "paper"; body: Record<string, unknown>; label: string; at: number };
-export type Answer = { key: string; ok: boolean; error?: string; value?: { id?: string; cmd?: string; status?: string; cancelled?: boolean; paper?: unknown } };
+export type Action = { key: string; kind: "job" | "cancel" | "flow" | "signal" | "playbook" | "autopilot" | "coach" | "rate" | "paper" | "ref" | "fact"; body: Record<string, unknown>; label: string; at: number };
+export type Answer = { key: string; ok: boolean; error?: string; value?: { id?: string; cmd?: string; status?: string; cancelled?: boolean; paper?: unknown; ref?: unknown } };
 export type JobView = { status: string; tail?: string[]; waiting?: string };
 export type Health = { ok: boolean; mode?: string; writable?: boolean; login?: boolean; flows?: boolean; sync?: boolean; host?: string; detail?: string; running?: string[]; waiting?: number };
 export type Snap = { at: number; health: Health; flow?: unknown; jobs?: Record<string, JobView>; [part: string]: unknown };
@@ -110,7 +110,7 @@ export const sync = {
   // Send one action at once and pull in the same call.
   async push(kind: Action["kind"], body: Action["body"], label = "") {
     const key = this.add(kind, body, label);
-    const a = (await go([key])).find(x => x.key === key);
+    const a = (await go([key], kind === "ref")).find(x => x.key === key);
     // The answer was lost, so the action may have reached the Mac. It stays on the list: its key keeps it from running twice.
     if (!a) throw new Error(`The Mac did not answer (${state.error || "no reply"}). This stays on the waiting list and goes out with the next sync.`);
     if (!a.ok) throw new Error(a.error ?? "the Mac refused it");

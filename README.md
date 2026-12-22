@@ -115,3 +115,10 @@ npm run build
 Refresh the catalog snapshot from the Mac by regenerating `lib/snapshot.json` (sources, raw and live inventory).
 
 Search runs through `bridge/kh_search.py` with the agent-server environment, so the bridge itself uses only the Python standard library.
+
+## Reference based truth (December 2026)
+- `/trees`: 14 decision trees (`public/foundry-app/play.js`), each step with how, where, who and how you know it worked. Every step is also on one list.
+- `/plan`: every source with why, where from, how, who. `/install`: programs, models, libraries, keys, start files, checked on the Mac by `bridge/kh_setup.py` (read-only, keys show only as set or not set).
+- `/fmr`: the FMR master list, `bridge/kh_ref.py`, saved in `data/reference/fmr.sqlite`. Every paragraph with edition, volume, chapter, page and four checks. No AI.
+- `/facts`: gold facts, `bridge/kh_fact.py`, saved in `data/reference/facts.sqlite`. Six checks, then the owner decides. Gold facts come first in search and become study cards.
+- Tests: `python3 bridge/test_ref.py`.

@@ -8,6 +8,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 T = Path(tempfile.mkdtemp(prefix="khflow-"))
 TOKEN, PORT = "t" * 32, 8799
+import socket as _s
+with _s.socket() as _c:
+    if _c.connect_ex(("127.0.0.1", PORT)) == 0:
+        raise SystemExit(f"another test bridge still runs on port {PORT}. Stop it first: these tests would talk to that one")
 BANK = T / "knowledge-bank/DOD-FM-Knowledge-Bank"
 
 

@@ -36,6 +36,9 @@ from urllib.parse import parse_qs
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_flows  # noqa: E402
 import kh_lab  # noqa: E402
+import kh_fact  # noqa: E402
+import kh_ref  # noqa: E402
+import kh_setup  # noqa: E402
 import kh_signs  # noqa: E402
 import kh_trace  # noqa: E402
 
@@ -79,6 +82,17 @@ CANCELLED: set[str] = set()
 LOCK = threading.Lock()
 
 
+def _where(x: dict) -> str:
+    """The web address a source is read from, without keys."""
+    for k in ("index_url", "urls", "feeds", "patterns", "pages"):
+        v = x.get(k)
+        v = v[0] if isinstance(v, list) and v else v
+        v = v.get("url") or v.get("pattern") if isinstance(v, dict) else v
+        if isinstance(v, str) and v.startswith("http"):
+            return kh_trace.link(v)[:200]
+    return {"govinfo_search": "https://www.govinfo.gov", "federal_register": "https://www.federalregister.gov", "everycrs": "https://www.everycrsreport.com"}.get(x.get("method"), "")
+
+
 def sources() -> list[dict]:
     s = json.loads((COLL / "sources.json").read_text())
     try:
@@ -90,7 +104,8 @@ def sources() -> list[dict]:
         h = st.get(x["id"], {})
         out.append({"id": x["id"], "title": x["title"], "dest": x["dest"], "method": x["method"], "cadence": x.get("cadence"),
                     "manual": bool(x.get("manual_only")), "raw": x["dest"].startswith("_raw/"), "health": h.get("health"),
-                    "last_run": h.get("last_run"), "total_files": h.get("total_files")})
+                    "last_run": h.get("last_run"), "total_files": h.get("total_files"), "why": str(x.get("why") or "")[:260], "tier": x.get("tier"),
+                    "where": _where(x), "reason": str(x.get("manual_reason") or x.get("review_reason") or "")[:240]})
     return out
 
 
@@ -253,7 +268,14 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace"))
 kh_tools_pkg = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
 TOOLS = str(HERE / "kh_tools.py")
-ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project"}   # only one job of a group at a time
+ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.recheck": "ref"}   # only one job of a group at a time
+
+def _paras(p):
+    ids = [int(x) for x in list(p.get("ids") or [])[:12] if str(x).isdigit()]
+    if not ids:
+        raise Bad("pick at least one paragraph of the master list")
+    return ",".join(map(str, ids))
+
 
 USA_FYS = [a for fy in range(2008, 2021) for a in ("--fy", str(fy))]
 
@@ -279,6 +301,12 @@ ACTIONS = {
     "skill.switch": lambda p: ([PY, TOOLS, "skill", "on" if p.get("on") else "off", _skill_name(p)], AI),
     "project.plan": lambda p: ([PY, str(HARNESS / "ask2project.py"), *_new_project(p)], HARNESS),
     "project.build": lambda p: ([PY, str(HARNESS / "ask2project.py"), "--name", _old_project(p), "--approve"], HARNESS),
+    # reference based truth: the master list and the gold facts
+    "ref.build": lambda p: ([PY, str(HERE / "kh_ref.py"), "build", p.get("which") if p.get("which") in ("current", "older", "all") else "all"], AI),
+    "ref.exam": lambda p: ([PY, str(HERE / "kh_ref.py"), "exam", "40"], AGENT),
+    "ref.prefer": lambda p: ([PY, str(HERE / "kh_ref.py"), "prefer", "on" if p.get("on") else "off"], AI),
+    "fact.draft": lambda p: ([PY, str(HERE / "kh_fact.py"), "draft", _paras(p)], AI),
+    "fact.recheck": lambda p: ([PY, str(HERE / "kh_fact.py"), "recheck"], AI),
     # internal (run in a thread, logged like the others)
     "raw.audit": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "raw_inventory.py"), *(["--full"] if p.get("full") else [])], AI),
     "raw.inventory": "internal",
@@ -500,9 +528,15 @@ def search(body: dict) -> dict:
     r = subprocess.run([PY, str(helper), mode, coll, q], cwd=AGENT, capture_output=True, text=True, timeout=90,
                        env={**os.environ, "KH_AGENT": str(AGENT)})
     try:
-        return json.loads(r.stdout.strip().splitlines()[-1])
+        out = json.loads(r.stdout.strip().splitlines()[-1])
     except Exception:
         return {"error": (r.stderr or r.stdout)[-600:]}
+    if mode == "kb" and coll == "DOD-FM" and not out.get("error"):   # what is settled comes first: an approved fact, and the paragraph a question names
+        try:
+            out["results"] = kh_fact.cards(q) + kh_ref.cards(q) + (out.get("results") or [])
+        except Exception:  # noqa: BLE001  (the library's own answer must not depend on these)
+            pass
+    return out
 
 
 def model(role: str, messages: list) -> dict:
@@ -537,6 +571,22 @@ PARTS = {"flows": lambda: FLOWS.list(), "runs": lambda: FLOWS.runs(), "scores": 
          "trace": lambda: kh_trace.trace(AI, WORK, list(JOBS.values()), FLOWS.list(), Path(os.environ.get("KH_AGENTS", str(Path.home() / "Library/LaunchAgents"))))}
 
 
+PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists() else {"at": 0, "paras": 0, "editions": {}, "exam": []}, facts=lambda: kh_fact.table(), setup=lambda: kh_setup.setup(AI, BANK, COLL))
+
+
+def reference(b: dict) -> dict:
+    """Open one chapter of the master list, or find a paragraph. Nothing is changed."""
+    if not kh_ref.DB.exists():
+        raise Bad("the master list is not built yet. Press Build the master list")
+    if b.get("op") == "unit":
+        ed, vol, ch = (str(b.get(k, ""))[:20] for k in ("edition", "vol", "ch"))
+        return kh_ref.unit(ed, vol, ch)
+    q = str(b.get("q", "")).strip()
+    if not 2 <= len(q) <= 300:
+        raise Bad("type a few words, or a reference such as Volume 3, paragraph 8.6.3")
+    return kh_ref.find(q, 20)
+
+
 def act(kind: str, b: dict):
     if kind == "job":
         j = start_job(str(b.get("action", "")), dict(b.get("params") or {}))
@@ -556,6 +606,13 @@ def act(kind: str, b: dict):
         return {"id": v.get("id")}
     if kind == "paper":
         return paper(str(b.get("words", "")))
+    if kind == "ref":
+        return {"id": "ref", "ref": reference(b)}
+    if kind == "fact":
+        try:
+            return kh_fact.mark(int(b.get("id", 0)), b.get("yes") is True, str(b.get("note", "")))
+        except ValueError as e:
+            raise Bad(str(e)) from e
     raise Bad("unknown kind of action")
 
 
@@ -597,6 +654,12 @@ def sync(body: dict) -> dict:
                 if not re.fullmatch(r"[a-z0-9-]{8,60}", key):
                     results.append({"key": key[:60], "ok": False, "error": "bad action key"})
                     continue
+                if a.get("kind") == "ref":       # reading only: nothing to run twice, nothing to keep
+                    try:
+                        results.append({"key": key, "ok": True, "value": act("ref", dict(a.get("body") or {}))})
+                    except Exception as e:  # noqa: BLE001
+                        results.append({"key": key, "ok": False, "error": str(e)[:300]})
+                    continue
                 if key not in sent:
                     try:
                         sent[key] = {"key": key, "ok": True, "value": act(str(a.get("kind", "")), dict(a.get("body") or {}))}
@@ -609,7 +672,7 @@ def sync(body: dict) -> dict:
                     t.write_text(json.dumps(dict(list(sent.items())[-500:]))); t.replace(SENT)
                 results.append(sent[key])
     out = {"at": time.time(), "results": results, "health": health(), "errors": {}}
-    for k in list(body.get("want") or [])[:12]:
+    for k in list(body.get("want") or [])[:20]:
         if k in PARTS:
             try:
                 out[k] = PARTS[k]()

@@ -55,7 +55,7 @@ export default function Sources() {
                     <td>{s.cadence}</td>
                     <td className="whitespace-nowrap font-semibold" style={{ color: healthColor(s) }}>{healthName(s)}</td>
                     <td>{s.total_files != null ? num(s.total_files) : ""}</td>
-                    <td className="whitespace-nowrap">{ago(s.last_run)}</td>
+                    <td suppressHydrationWarning className="whitespace-nowrap">{ago(s.last_run)}</td>
                     <td className="!text-right">{!s.manual && <button type="button" className="btn" onClick={() => start("collect.source", `Collect ${s.id}`, { source: s.id }, demo)}><Play size={13} />{mode.canRun ? "Run" : "Rehearse"}</button>}</td>
                   </tr>
                 ))}
