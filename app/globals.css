@@ -86,6 +86,7 @@
   .kh-frame { display: block; width: 100%; height: calc(100dvh - var(--hd, 57px)); border: 0; background: var(--bg); }
   .kh-frame[hidden] { display: none; }
   @media (max-width: 1519px) { .kh-seg { order: 3; flex-basis: 100%; overflow-x: auto; } }
+  @media (min-width: 781px) and (max-width: 1100px) { .kh-seg > .btn { padding-left: 7px; padding-right: 7px; letter-spacing: .03em; } }
   @media (max-width: 780px) { .kh-header { position: static; padding: 10px 14px; } .kh-tools { margin-left: 0; flex-wrap: wrap; } }
 
   .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: 1500px; margin: auto; padding: 34px 26px 70px; }

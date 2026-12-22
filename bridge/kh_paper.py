@@ -14,7 +14,7 @@ def main(words: str) -> dict:
         cur.execute("SET default_transaction_read_only = on")
         ok = "collection = 'DOD-FM' AND status = 'indexed' AND chunks BETWEEN 8 AND 6000"
         terms = [t for t in re.findall(r"[A-Za-z0-9.-]{2,}", words)][:8]
-        where = "".join(" AND rel_path ILIKE %s" for _ in terms)
+        where = "".join(" AND rel_path ILIKE %s" for _ in terms) or " AND rel_path LIKE '%%.pdf' AND chunks BETWEEN 20 AND 600"
         cur.execute(f"SELECT rel_path, bytes, chunks, extractor, chunker, updated_at FROM kb.files WHERE {ok}{where} ORDER BY (rel_path = %s) DESC, updated_at DESC LIMIT 6",
                     [f"%{t}%" for t in terms] + [words])
         rows = [tuple(r) for r in cur.fetchall()]
@@ -22,7 +22,7 @@ def main(words: str) -> dict:
             return {"error": "no searchable paper has those words in its title or folder"}
         path, size, n, ext, chk, at = rows[0]
         start = min(max(0, n // 4), max(0, n - 4))
-        cur.execute("SELECT chunk_id, chunk_index, text, context, embedding_q3::text FROM kb_dodfm.chunks WHERE source = %s AND NOT retired AND chunk_index >= %s ORDER BY chunk_index LIMIT 4", (path, start))
+        cur.execute("SELECT chunk_id, chunk_index, text, context, embedding_q3::text FROM kb_dodfm.chunks WHERE source = %s AND NOT retired AND chunk_index >= %s AND length(text) > 200 AND text NOT LIKE '%%.....%%' ORDER BY chunk_index LIMIT 4", (path, start))
         cards, vec, vid = [], None, ""
         for cid, i, text, ctx, v in cur.fetchall():
             nums = [float(x) for x in v.strip("[]").split(",")] if v else []
