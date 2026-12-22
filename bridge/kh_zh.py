@@ -15,6 +15,7 @@ from pathlib import Path
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA")); HOME = AI / "data/i18n"
 KNOWN, QUEUE, FAILED, MINE = HOME / "zh.json", HOME / "queue.json", HOME / "failed.json", HOME / "my-words.json"
 SHIPPED = Path(os.environ.get("KH_SITE_ZH", AI / "git/knowledgehub/public/foundry-app/zh.json"))      # the site already has these: no model spends time on them
+STAY = ("Mac Studio", "GitHub", "Vercel", "Tailscale", "Ollama", "Claude", "Finder", "PostgreSQL", "FMR", "GAO", "OMB")      # names that are never translated
 SIZE, LONG = 10, 700
 
 # One English term, one Chinese term. DoD finance words follow Chinese government accounting usage, so an obligation is never just a duty.
@@ -42,6 +43,15 @@ def check(en: str, zh: str) -> str:
         return "a number or a name was lost or added"
     han = len(re.findall(r"[\u3400-\u9fff]", zh)); bare = re.sub(r"\{\d+\}", " ", en); words = re.findall(r"[A-Za-z][A-Za-z'’]*", bare)
     small = [w for w in words if w not in NAMES]
+    if ("（" in zh or "(" in zh) and not re.search(r"[(（,:;-]", en):
+        return "a remark the English does not have"
+    if re.search(r"上次尝试|被拒绝", zh) and not re.search(r"(?i)refus|reject|den(?:y|ied)", en):
+        return "the note of the last try is in it"
+    if re.match(r"\d+[.、]", zh) and not re.match(r"\s*\d", en):
+        return "a list number is in it"
+    for name in STAY:
+        if name in en and name not in zh:
+            return f"the name {name} was changed"
     if small and not han:
         return "no Chinese in it"
     left = [w for w in re.findall(r"[A-Za-z][A-Za-z'’]*", re.sub(r"\{\d+\}", " ", zh)) if w not in NAMES and not (w in words and (w.isupper() or not w.islower()))]
@@ -67,6 +77,11 @@ def check(en: str, zh: str) -> str:
     return ""
 
 
+def sound(known: dict) -> dict:
+    """Only the pairs that pass the checks as they are today. A stricter check also cleans what is already there."""
+    return {k: v for k, v in known.items() if not re.match(r"(?:Open )?\{0\}-[A-Z]", k) and not check(k, v)}
+
+
 def tidy(en: str, zh: str) -> str:
     """Chinese marks at the end, a space between Chinese and Latin or a slot."""
     zh = re.sub(r"\s+", " ", zh).strip()
@@ -86,7 +101,7 @@ def prompt(batch: list[str], why: dict[str, str]) -> list[dict]:
             "Rules:\n1. One English text gives one Chinese text. Say everything the English says and nothing more. Never explain.\n2. {0}, {1} and so on stand for numbers, files or commands. Copy each one exactly once, where it belongs in the Chinese sentence.\n"
             "3. Use natural, short, plain Chinese, as in a good app. Buttons and titles stay short. Address the reader as 你.\n4. Keep product names in Latin letters: Ollama, Claude, Vercel, PostgreSQL, Mac, AI. Translate every other English word.\n5. Keep every no, not, never and only.\n6. Use this word list:\n" + words +
             '\nReply with JSON only: {"1": "...", "2": "..."}')
-    return [{"role": "system", "content": sys_}, {"role": "user", "content": "\n".join(f"{i + 1}. {s}" + (f"   (last try was refused: {why[s]})" if s in why else "") for i, s in enumerate(batch))}]
+    return [{"role": "system", "content": sys_}, {"role": "user", "content": (("Notes on earlier tries, never part of a translation: " + "; ".join(sorted({why[s] for s in batch if s in why})) + "\n\n") if why else "") + "\n".join(f"{i + 1}. {s}" for i, s in enumerate(batch))}]
 
 
 def answers(text: str) -> dict[str, str]:
@@ -114,7 +129,7 @@ def good(k) -> bool:
 
 def ask(keys: list) -> dict:
     """For the bridge: the Chinese it has, and a place in the line for the rest. No model is called here."""
-    keys = [k for k in keys[:200] if good(k)]; known, bad, line = read(KNOWN, {}), read(FAILED, {}), read(QUEUE, [])
+    keys = [k for k in keys[:200] if good(k)]; known, bad, line = sound({k: v for k, v in read(KNOWN, {}).items() if k in set(keys)}), read(FAILED, {}), read(QUEUE, [])
     new = [k for k in keys if k not in known and k not in bad]
     if new:
         have = set(line); write(QUEUE, (line + [k for k in new if k not in have])[-6000:])
@@ -137,6 +152,8 @@ def main(argv: list[str]) -> int:
     role = argv[argv.index("--role") + 1] if "--role" in argv else "worker"
     if "--all" in argv:
         write(QUEUE, list(dict.fromkeys(read(QUEUE, []) + [k for k in read(Path(argv[argv.index("--all") + 1]), []) if good(k)])))
+    old = read(KNOWN, {}); fit = sound(old)
+    if len(fit) < len(old): write(KNOWN, fit); print(f"{len(old) - len(fit)} older translations did not pass the checks of today and were taken out", flush=True)
     t0, n = time.time(), 0
     def turn(who: str, todo: list[str], why: dict[str, str], size: int) -> list[str]:
         nonlocal n
@@ -158,7 +175,7 @@ def main(argv: list[str]) -> int:
     site = read(SHIPPED, {})
     while True:
         known, bad = read(KNOWN, {}), read(FAILED, {})
-        todo = [k for k in read(QUEUE, []) if k not in known and k not in bad and k not in site]
+        todo = [k for k in reversed(read(QUEUE, [])) if k not in known and k not in bad and k not in site]      # the page you look at asked last, so it comes first
         if not todo: break
         why: dict[str, str] = {}
         rest = turn(role, todo, why, SIZE)

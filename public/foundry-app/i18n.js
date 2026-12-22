@@ -8,7 +8,7 @@
   let lang = "en"; try { lang = localStorage.getItem(LANG) === "zh" ? "zh" : "en"; } catch {}
   const root = document.documentElement, zh = lang === "zh"; if (zh) root.lang = "zh-CN";
   const KEEP = new RegExp([
-    /@D\d+@/, /\b\d{1,2}:\d{2}(?::\d{2})?(?:\s[AP]M\b)?/,     /https?:\/\/[^\s"'<>]+/, /[~/][\w.-]+\/[\w.\-/<>*+%]*/, /\b(?:apps|logs|data|evals|models|workspace|nightly|tools|bridge|prompts|backups|backends|references|knowledge-bank|harness|agent-server|knowledgehub-bridge|mlx-community|solutions|h)\/[\w.\-/<>*]*[\w>*]/, /\b_?\w[\w.-]*(?:\/[\w.<>*-]+)*\/[\w-]+\.\w{2,7}\b/, /\b_(?:raw|collector|archive)\b[\w.\-/<>*]*/,
+    /@D\d+@/, /\b[01]\d-[A-Z][A-Za-z]{4,}[\w-]*(?:\/[\w.-]+)*/, /(?:^|(?<=\s))_[a-z][a-z-]+\b(?![\/\w.-])/, /\b\d{1,2}:\d{2}(?::\d{2})?(?:\s[AP]M\b)?/,     /https?:\/\/[^\s"'<>]+/, /[~/][\w.-]+\/[\w.\-/<>*+%]*/, /\b(?:apps|logs|data|evals|models|workspace|nightly|tools|bridge|prompts|backups|backends|references|knowledge-bank|harness|agent-server|knowledgehub-bridge|mlx-community|solutions|h)\/[\w.\-/<>*]*[\w>*]/, /\b_?\w[\w.-]*(?:\/[\w.<>*-]+)*\/[\w-]+\.\w{2,7}\b/, /\b_(?:raw|collector|archive)\b[\w.\-/<>*]*/,
     /\b[\w-]+\.(?:py|sh|jsonl?|md|sqlite|command|sql|pdf|zip|txt|log|csv|plist|env|xlsx?|docx|com|app|gov)\b/, /(?:^|(?<=\s))--?[a-z][\w-]*/, /<[\w ]+>/, /\b[A-Za-z]\w*(?:_\w+)+\b/, /\b[\w.-]+:\d[\w.-]*\b/, /\b[a-z]+\.[a-z]+(?:\.[a-z]+)*\b(?!\.?\s+[A-Z])/,
     /\$?\d(?:[\d,.:\-/]*\d)?(?:(?!st\b|nd\b|rd\b|th\b)[A-Za-z]{1,3}\b)?%?(?:\s[AP]M\b)?/,
   ].map(r => r.source).join("|"), "g");

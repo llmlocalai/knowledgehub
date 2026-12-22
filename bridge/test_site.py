@@ -23,6 +23,8 @@ ok("a broken reply is still read", z.answers('{"1": "你好", "2": "再见",}') 
 r = z.ask(["Hello there {0}", "x", "Sync now"]); ok("new sentences get in line", r["left"] == 2 and z.read(z.QUEUE, []) == ["Hello there {0}", "Sync now"])
 z.write(z.KNOWN, {"Sync now": "立即同步"}); z.write(z.FAILED, {"Hello there {0}": "x"}); r = z.ask(["Hello there {0}", "Sync now"]); ok("known, failed, waiting", r == {"done": {"Sync now": "立即同步"}, "failed": ["Hello there {0}"], "left": 0})
 
+ok("a remark, a list number and a changed name are refused", z.check("{0} min ago, took {1} s.", "{0} 分钟前，耗时 {1} 秒。（上次尝试被拒绝：丢失了数字）") and z.check(", {0} more once the Mac is connected", "7. 连接 Mac 后 {0} 次更多") and z.check("the Mac Studio", "Mac 工作室") and not z.check("{0} min ago, took {1} s.", "{0} 分钟前，用了 {1} 秒。"))
+ok("older pairs are checked again", z.sound({"the Mac Studio": "Mac 工作室", "Sync now": "立即同步", "{0}-Regulations/OMB, {1} files": "{0}-法规，{1} 个文件"}) == {"Sync now": "立即同步"})
 for q, want in [("What do I need before I build a hybrid RAG?", "build.rag"), ("How do I fine-tune a model?", "build.tune"), ("who approves gold facts", "facts"), ("how do I download a file bigger than 300 MB", "tree.raw.5"), ("where are the logs", "ask.logs"), ("which model writes code", "ask.models"), ("where do I approve a mission", "ask.approve"),
                 ("how do I add a skill", "skill"), ("how to install docling", "docling"), ("how do I start the bridge", "build.site.2"), ("is my backup safe", "safe"), ("what does kb_sync.py do", "kb.sync"), ("how do I see if a job worked", "ask.status")]:
     hit = [n["id"] for _, n in g.find(q, 3)]; ok(f"found: {q}", any(want in h for h in hit))
