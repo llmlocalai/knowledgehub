@@ -54,6 +54,9 @@ kh_fact.recheck(); ok("a changed rule takes the gold away", kh_fact.table()["cou
 (TMP / "k").mkdir(); (TMP / "k/collector.env").write_text("DATA_GOV_API_KEY=secret123\nSAM_API_KEY=\n"); (TMP / "Do-It.command").write_text("#!/bin/zsh\n# Do-It.command (2026): does it.\n")
 v = kh_setup.setup(TMP, TMP, TMP / "k"); ok("a key is only set or not set", "secret123" not in json.dumps(v) and [k["have"] for k in v["keys"][:2]] == [True, False])
 ok("a start file explains itself", v["starters"][0]["what"] == "does it.")
+import kh_exam  # noqa: E402
+S = {"n": 100, "hit@1": .37, "hit@10": .69, "same@10": .81, "p50_seconds": 1.8}
+ok("the search exam speaks in plain words", "in the first ten for 69%" in kh_exam.words(S, {"hit@10": .7}) and "It passes" in kh_exam.words(S, {}) and "does not pass" in kh_exam.words({**S, "hit@10": .5}, {}))
 import re, subprocess, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 (TMP / "apps/harness").mkdir(parents=True); (TMP / "apps/harness/ask2script.py").write_text('"""A note.\n\nMore."""\nAPI_KEY = "abc123secret"\ndef go():\n    """Goes."""\n')

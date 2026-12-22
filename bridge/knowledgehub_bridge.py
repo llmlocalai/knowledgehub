@@ -328,7 +328,7 @@ ACTIONS = {
     "kb.embed": lambda p: ([PY, str(NIGHTLY / "embed_backfill.py"), "--collection", "DOD-FM", "--max", "20000"], AGENT),
     "kb.cites": lambda p: ([PY, str(NIGHTLY / "citations.py"), "--index"], AGENT),
     "kb.defines": lambda p: ([PY, str(NIGHTLY / "defines.py"), "--index"], AGENT),
-    "eval.search": lambda p: ([PY, str(NIGHTLY / "retrieval_eval.py"), "--run", "--variant", "hub"], AGENT),
+    "eval.search": lambda p: ([PY, str(HERE / "kh_exam.py")], AGENT),
     "eval.chat": lambda p: ([PY, str(NIGHTLY / "chat_eval.py"), "--reps", "1"], AGENT),
     "eval.claims": lambda p: ([PY, str(NIGHTLY / "claim_fidelity.py"), "--n", "40"], AGENT),
     "eval.code": lambda p: ([PY, str(HARNESS / "evals/run_bench.py"), "--label", "hub", "--tasks", "t01"], HARNESS),
