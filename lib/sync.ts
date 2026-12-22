@@ -3,10 +3,10 @@
 // Actions wait in a list and go out together with the next sync. Tabs share the copy and the list.
 export const HOUR = 3_600_000;
 const SNAP = "kh.snap.v1", LIST = "kh.outbox.v1", LOCK = "kh-sync";
-const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs"];
+const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace"];
 
-export type Action = { key: string; kind: "job" | "cancel" | "flow" | "signal" | "playbook" | "autopilot" | "coach" | "rate"; body: Record<string, unknown>; label: string; at: number };
-export type Answer = { key: string; ok: boolean; error?: string; value?: { id?: string; cmd?: string; status?: string; cancelled?: boolean } };
+export type Action = { key: string; kind: "job" | "cancel" | "flow" | "signal" | "playbook" | "autopilot" | "coach" | "rate" | "paper"; body: Record<string, unknown>; label: string; at: number };
+export type Answer = { key: string; ok: boolean; error?: string; value?: { id?: string; cmd?: string; status?: string; cancelled?: boolean; paper?: unknown } };
 export type JobView = { status: string; tail?: string[]; waiting?: string };
 export type Health = { ok: boolean; mode?: string; writable?: boolean; login?: boolean; flows?: boolean; sync?: boolean; host?: string; detail?: string; running?: string[]; waiting?: number };
 export type Snap = { at: number; health: Health; flow?: unknown; jobs?: Record<string, JobView>; [part: string]: unknown };
@@ -121,6 +121,8 @@ export const sync = {
   watchJob: (id: string) => { watch.jobs.add(id); },
   unwatchJob: (id: string) => { watch.jobs.delete(id); },
   watchFlow: (f: typeof watch.flow) => { watch.flow = f; },
+  // Keep one part that came with an answer, so a reload still shows it.
+  keep(part: string, v: unknown) { if (!state.snap) return; const snap = { ...state.snap, [part]: v }; write(SNAP, snap); set({ snap }); },
   // Look every 15 seconds for ten minutes at most, only while the page is in view and something runs.
   follow(on: boolean) {
     clearInterval(followTimer);

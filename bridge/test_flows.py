@@ -92,8 +92,42 @@ put("apps/harness/ask2script.py", '''
     with open(R/"runs.jsonl", "a") as f: f.write(json.dumps({"run": d.name, "ts": "2026-12-21 12:00:01", "status": st, "seconds": 5}) + "\\n")
     print(json.dumps({"run": d.name, "status": st, "reason": ""}, indent=1))
 ''')
+now = lambda ago=0: time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() - ago))
+put(BANK / "_collector/manifest.jsonl", "".join(json.dumps({"ts": now(600 - i * 60), "source_id": "cars-guides", "url": f"https://api.example.gov/doc{i}.pdf?api_key=SECRET{i}", "path": f"_raw/01-Regulations/Treasury-CARS/CARS-Guide-{i}_2026-12-21.pdf", "bytes": 400000 + i}) + "\n" for i in range(5)))
+put("logs/gap-fill-crs.log", "    + _raw/08/CRS-1.pdf (456 KB)\n"); put("Resume-CRS.command", "tee -a $AI/logs/gap-fill-crs.log\n"); put("Pause-All.command", "gap-fill-crs.log\n")
+put("LaunchAgents/com.llmpowerhouse.collect-daily.plist", '''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>Label</key><string>com.llmpowerhouse.collect-daily</string><key>ProgramArguments</key><array><string>/bin/zsh</string><string>/x/collect-run.sh</string><string>daily</string></array><key>EnvironmentVariables</key><dict><key>A_TOKEN</key><string>SECRETENV</string></dict><key>StartCalendarInterval</key><dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>15</integer></dict></dict></plist>'''.replace("\n<", "\n<"))
+put("apps/harness/skills/money-decimal/SKILL.md", "---\nname: money-decimal\ndescription: Exact arithmetic for amounts.\nstages: spec, build\ntriggers: amount, dollar\n---\n- Amounts are Decimal.\n")
+put("apps/agent-server/mcp_servers.json", json.dumps([{"name": "fetch", "enabled": True, "env": {"K": "SECRETMCP"}}, {"name": "secedgar", "enabled": False}]))
+put("apps/agent-server/pgstore.py", '''
+    from contextlib import contextmanager
+    from datetime import datetime, timezone
+    class Cur:
+        def execute(self, q, p=()): self.q, self.p = q, p
+        def fetchall(self):
+            if "kb.files" in self.q: return [] if any("nothing" in str(x) for x in self.p) else [("01-Regulations/Treasury-CARS/CARS-Guide-3_2026-12-21.pdf", 400003, 40, "pymupdf4llm", "sections", datetime.now(timezone.utc)), ("01-Regulations/other.pdf", 9, 12, "x", "y", None)]
+            if "chunk_index >=" in self.q: return [(f"g::{i}", i, "Expired funds stay open for five years so that old bills can be paid and records can be corrected. " * 4, "CARS > Part 2 > Expired funds", "[" + ",".join(str(round((-1) ** k * (k + i) / 97, 4)) for k in range(1024)) + "]") for i in range(10, 14)]
+            return [("01-Regulations/FMR-Vol03.pdf", 7, "An expired account is kept for five years after it expires.", 0.914), ("12-Oversight/GAO-Red-Book.pdf", 9, "During the five years the account keeps its identity.", 0.887)]
+    class C: raw = type("R", (), {"cursor": lambda s: Cur()})()
+    @contextmanager
+    def connect(): yield C()
+''')
+put("apps/harness/ask2project.py", '''
+    import argparse, json, os, sys, time
+    from pathlib import Path
+    a = argparse.ArgumentParser(); a.add_argument("--name"); a.add_argument("--ask"); a.add_argument("--data"); a.add_argument("--approve", action="store_true"); a = a.parse_args()
+    d = Path(os.environ["HARNESS_WORKSPACE"]) / "projects" / a.name; (d / "out").mkdir(parents=True, exist_ok=True)
+    if a.ask:
+        (d / "project.json").write_text(json.dumps({"ask": a.ask, "data": a.data, "created": "2026-12-21 12:00:00"}))
+        (d / "plan.json").write_text(json.dumps({"stages": [{"id": "S1", "script_name": "list_pdfs.py", "purpose": "List every PDF.", "ask": "x"}, {"id": "S2", "script_name": "count_years.py", "purpose": "Count them by year.", "ask": "y"}]}))
+        print(json.dumps({"project": a.name, "status": "awaiting_approval"})); sys.exit(0)
+    (d / "approved").write_text("x"); time.sleep(1)
+    with open(d / "ledger.jsonl", "a") as f: f.write(json.dumps({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "stage": "S1", "status": "ran", "output": str(d / "out/s1.csv"), "bytes": 1200, "seconds": 3}) + "\\n")
+    (d / "state.json").write_text(json.dumps({"done": ["S1", "S2"]})); print("done")
+''')
 (T / "workspace").mkdir()
-ENV = {**os.environ, "PYTHONPATH": str(T / "site"), "KH_AI_DATA": str(T), "KH_BRIDGE_TOKEN": TOKEN, "KH_BRIDGE_PORT": str(PORT), "HARNESS_WORKSPACE": str(T / "workspace")}
+ENV = {"KH_AGENTS": str(T / "LaunchAgents"), **os.environ, "PYTHONPATH": str(T / "site"), "KH_AI_DATA": str(T), "KH_BRIDGE_TOKEN": TOKEN, "KH_BRIDGE_PORT": str(PORT), "HARNESS_WORKSPACE": str(T / "workspace")}
 
 
 def boot():
@@ -255,6 +289,31 @@ put("evals/quiz-runs/agent-history.jsonl", '{"ts": "2026-12-14T13:19:23+00:00", 
 put("logs/daily-cycle.log", '2026-12-20T03:15:01-05:00 | =========== daily-cycle start (mode=full) ===========\n{"ts": "2026-12-20T12:30:02+00:00", "kind": "verify", "checked": 3000, "taken_out_of_service": 339, "unsupported_rate": 0.113}\n2026-12-20T07:30:21-05:00 | =========== daily-cycle end (rc=0) ===========\n')
 put("logs/scheduler.log", "[scheduler 2026-12-21 18:24:23]   corpus: stage=claims, ok=True, atoms=6465604, edges=6033115, ms=286747\n"); put("logs/mem-governor.status.json", '{"epoch": 1, "free_pct": 85.0, "budget": {"min_free_pct": 15}}')
 g = call("sync", {"want": ["signs"]})["signs"]; ok("signs come from the Mac's own records", g["quiz"]["value"] == 0.947 and g["quiz"]["prev"] == 0.973 and g["claims"]["n"] == 3000 and g["nightly"]["ok"] and not g["nightly"]["running"] and g["learner"]["value"] == 6465604 and g["memory"]["floor"] == 15, g)
+raw = json.dumps(call("sync", {"want": ["trace"]})["trace"]); g = json.loads(raw)
+ok("the trace names what landed and where it came from", g["files"][0]["path"].endswith("CARS-Guide-4_2026-12-21.pdf") and g["files"][0]["url"] == "https://api.example.gov/doc4.pdf", g["files"][:1])
+ok("a missing record does not hide the rest", len(g["feed"]) > 3)
+ok("no key, no environment value leaves the Mac", "SECRET" not in raw)
+x = next(f for f in g["feed"] if f["id"] == "gap-fill-crs"); ok("a running download and the file that started it", x["state"] == "running" and x["script"] == "Resume-CRS.command" and x["by"] == "mac", x)
+ok("the clock, the skills and the plugs", g["clock"][0]["when"] == "3:15 AM" and g["tools"]["skills"][0]["name"] == "money-decimal" and [m["on"] for m in g["tools"]["mcp"]] == [True, False])
+act = lambda kind, **b: call("sync", {"actions": [{"key": f"test-{time.time_ns()}", "kind": kind, "body": b}], "want": []})["results"][0]
+job = lambda a, **p: act("job", action=a, params=p)
+def ended(r):
+    for _ in range(80):
+        v = call("jobs/" + r["value"]["id"])
+        if v["status"] != "running": return v
+        time.sleep(.1)
+v = act("paper", words="guide")["value"]["paper"]; ok("one paper is followed through the library", v["chunks"] == 40 and v["cards"][0]["dims"] == 1024 and v["near"][0]["score"] == .914 and v["source"] == "cars-guides" and "api_key" not in v["url"], v)
+ok("and is kept for the page", call("sync", {"want": ["trace"]})["trace"]["paper"]["path"] == v["path"]); ok("a paper that is not there", "no searchable paper" in act("paper", words="nothing")["error"])
+for a, p in [("library.add", {"package": "x; rm -rf /"}), ("library.add", {"package": "--index-url=http://evil"}), ("library.add", {"package": "git+https://x/y"}), ("repo.add", {"repo": "../../etc"}), ("repo.add", {"repo": "--upload-pack=x/y"}), ("repo.add", {"repo": "https://evil.com/a/b"}), ("skill.add", {"name": "../x", "what": "nothing", "body": "y" * 30}), ("skill.add", {"name": "fine", "what": "nothing", "body": "short"}), ("project.plan", {"name": "p-one", "ask": "List every PDF in it", "data": "../../.."}), ("project.plan", {"name": "p-one", "ask": "List every PDF in it", "data": "_raw/01-Regulations/../../_collector"}), ("project.build", {"name": "no-such"})]:
+    ok(f"refused: {a} {json.dumps(p)[:60]}", not job(a, **p)["ok"])
+v = ended(job("skill.add", name="fiscal-year", what="Fiscal years", triggers="FY, October", body="- The fiscal year starts on October 1.")); s = T / "apps/harness/skills/fiscal-year/SKILL.md"; ok("a skill is saved", v["status"] == "done" and "triggers: fy, october" in s.read_text(), v)
+ended(job("skill.switch", name="fiscal-year", on=False)); k = {s["name"]: s["on"] for s in call("sync", {"want": ["trace"]})["trace"]["tools"]["skills"]}; ok("and can be switched off", k == {"money-decimal": True, "fiscal-year": False}, k)
+v = ended(job("project.plan", name="p-one", ask="List every PDF in it", data="_raw/01-Regulations")); pr = lambda: call("sync", {"want": ["trace"]})["trace"]["projects"][0]; ok("a project is planned and waits", v["status"] == "done" and pr()["status"] == "waiting", pr())
+ok("a name is used once", "exists" in job("project.plan", name="p-one", ask="List every PDF in it", data="_raw/01-Regulations")["error"]); r = job("project.build", name="p-one"); ok("one project job at a time", "still running" in job("project.build", name="p-one")["error"]); ended(r); ok("and is built after the yes", pr()["status"] == "done" and pr()["stages"][0]["out"] == "s1.csv", pr())
+q = [act("flow", mission="answer", line=True, params={"ask": f"Question number {i} about funds?"})["value"]["id"] for i in range(6)]; st = [call("flows/" + f)["status"] for f in q]; ok("a list of six is taken, one starts", st.count("queued") >= 4 and st.count("running") <= 1, st)
+call(f"flows/{q[5]}/signal", {"signal": "stop"}); ok("one can leave the line", call("flows/" + q[5])["status"] == "stopped")
+for f in q[:5]: until(f, "done", t=60)
+ev = [(v["started"], v["finished"]) for v in (call("flows/" + f) for f in q[:5])]; ok("the rest run in order, one at a time", all(a[1] <= b[0] + .2 for a, b in zip(ev, ev[1:])), ev)
 P.send_signal(signal.SIGTERM); P.wait(5)
 
 import kh_lab                                                        # the rest needs models that misbehave on purpose

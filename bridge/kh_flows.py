@@ -100,6 +100,8 @@ class Flows:
                 self._event(s, s.get("at") or "", "note", "The bridge restarted during this step. Press Resume to run the step again.")
                 self._save(s)
             self.mem[s["id"]] = s
+        t = threading.Timer(5, self._next)                   # a list that waited when the bridge stopped goes on
+        t.daemon = True; t.start()
 
     # ---- state
     def _save(self, s: dict) -> None:
@@ -132,7 +134,7 @@ class Flows:
 
     def list(self) -> list[dict]:
         with self.cv:
-            keep = ("id", "mission", "title", "status", "at", "round", "rounds", "started", "finished", "why", "ask", "rating")
+            keep = ("id", "mission", "title", "status", "at", "round", "rounds", "started", "finished", "why", "ask", "rating", "run", "auto")
             return [{k: s.get(k) for k in keep} for s in sorted(self.mem.values(), key=lambda s: -s["started"])][:60]
 
     # ---- commands from the front end
@@ -170,16 +172,21 @@ class Flows:
                 raise Bad("the second checker goes after the checker, in an answer or a solution run")
             plan.insert(plan.index(after) + 1, f"{kind}:{sid}")
         with self.cv:
-            if sum(1 for s in self.mem.values() if s["status"] in LIVE) >= 4:
+            line = bool(body.get("line"))                    # part of a list: it takes its turn, so the open-mission limit does not refuse it
+            if line and sum(1 for s in self.mem.values() if s["status"] == "queued") >= 20:
+                raise Bad("twenty missions wait in line already")
+            if not line and sum(1 for s in self.mem.values() if s["status"] in LIVE) >= 4:
                 raise Bad("four missions are open already. Finish or stop one first")
             fid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
             s = {"id": fid, "mission": m, "title": (params.get("title") or ask)[:120], "ask": ask, "params": params, "plan": plan, "i": 0,
                  "at": plan[0].split(":")[-1], "status": "running", "round": 1, "rounds": rounds, "done": [], "gate": None, "events": [], "seq": 0,
                  "started": time.time(), "finished": None, "why": "", "result": None, "ctx": {}}
             self.mem[fid] = s
-            self._event(s, s["at"], "start", "Mission started.")
+            if line:
+                s.update(line=True, status="queued")
+            self._event(s, s["at"], "start", "Waiting in line." if line else "Mission started.")
             self._save(s)
-        self._go(fid)
+        self._next() if line else self._go(fid)
         return self.view(fid)
 
     def signal(self, fid: str, body: dict) -> dict:
@@ -203,6 +210,9 @@ class Flows:
                 self._save(s)
                 self._go(fid)
                 return self.view(fid)
+            if s["status"] == "queued" and k == "stop":
+                self._end(s, "stopped", "Taken out of the line by you.")
+                return self.view(fid)
             if s["status"] not in LIVE:
                 raise Bad(f"this mission is {s['status']}")
             self.sig.setdefault(fid, []).append((k, note))
@@ -224,6 +234,19 @@ class Flows:
             self._event(s, s["at"], "rating", ("You marked this right." if good else "You marked this wrong.") + (f" {note}" if note else ""))
             self._save(s)
         return {"id": s["id"], "status": "right" if good else "wrong"}
+
+    def _next(self) -> None:
+        """Start the next mission of the list: one at a time, and none while four missions are open."""
+        with self.cv:
+            if any(s.get("line") and s["status"] in ("running", "paused") for s in self.mem.values()) or sum(1 for s in self.mem.values() if s["status"] in LIVE) >= 4:
+                return
+            s = min((s for s in self.mem.values() if s["status"] == "queued"), key=lambda s: (s["started"], s["id"]), default=None)
+            if not s:
+                return
+            s.update(status="running", started=time.time())
+            self._event(s, s["at"], "note", "Its turn. Mission started.")
+            self._save(s)
+        self._go(s["id"])
 
     def _go(self, fid):
         threading.Thread(target=self._run, args=(fid,), daemon=True, name=f"flow-{fid}").start()
@@ -258,6 +281,7 @@ class Flows:
             s.update(status="waiting", gate={"block": block, "title": title, "body": str(body)[:20000], "needs_note": needs_note})
             self._event(s, block, "gate", title)
             self._save(s)
+            self._next()
             while True:
                 for k, note in self.sig.get(s["id"], []):
                     if k == "stop":
@@ -310,6 +334,7 @@ class Flows:
             self._drop_lease(s)
             with self.cv:
                 self.sig.pop(fid, None)
+            self._next()
 
     def _end(self, s, status, why):
         with self.cv:

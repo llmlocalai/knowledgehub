@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_flows  # noqa: E402
 import kh_lab  # noqa: E402
 import kh_signs  # noqa: E402
+import kh_trace  # noqa: E402
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 BANK = AI / "knowledge-bank/DOD-FM-Knowledge-Bank"
@@ -184,6 +185,76 @@ def _tune_dirs(p):
     return [str(LAB / "data" / f), str(LAB / "adapters" / f)]
 
 
+def _package(p):
+    s = str(p.get("package", "")).strip()
+    if not kh_tools_pkg.fullmatch(s):
+        raise Bad("a library is a name such as openpyxl, or name==version")
+    return s
+
+
+def _repo(p):
+    s = re.sub(r"^https://github\.com/", "", str(p.get("repo", "")).strip()).strip("/").removesuffix(".git")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}", s) or ".." in s:
+        raise Bad("give the repo as owner/name, or its github.com address")
+    return s
+
+
+def _skill_name(p):
+    s = str(p.get("name", "")).strip().lower()
+    if not re.fullmatch(r"[a-z][a-z0-9-]{2,39}", s):
+        raise Bad("a skill name is 3 to 40 small letters, digits and hyphens")
+    return s
+
+
+def _skill_file(p):
+    """The checked skill, put in a file for the job. Its text reaches the model only, never a shell."""
+    one = lambda k, n: re.sub(r"\s+", " ", str(p.get(k, ""))).strip()[:n]
+    body = str(p.get("body", "")).replace("\r", "").strip()
+    if not 20 <= len(body) <= 4000:
+        raise Bad("write the skill in 20 to 4000 characters")
+    if body.startswith("---"):
+        raise Bad("leave out the --- header, the form writes it")
+    what = one("what", 200)
+    if len(what) < 5:
+        raise Bad("say in one line what the skill is for")
+    s = {"name": _skill_name(p), "what": what, "triggers": ", ".join(x for x in re.findall(r"[a-z0-9][a-z0-9 .-]{1,30}", one("triggers", 200).lower())), "stages": ["spec", "build"], "body": body}
+    f = LAB / "skill-in" / f"{s['name']}.json"
+    f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(s))
+    return str(f)
+
+
+def _project(p):
+    s = str(p.get("name", "")).strip().lower()
+    if not re.fullmatch(r"[a-z][a-z0-9-]{2,39}", s):
+        raise Bad("a project name is 3 to 40 small letters, digits and hyphens")
+    return s
+
+
+def _new_project(p):
+    n = _project(p)
+    if (WORK / "projects" / n / "project.json").exists():
+        raise Bad("a project with that name exists")
+    rel = str(p.get("data", "")).strip("/")
+    root = BANK.resolve()
+    d = (root / rel).resolve()
+    if ".." in rel or not d.is_relative_to(root) or not re.match(r"(_raw/)?\d\d-", str(d.relative_to(root))) or not d.is_dir():
+        raise Bad("pick a folder of the raw store or the library")
+    return ["--name", n, "--ask", _ask(p), "--data", str(d)]
+
+
+def _old_project(p):
+    n = _project(p)
+    if not (WORK / "projects" / n / "plan.json").exists():
+        raise Bad("that project has no plan yet")
+    return n
+
+
+HERE = Path(__file__).resolve().parent
+WORK = Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace"))
+kh_tools_pkg = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
+TOOLS = str(HERE / "kh_tools.py")
+ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project"}   # only one job of a group at a time
+
 USA_FYS = [a for fy in range(2008, 2021) for a in ("--fy", str(fy))]
 
 ACTIONS = {
@@ -200,6 +271,14 @@ ACTIONS = {
     "train.exam": lambda p: ([PY, str(Path(__file__).resolve().parent / "kh_tune.py"), "exam", *_tune_dirs(p), _base_model()], AI),
     # turn the model services on; works with the screen locked
     "models.start": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "kh_services.py")], AI),
+    # the code agent's toolbox, and projects of several scripts
+    "library.add": lambda p: ([PY, TOOLS, "library", "add", _package(p)], AI),
+    "library.remove": lambda p: ([PY, TOOLS, "library", "remove", _package(p)], AI),
+    "repo.add": lambda p: ([PY, TOOLS, "repo", "add", _repo(p)], AI),
+    "skill.add": lambda p: ([PY, TOOLS, "skill", "add", _skill_file(p)], AI),
+    "skill.switch": lambda p: ([PY, TOOLS, "skill", "on" if p.get("on") else "off", _skill_name(p)], AI),
+    "project.plan": lambda p: ([PY, str(HARNESS / "ask2project.py"), *_new_project(p)], HARNESS),
+    "project.build": lambda p: ([PY, str(HARNESS / "ask2project.py"), "--name", _old_project(p), "--approve"], HARNESS),
     # internal (run in a thread, logged like the others)
     "raw.audit": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "raw_inventory.py"), *(["--full"] if p.get("full") else [])], AI),
     "raw.inventory": "internal",
@@ -282,6 +361,8 @@ def start_job(action: str, params: dict) -> dict:
     with LOCK:
         if sum(1 for j in JOBS.values() if j["status"] == "running") >= MAX_RUNNING:
             raise Bad(f"{MAX_RUNNING} jobs already running")
+        if ONE.get(action) and any(j["status"] == "running" and ONE.get(j["action"]) == ONE[action] for j in JOBS.values()):
+            raise Bad("one like it is still running. Start this when it is done")
     jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     JOBLOG.mkdir(parents=True, exist_ok=True)
     path = JOBLOG / f"{jid}.log"
@@ -346,7 +427,7 @@ def tail(path: Path, n: int = 200) -> list[str]:
     try:
         with open(path, "rb") as f:
             f.seek(0, 2); size = f.tell(); f.seek(max(0, size - 64000))
-            return [l.replace("\r", "") for l in f.read().decode("utf-8", "replace").splitlines()[-n:]]
+            return [kh_trace.clean(l.replace("\r", "")) for l in f.read().decode("utf-8", "replace").splitlines()[-n:]]
     except OSError:
         return []
 
@@ -452,7 +533,8 @@ def health() -> dict:
 SYNC_LOCK = threading.Lock()
 SENT = AI / "logs/hub-jobs/sent-actions.json"   # key -> answer, so an action whose answer got lost on the way never runs twice
 PARTS = {"flows": lambda: FLOWS.list(), "runs": lambda: FLOWS.runs(), "scores": lambda: FLOWS.scores(), "lab": lambda: FLOWS.lab(),
-         "models": lambda: models(), "sources": lambda: sources(), "inventory": lambda: inventory(), "downloads": lambda: downloads(), "signs": lambda: kh_signs.signs(AI)}
+         "models": lambda: models(), "sources": lambda: sources(), "inventory": lambda: inventory(), "downloads": lambda: downloads(), "signs": lambda: kh_signs.signs(AI),
+         "trace": lambda: kh_trace.trace(AI, WORK, list(JOBS.values()), FLOWS.list(), Path(os.environ.get("KH_AGENTS", str(Path.home() / "Library/LaunchAgents"))))}
 
 
 def act(kind: str, b: dict):
@@ -472,7 +554,33 @@ def act(kind: str, b: dict):
     if kind in ("playbook", "autopilot", "coach"):
         v = {"playbook": FLOWS.retire, "autopilot": FLOWS.set_autopilot, "coach": FLOWS.open_ticket}[kind](b)
         return {"id": v.get("id")}
+    if kind == "paper":
+        return paper(str(b.get("words", "")))
     raise Bad("unknown kind of action")
+
+
+def paper(words: str) -> dict:
+    """Follow one paper through the library: its file, its passages, their numbers and its neighbours. Kept, so the page shows it next time."""
+    words = words.strip()
+    if len(words) > 300:
+        raise Bad("use a few words from the title")
+    r = subprocess.run([PY, str(HERE / "kh_paper.py"), words], cwd=AGENT, capture_output=True, text=True, timeout=35, env={**os.environ, "KH_AGENT": str(AGENT)})
+    v = json.loads(next((l for l in reversed(r.stdout.splitlines()) if l.startswith("@@KH@@")), '@@KH@@{"error": "the library did not answer"}')[6:])
+    if v.get("error"):
+        raise Bad(v["error"])
+    try:                                                                # where it came from: the collector's own record
+        with open(COLL / "manifest.jsonl", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if v["path"] in line:
+                    m = json.loads(line)
+                    if str(m.get("path", "")).removeprefix("_raw/") == v["path"]:
+                        v.update(url=kh_trace.link(m.get("url", "")), saved=kh_trace._ts(m.get("ts")), source=m.get("source_id"))
+    except (OSError, ValueError):
+        pass
+    v["at"] = time.time()
+    LAB.mkdir(parents=True, exist_ok=True)
+    (LAB / "paper.json").write_text(json.dumps(v))
+    return {"id": v["path"], "paper": v}
 
 
 def sync(body: dict) -> dict:

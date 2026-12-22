@@ -542,7 +542,8 @@ class Lab(Flows):
         learn = t["counts"]["exam"] >= MIN_EXAM and len(self.signals()) >= 3 and a.get("did") != "improve"
         self._put("autopilot.json", {**a, "last": day, "did": "improve" if learn else "teach"})
         topic = (t["suggest"] or TOPICS)[0]
-        self.start({"mission": "improve", "rounds": 3} if learn else {"mission": "teach", "rounds": 3, "params": {"ask": topic}})
+        v = self.start({"mission": "improve", "rounds": 3} if learn else {"mission": "teach", "rounds": 3, "params": {"ask": topic}})
+        self.mem[v["id"]]["auto"] = True
         return "improve" if learn else "teach"
 
     def _autopilot(self):

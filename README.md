@@ -22,7 +22,7 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 
 * Change a color, font or text size in `theme.css` and it changes everywhere. `npm run check:design` fails when a page brings its own.
 * The header, the menu and the status words are in `components/site-header.tsx` and `lib/nav.ts`. The status is one of: Synced and the time, Read only, Models off, Last sync failed, Rehearsal.
-* The command center runs in one frame (`components/CommandFrame.tsx`) that stays loaded while you visit other pages. Each of its views has an address: `/`, `/map`, `/solutions`, `/tuning`, `/improve`, `/missions`, `/guide`.
+* The command center runs in one frame (`components/CommandFrame.tsx`) that stays loaded while you visit other pages. Each of its views has an address: `/`, `/map`, `/solutions`, `/tuning`, `/improve`, `/missions`, `/guide`, `/steps`, `/tracker`.
 
 ## Command center (3D)
 
@@ -33,6 +33,7 @@ embedding, indexing, learning, evaluation, the ask-to-script harness, and lego-s
 | `data.js` | Rooms, blocks, sockets, loops, missions, spare blocks and the written asks behind "Build it". Edit this to change the building |
 | `pages.js` | The page behind each room |
 | `scene.js`, `models.js` | The 3D scene and every model, drawn in code |
+| `steps.js`, `toons.js` | Step by step: 8 journeys, 43 steps, each with a cartoon, a button, what runs behind it and what came back. Tracker: every action, who started it, script, model, end |
 | `guide.js` | The How it works page: the next step, the five-part loop with live measures, the plan, how a click travels, missions and words |
 | `app.js` | The front end: ask bar, missions, rehearsal, live runs, approvals |
 
@@ -81,6 +82,9 @@ The site does not poll. `lib/sync.ts` is the only link to the Mac, and every pag
 * Job buttons put an action on a waiting list. The next sync sends the list and brings the state back in the same call. A mission or a block step also has a button to start it now. Approvals, Stop and settings go at once.
 * A tab in the background calls only when something waits. With no tab open, nothing is sent.
 * **Follow** looks every 15 seconds for up to ten minutes while something runs and the page is in view.
+* The `trace` part (`bridge/kh_trace.py`) says what ran, who started it, with which script and model, from the records the Mac already writes. Keys in links and logs are removed on the Mac.
+* `kh_paper.py` follows one paper through the library (read only). `kh_tools.py` adds a library, a skill or a repo to the code agent. Libraries go into `apps/harness/toolvenv`, never into the agent server.
+* A mission sent with `line: true` waits its turn, so a list runs one at a time.
 * The `signs` part (`bridge/kh_signs.py`) reads the quiz, answer, search and claim scores, the nightly run, the learner, backup, tests and memory from the records the Mac already writes. The limits are in `MEASURES` in `guide.js`.
 * Finished work can be marked right or wrong. A wrong mark joins the failures that Learn from failures reads.
 * Each action has a key. The bridge keeps the answers in `logs/hub-jobs/sent-actions.json`, so an action sent twice runs once.
