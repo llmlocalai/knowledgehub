@@ -270,7 +270,14 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace"))
 kh_tools_pkg = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
 TOOLS = str(HERE / "kh_tools.py")
-ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "site.translate": "zh", "site.check": "site"}   # only one job of a group at a time
+ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.redo": "ref", "model.use": "switch", "model.base": "switch", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "site.translate": "zh", "site.check": "site"}   # only one job of a group at a time
+
+def _won(p):
+    f = str(p.get("flow", ""))
+    if not kh_flows.ID.fullmatch(f) or not (LAB / "adapters" / f).is_dir():
+        raise Bad("pick a trained add-on on the page Tuning")
+    return f
+
 
 def _paras(p):
     ids = [int(x) for x in list(p.get("ids") or [])[:12] if str(x).isdigit()]
@@ -299,7 +306,7 @@ USA_FYS = [a for fy in range(2008, 2021) for a in ("--fy", str(fy))]
 ACTIONS = {
     "collect.source": lambda p: ([SYS_PY, str(COLL / "collect.py"), "--only", _source_id(p), "--force"], BANK),
     "collect.daily": lambda p: ([SYS_PY, str(COLL / "collect.py"), "--cadence", "daily"], BANK),
-    "fetch.large": lambda p: ([SYS_PY, str(COLL / "fetch_large.py")], BANK),
+    "fetch.large": lambda p: ([SYS_PY, str(HERE / "kh_fetch.py")], BANK),
     "sam.collect": lambda p: ([SYS_PY, str(COLL / "sam_collect.py")], BANK),
     "usaspending.backfill": lambda p: ([SYS_PY, str(BANK / "usaspending_collect.py"), "--base", str(RAW / "04-Reference-Data/USAspending"), "--only", "awards", *USA_FYS], BANK),
     "kb.sync": lambda p: ([PY, str(AGENT / "kb_sync.py"), "--max-minutes", _minutes(p)], AGENT),
@@ -323,6 +330,11 @@ ACTIONS = {
     "ref.exam": lambda p: ([PY, str(HERE / "kh_ref.py"), "exam", "40"], AGENT),
     "ref.prefer": lambda p: ([PY, str(HERE / "kh_ref.py"), "prefer", "on" if p.get("on") else "off"], AI),
     "fact.draft": lambda p: ([PY, str(HERE / "kh_fact.py"), "draft", _paras(p)], AI),
+    "fact.redo": lambda p: ([PY, str(HERE / "kh_fact.py"), "redo"], AI),
+    "word.pdf": lambda p: ([PY, str(HERE / "kh_word.py"), "make"], AI),
+    "model.use": lambda p: ([PY, str(HERE / "kh_switch.py"), "use", _won(p)], AI),
+    "model.base": lambda p: ([PY, str(HERE / "kh_switch.py"), "base"], AI),
+    "guide.exam": lambda p: ([PY, str(HERE / "kh_guide_exam.py")], AI),
     "fact.recheck": lambda p: ([PY, str(HERE / "kh_fact.py"), "recheck"], AI),
     # one button for each step of a build that ran only at night before
     "model.pull": lambda p: ([SYS_PY, TOOLS, "model", "pull", _tag(p)], AI),
@@ -337,6 +349,9 @@ ACTIONS = {
     # the site itself: its Chinese, and whether it tells the truth about this Mac
     "site.translate": lambda p: ([PY, str(HERE / "kh_zh.py"), *(["--all", str(AI / "git/knowledgehub/public/foundry-app/zh-keys.json")] if p.get("all") else [])], AI),
     "site.check": lambda p: ([PY, str(HERE / "kh_check.py")], AI),
+    # the copies: is there one on another disk, and does it open
+    "backup.check": lambda p: ([SYS_PY, str(HERE / "kh_backup.py"), "check"], AI),
+    "backup.test": lambda p: ([SYS_PY, str(HERE / "kh_backup.py"), "test"], AI),
     # internal (run in a thread, logged like the others)
     "raw.audit": lambda p: ([SYS_PY, str(Path(__file__).resolve().parent / "raw_inventory.py"), *(["--full"] if p.get("full") else [])], AI),
     "raw.inventory": "internal",
@@ -631,7 +646,11 @@ def guide_state() -> dict:
         c = json.loads(f.read_text()); c["rows"] = [r for r in c["rows"] if not r["ok"]][:20]
     except (OSError, ValueError):
         c = None
-    return {"notes": len(kh_guide.pack()), "checked": c}
+    try:
+        e = json.loads((AI / "data/reference/guide-exam.json").read_text()); e["rows"] = [r for r in e["rows"] if r["mark"] != "right"][:12]
+    except (OSError, ValueError, KeyError):
+        e = None
+    return {"notes": len(kh_guide.pack()), "checked": c, "exam": e}
 
 
 def chinese(keys: list) -> dict:

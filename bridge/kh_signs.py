@@ -70,9 +70,14 @@ def _index(ai):
     return {"at": _ts(d["ts"]), "value": d["DOD-FM"]["total"], "ok": bool(d["DOD-FM"].get("complete"))}
 
 
+def _copies(ai):
+    try: d = json.loads((ai / "data/reference/backup.json").read_text()); return {"at": d["at"], "rows": d["rows"]}
+    except (OSError, ValueError, KeyError): return None
+
+
 def _backup(ai):
     d = json.loads((ai / "logs/pg-backup.status.json").read_text())
-    return {"at": _ts(d["ts"]), "ok": d.get("rc") == 0, "value": d.get("bytes")}
+    return {"at": _ts(d["ts"]), "ok": d.get("rc") == 0, "value": d.get("bytes"), "report": _copies(ai)}
 
 
 def _tests(ai):

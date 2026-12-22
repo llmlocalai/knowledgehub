@@ -275,7 +275,7 @@ class Lab(Flows):
         for r in rs:
             tp[r.get("topic", "")] = tp.get(r.get("topic", ""), 0) + 1
         return {"counts": {k: sum(1 for r in rs if r["set"] == k) for k in ("train", "valid", "exam")}, "need": {"train": MIN_TRAIN, "exam": MIN_EXAM},
-                "topics": sorted(tp.items(), key=lambda x: -x[1])[:30], "suggest": [t for t in TOPICS if t not in tp][:8], "adapters": self._get("adapters.json", []), "base": self.base_model}
+                "topics": sorted(tp.items(), key=lambda x: -x[1])[:30], "suggest": [t for t in TOPICS if t not in tp][:8], "adapters": self._get("adapters.json", []), "serving": self._get("serving.json", {}).get("adapter", ""), "base": self.base_model}
 
     def tune_base(self, s, b):
         if not self.base_model:
@@ -330,7 +330,7 @@ class Lab(Flows):
             self._put("adapters.json", self._get("adapters.json", []) + [{"id": s["id"], "at": time.strftime("%Y-%m-%d"), "base_model": self.base_model, "rows": s["ctx"]["n"]["train"], "iters": s["params"]["iters"],
                                                                          "base": r["base"], "adapter": r["adapter"], "n": r["n"], "verdict": "won" if win else "rejected"}])
         s["result"] = (f"The adapter {'won' if win else 'did not win'}: {r['adapter']} of {r['n']} against {r['base']} for the base model.\n"
-                       + (f"It is in logs/hub-lab/adapters/{s['id']}. The specialist on port 8082 still serves the base model until you switch it." if win else "The base model stays. Add rows on the topics it missed, then train again.")
+                       + (f"It is in logs/hub-lab/adapters/{s['id']}. The specialist on port 8082 still serves the base model until you switch it: page Tuning, Put it to work." if win else "The base model stays. Add rows on the topics it missed, then train again.")
                        + "\n\nMissed by the adapter:\n" + "\n".join(f"- {q}" for q in r.get("missed", [])[:12]))
         self._tell(s, b, "out", s["result"].split("\n")[0])
 

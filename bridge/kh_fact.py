@@ -2,11 +2,12 @@
 """kh_fact.py - the gold fact table. A fact goes in only with its paragraph, its exact words and a yes from the owner.
 
   draft <paragraph ids, comma>   the specialist writes facts from those paragraphs, then six checks run (agent-server venv)
+  redo                           every draft that still waits gets today's checks; one that fails is written again by the larger model, then checked and judged again
   recheck                        after a new master list: does every gold fact still rest on the same words?
 
-Six checks, five of them plain code:  quote  the copied words are in the paragraph      numbers  every number in the fact is in the paragraph
+Seven checks, six of them plain code:  quote  the copied words are in the paragraph      numbers  every number in the fact is in the paragraph
   edition  the paragraph is in the current edition     reading  the paragraph itself passed its reading checks
-  limits  words such as must, may, only, except are not lost     judge  a second AI from another family agrees the paragraph says it
+  limits  words such as must, may, only, except are not lost     alone  read without its paragraph, the fact still says what it is about     judge  a second AI from another family agrees the paragraph says it
 quote or numbers fails -> thrown out.  Anything else fails -> look again.  All pass -> ready for the owner.  Only the owner makes it gold."""
 from __future__ import annotations
 
@@ -54,12 +55,34 @@ def model(role: str, system: str, user: str) -> tuple[object, str]:
         return {}, v.get("model", role)
 
 
+PLAIN = set("requir genera policy polici proced other purpos overvi depart financ manage accoun additi specia respon scope roles introd backgr defini refere standa guidan inform applic".split())
+
+
+def stems(t: str) -> set[str]:
+    return {w[:6] for w in re.findall(r"[a-z][a-z-]{3,}", t.lower())}
+
+
+def topic(p) -> str:
+    """The title of the paragraph and of the headings above it: 9.0 Expired and closed accounts, 9.14 Other requirements, 9.14.2 Unliquidated obligations."""
+    n = p["num"].split("."); above = {".".join(n[:i]) for i in range(1, len(n))} | {n[0] + ".0"}; c = kh_ref.connect(ro=True)
+    try: t = [r["title"] for r in c.execute(f"SELECT num, title FROM paras WHERE edition=? AND vol=? AND ch=? AND part=? AND num IN ({','.join('?' * len(above))}) ORDER BY depth", (p["edition"], p["vol"], p["ch"], p["part"], *above)) if r["num"] != p["num"]]
+    finally: c.close()
+    return ". ".join(x.capitalize() if x.isupper() else x for x in [*t, p["title"]] if x)
+
+
+def alone(fact: str, about: str) -> bool:
+    """Does the fact name what it is about? "Any amount not supported must be de-obligated" is true for unliquidated balances in expired accounts only."""
+    if re.match(r"\s*(?:this|these|those|such|it|they)\b", fact.lower()): return False
+    want = stems(about) - PLAIN; return not want or bool(want & stems(fact))
+
+
 def rules(f: dict, p) -> dict:
     """The checks plain code can do. True is a pass."""
     text = f"{p['title']}. {p['text']}"; q, src = str(f.get("quote", "")), norm(text); fact = str(f.get("fact", ""))
     lost = [w for w in LIMITS if has(w, q) and not has(w, fact) and not (w == "may" and has("may not", q)) and not (w in ("must", "shall") and re.search(r"\b(must|shall|requires?|required|has to|have to|is to|are to)\b", fact.lower())) and not (w in ("not", "may not") and re.search(r"\b(not|never|no|cannot|prohibit\w*|without|neither)\b|n't", fact.lower()))
             and not (w == "may" and re.search(r"\b(can|allow\w*|permit\w*|authori[sz]\w*)\b", fact.lower()))]
-    return {"quote": len(norm(q).split()) >= 5 and norm(q) in src, "numbers": numbers(fact) <= numbers(text) | numbers(p["num"]) | {p["vol"]}, "edition": p["edition"] == "current", "reading": bool(p["ok"]), "limits": not lost}
+    return {"quote": len(norm(q).split()) >= 5 and norm(q) in src, "numbers": numbers(fact) <= numbers(text) | numbers(p["num"]) | {p["vol"]}, "edition": p["edition"] == "current", "reading": bool(p["ok"]), "limits": not lost, "alone": alone(fact, topic(p)), "bare": not re.search(r"\bDo[DW] FMR\b|\bthis (?:regulation|volume|chapter)\b", fact),
+            "key": not f.get("key") or norm(str(f["key"])) in norm(q)}
 
 
 def decide(ck: dict) -> tuple[str, str]:
@@ -69,9 +92,52 @@ def decide(ck: dict) -> tuple[str, str]:
     if not ck["edition"]: return "look", "the paragraph is from an older edition"
     if not ck["reading"]: return "look", "the paragraph itself did not pass its reading checks"
     if not ck["limits"]: return "look", "a limit such as must, only or except may be lost"
+    if not ck.get("alone", True): return "look", "read alone, it does not say what it is about"
+    if not ck.get("bare", True): return "look", "it names its own regulation, which the reference beside it already does"
+    if not ck.get("key", True): return "look", "its exam key is not in the exact words"
     if ck.get("judge") is None: return "look", "the second AI did not answer"
     if not ck["judge"]: return "look", "the second AI says the paragraph does not state this"
-    return "ready", "passed six checks"
+    return "ready", "passed all checks"
+
+
+def dispute(p, rows: list[dict], ck: list[dict], ask: list[int]) -> str:
+    """The second AI, from another family, tries to refuse each fact."""
+    v, who = model("checker", 'You check facts against one paragraph. For each fact answer yes only if the paragraph alone states it, with nothing added, dropped or changed. Look hard for a lost condition or a wrong subject. Each fact is read alone, so also answer no when it sounds wider than the paragraph, because it does not name the kind of account, fund, person or case the paragraph is about. The title tells what the paragraph is about. Reply with JSON only: {"verdicts": [{"n": 1, "ok": true, "why": "..."}]}',
+                   f"Paragraph {p['num']}. {topic(p)}:\n{p['text'][:6000]}\n\nFacts:\n" + "\n".join(f"{i + 1}. {rows[i]['fact']}" for i in ask))
+    for x in (v.get("verdicts") if isinstance(v, dict) else []) or []:
+        i = int(x.get("n", 0)) - 1
+        if i in ask: ck[i]["judge"] = x.get("ok") is True; ck[i]["judge_why"] = str(x.get("why", ""))[:240]
+    return who
+
+
+def redo() -> int:
+    """The drafts that wait for the owner, held against today's checks. The owner's own yes and no are never touched."""
+    c = connect(); m = kh_ref.connect(ro=True); wait = [dict(r) for r in c.execute("SELECT * FROM facts WHERE state IN ('ready','look') ORDER BY id")]; n = {"kept": 0, "written": 0, "look": 0}
+    for r in wait:
+        p = m.execute("SELECT * FROM paras WHERE edition=? AND vol=? AND ch=? AND part=? AND num=?", (r["edition"], r["vol"], r["ch"], r["part"], r["num"])).fetchone()
+        if not p: print(f"{r['ref']}: the paragraph is gone"); continue
+        old = json.loads(r["checks"] or "{}"); ck = {**{k: old[k] for k in ("judge", "judge_why") if k in old}, **rules(r, p)}; st, why = decide(ck); note = r["note"]; writer, judge = r["writer"], r["judge"]
+        if st == "ready": n["kept"] += 1; print(f"KEEP  {r['ref']}: {r['fact'][:110]}", flush=True)
+        else:
+            print(f"WRITE {r['ref']}: {r['fact'][:110]}\n      {why}", flush=True)
+            try:
+                got, writer = model("worker", 'You repair one fact taken from a regulation. It is read alone, without its paragraph, so it must name what it is about and when it applies; the title tells you. Use only the paragraph. Change as little as you can. Do not name the regulation, the volume or the paragraph: the reference stands beside it. Keep every condition, limit and number, and keep must, may, only and except as written. The quote is copied exactly from the paragraph, long enough to prove the whole fact. The key is the shortest words copied exactly from that quote that prove an answer right. Reply with JSON only: {"fact": "...", "quote": "...", "question": "...", "key": "..."}',
+                                    f"{r['ref']}\nTitle: {topic(p)}\n\n{p['text'][:6000]}\n\nThe fact: {r['fact']}\nIts quote: {r['quote']}\nIts question: {r['question']}\nIts key: {r['key']}\nWhat is wrong with it: {why}")
+                f = {k: str(got.get(k, ""))[:900] for k in ("fact", "quote", "question", "key")} if isinstance(got, dict) else {}
+                if f and all(ck[k] for k in ("quote", "numbers", "limits", "alone", "bare")) and ck.get("judge") and norm(f["key"]) in norm(r["quote"]): f.update(fact=r["fact"], quote=r["quote"])      # only the key was wrong, so only the key changes
+                if f.get("fact") and f.get("quote"):
+                    k2 = rules(f, p)
+                    if k2["quote"] and k2["numbers"]: judge = dispute(p, [f], [k2], [0])
+                    s2, w2 = decide(k2)
+                    if s2 != "out": note = f"It was: {r['fact']}"[:400] if norm(f["fact"]) != norm(r["fact"]) else note; r.update(f); ck, st, why = k2, s2, w2
+            except Exception as e:  # noqa: BLE001
+                print(f"      the model did not answer: {str(e)[:120]}")
+            n["written" if st == "ready" else "look"] += 1; print(f"      {'NOW   ' + r['fact'][:200] if st == 'ready' else 'LOOK  ' + why}", flush=True)
+        try:
+            with c: c.execute("UPDATE facts SET fact=?, quote=?, question=?, key=?, checks=?, state=?, why=?, writer=?, judge=?, note=? WHERE id=? AND state IN ('ready','look')", (r["fact"], r["quote"], r["question"], r["key"][:120], json.dumps(ck), st, why, writer, judge, note, r["id"]))
+        except sqlite3.IntegrityError:
+            with c: c.execute("UPDATE facts SET state='look', why='the same fact is already in the table' WHERE id=?", (r["id"],))
+    c.close(); m.close(); print(f"DONE {n['kept']} kept, {n['written']} written again and ready for you, {n['look']} to look at"); return 0
 
 
 def draft(ids: list[int]) -> int:
@@ -82,19 +148,15 @@ def draft(ids: list[int]) -> int:
             print(f"paragraph {pid} is not in the master list"); continue
         ref = kh_ref.ref(p); print(f"{ref}, page {p['page']}: {p['title'][:70]}", flush=True)
         got, writer = model("specialist", 'You turn one paragraph of a regulation into standalone facts. Use only this paragraph. Keep every condition, limit and number, and keep must, may, only and except as written. Each fact is read alone, without the paragraph: name what it is about and when it applies, never "this paragraph" or a bare "any amount" or "such funds". '
-                            'Copy the exact words that prove each fact. Add one question the fact answers and the shortest key that proves an answer right. Reply with JSON only: {"facts": [{"fact": "...", "quote": "copied exactly", "question": "...", "key": "..."}]}. Three facts at most. If the paragraph states no rule, definition, amount or duty, reply {"facts": []}.',
-                            f"{ref}\nTitle: {p['title']}\n\n{p['text'][:6000]}")
+                            'Copy the exact words that prove each fact. Add one question the fact answers, and as key the shortest words of the quote, copied exactly, that prove an answer right. Reply with JSON only: {"facts": [{"fact": "...", "quote": "copied exactly", "question": "...", "key": "..."}]}. Three facts at most. If the paragraph states no rule, definition, amount or duty, reply {"facts": []}.',
+                            f"{ref}\nTitle: {topic(p)}\n\n{p['text'][:6000]}")
         rows = [f for f in (got.get("facts") if isinstance(got, dict) else got) or [] if isinstance(f, dict) and f.get("fact")][:3]
         if not rows:
             print("  no fact in it"); continue
         ck = [rules(f, p) for f in rows]; ask = [i for i, c in enumerate(ck) if c["quote"] and c["numbers"]]; judge = ""
         if ask:
             try:
-                v, judge = model("checker", 'You check facts against one paragraph. For each fact answer yes only if the paragraph alone states it, with nothing added, dropped or changed. Look hard for a lost condition or a wrong subject. Each fact is read alone, so also answer no when it sounds wider than the paragraph, because it does not name the kind of account, fund, person or case the paragraph is about. Reply with JSON only: {"verdicts": [{"n": 1, "ok": true, "why": "..."}]}',
-                                 f"Paragraph {p['num']}, {p['title']}:\n{p['text'][:6000]}\n\nFacts:\n" + "\n".join(f"{i + 1}. {rows[i]['fact']}" for i in ask))
-                for x in (v.get("verdicts") if isinstance(v, dict) else []) or []:
-                    i = int(x.get("n", 0)) - 1
-                    if i in ask: ck[i]["judge"] = x.get("ok") is True; ck[i]["judge_why"] = str(x.get("why", ""))[:240]
+                judge = dispute(p, rows, ck, ask)
             except Exception as e:  # noqa: BLE001
                 print(f"  the second AI did not answer: {str(e)[:120]}")
         c = connect()
@@ -173,4 +235,4 @@ def cards(q: str, n=2) -> list[dict]:
 
 if __name__ == "__main__":
     cmd, *a = sys.argv[1:]
-    sys.exit(draft([int(x) for x in a[0].split(",")]) if cmd == "draft" else recheck())
+    sys.exit(draft([int(x) for x in a[0].split(",")]) if cmd == "draft" else redo() if cmd == "redo" else recheck())

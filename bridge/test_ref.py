@@ -38,6 +38,13 @@ ok("a made-up number is out", g("A component must return funds within 45 days, e
 ok("a lost exception is looked at again", g("A component must return funds within 30 days.") == "look")
 ok("a second AI that says no, or nothing", g(good, judge=False) == "look" and g(good, judge=None) == "look")
 ok("an old edition is looked at again", g(good, para=kh_ref.one(2)) == "look")
+with kh_ref.connect() as c:
+    for num, d, ti, tx in (("9.0", 1, "ACCOUNTING REQUIREMENTS FOR EXPIRED AND CLOSED ACCOUNTS", ""), ("9.14", 2, "Other Requirements", ""), ("9.14.2", 3, "Unliquidated Obligations", "All unliquidated balances in expired accounts must be reviewed prior to an account's closure, and any amount not supported by documentary evidence must be de-obligated.")):
+        r = {**row, "num": num, "depth": d, "title": ti, "text": tx, "sha": "s" + num}; c.execute(f"INSERT INTO paras({','.join(kh_ref.COLS)}) VALUES({','.join('?' * len(kh_ref.COLS))})", [r[k] for k in kh_ref.COLS])
+u = [r for r in kh_ref.connect(ro=True).execute("SELECT * FROM paras WHERE num='9.14.2'")][0]; uq = "any amount not supported by documentary evidence must be de-obligated"
+ok("the headings above a paragraph say what it is about", kh_fact.topic(u) == "Accounting requirements for expired and closed accounts. Other Requirements. Unliquidated Obligations")
+ok("a fact that lost its subject is looked at again", g("Any amount not supported by documentary evidence must be de-obligated.", uq, para=u) == "look" and g("In an expired account, any unliquidated amount not supported by documentary evidence must be de-obligated.", uq, para=u) == "ready")
+ok("an exam key must stand in the exact words", kh_fact.decide({**kh_fact.rules({"fact": good, "quote": q, "key": "a month"}, p), "judge": True})[0] == "look")
 def put(st, fact): 
     c = kh_fact.connect()
     with c: i = c.execute("INSERT INTO facts(at,fact,quote,question,key,ref,edition,vol,ch,part,num,page,para_sha,checks,state,why,writer,judge) VALUES(?,?,?,?,?,?,'current','3','',0,'8.6.3',106,'a1','{}',?,'','w','j')", (time.time(), fact, q, "When must a component return funds?", "30 days", "DoW FMR Vol. 3, para. 8.6.3", st)).lastrowid
@@ -49,6 +56,18 @@ a, b, d = put("ready", good), put("look", "Second"), put("out", "Third")
 ok("only a yes makes gold, and it becomes a card", kh_fact.mark(a, True, "")["state"] == "gold" and json.loads(kh_fact.ROWS.read_text().splitlines()[0])["key"] == "30 days")
 ok("a failed check needs a reason, out stays out", no(lambda: kh_fact.mark(b, True, "")) and kh_fact.mark(b, True, "read it myself")["state"] == "gold" and no(lambda: kh_fact.mark(d, True, "please")))
 ok("a gold fact comes up in search", kh_fact.cards("When must a component return funds?")[0]["source_authority"].startswith("gold"))
+e = put("ready", "Any amount not supported by documentary evidence must be de-obligated."); c = kh_fact.connect()
+with c: c.execute("UPDATE facts SET num='9.14.2', quote=?, key='de-obligated', ref='DoW FMR Vol. 3, para. 9.14.2' WHERE id=?", (uq, e))
+c.close(); real = kh_fact.model
+kh_fact.model = lambda role, s, u: ({"fact": "Any unliquidated amount in an expired account that is not supported by documentary evidence must be de-obligated.", "quote": uq, "question": "What happens to an unsupported amount in an expired account?", "key": "de-obligated"}, "27b") if role == "worker" else ({"verdicts": [{"n": 1, "ok": True, "why": "yes"}]}, "judge")
+kh_fact.redo(); kh_fact.model = real; r = next(x for x in kh_fact.table()["rows"] if x["id"] == e)
+ok("a weak draft is written again, and the owner still decides", r["state"] == "ready" and "expired" in r["fact"] and r["note"].startswith("It was: Any amount") and r["writer"] == "27b" and [x for x in kh_fact.table()["rows"] if x["id"] == a][0]["state"] == "gold")
+h = put("ready", "A component must return funds within 30 days, except when the Comptroller approves."); c = kh_fact.connect()
+with c: c.execute("UPDATE facts SET key='a month', checks=? WHERE id=?", (json.dumps({"judge": True}), h))
+c.close(); kh_fact.model = lambda role, s, u: ({"fact": "Rewritten for no reason, per DoW FMR.", "quote": q, "question": "When?", "key": "30 days"}, "27b") if role == "worker" else ({"verdicts": [{"n": 1, "ok": True, "why": "yes"}]}, "judge")
+kh_fact.redo(); kh_fact.model = real; r = next(x for x in kh_fact.table()["rows"] if x["id"] == h)
+ok("when only the key is wrong, only the key changes", r["key"] == "30 days" and r["fact"].startswith("A component must return") and r["state"] == "ready")
+ok("a fact that names its own regulation is looked at again", g(good + " This is DoW FMR policy.") == "look")
 with kh_ref.connect() as c: c.execute("UPDATE paras SET text='The rule is gone.', sha='zz' WHERE id=1")
 kh_fact.recheck(); ok("a changed rule takes the gold away", kh_fact.table()["counts"].get("gold", 0) == 0)
 (TMP / "k").mkdir(); (TMP / "k/collector.env").write_text("DATA_GOV_API_KEY=secret123\nSAM_API_KEY=\n"); (TMP / "Do-It.command").write_text("#!/bin/zsh\n# Do-It.command (2026): does it.\n")

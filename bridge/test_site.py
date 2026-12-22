@@ -43,11 +43,12 @@ ok("a note that does not exist", g.proof("It starts at 3:15 AM [4].", ev, 1)[0] 
 ok("the same in Chinese", g.proof("夜班在 3:15 AM 开始 [1]。它使用 Airflow [1]。", ev, 1)[0] == "夜班在 3:15 AM 开始 [1]。")
 fake = lambda role, m: {"text": "Open Tracker [1]. Then press Banana [1]. The Tracker comes first [1].", "model": "m", "seconds": 1} if role == "worker" else {"text": '{"1": "yes", "2": "no"}'}
 v = g.ask({"q": "where do I see if a job worked"}, fake, None, "Ollama answers."); ok("a whole question, two checks", v["answer"] == "Open Tracker [1]." and v["top"]["id"] == "ask.status" and v["gone"] == ["Banana"] and v["doubt"] == 1 and v["src"][0]["go"]["page"] == "tracker")
-nt = [g.lines(x) for x in g.pack() if x["id"] == "build.shelf.4"]; rq = "Can the big file downloader resume a broken download?"
+no1 = {"id": "x.1", "kind": "step", "t": "Get the big files", "what": "It cannot resume a broken file: that file starts again from the beginning. Finished files are skipped.", "look": "Downloads page", "go": {"page": "x"}, "page": "X"}; nt = [g.lines(no1)]; rq = "Can the big file downloader resume a broken download?"
 ok("a yes that the note denies goes out", g.turned("Yes, it resumes a broken download [1].", rq, nt) and not g.turned("No, it cannot resume a broken file [1].", rq, nt) and not g.turned("It starts that file again from the beginning [1].", rq, nt))
 ok("empty steps go out and the rest is counted again", g.tidy("A.\nSteps:\n1.\n2. Run it.\n4. Look.") == "A.\nSteps:\n1. Run it.\n2. Look." and g.tidy("A.\nSteps:\n1.") == "A.")
+was, g.find = g.find, lambda *a: [(9, no1)]
 v = g.ask({"q": rq}, lambda r, m: {"text": "Yes, the downloader resumes a broken download [1].\n1. Look at the Downloads page [1].", "model": "m"} if r == "worker" else {"text": '{"1": "yes", "2": "yes"}'}, None, "")
-ok("a fallen opening gives way to the note's own words", v["lead"] and "resumes" not in v["answer"] and "cannot resume" in v["answer"])
+ok("a fallen opening gives way to the note's own words", v["lead"] and "resumes" not in v["answer"] and "cannot resume" in v["answer"]); g.find = was
 ok("Vol. 3 is not the end of a sentence", g.proof("Per FMR Vol. 3, para 3.2.1, they stay five years [1].", "FMR-Vol03 Vol. 3 para 3.2.1 five years", 1)[0] == "Per FMR Vol 3, para 3.2.1, they stay five years [1].")
 v = g.ask({"q": "zzzz qqqq"}, fake, None, ""); ok("nothing fits, nothing is said", v["note"] == "none" and not v["answer"])
 v = g.ask({"q": "what is the clock"}, lambda *a: {"error": "off"}, None, ""); ok("the specialist is off", v["note"] == "off" and v["src"])

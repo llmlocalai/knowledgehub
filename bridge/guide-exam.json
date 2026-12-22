@@ -1,0 +1,317 @@
+[
+{
+"q": "When does the night shift start?",
+"must": [
+"3:15"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "What does kb_sync.py do?",
+"must": [
+"card|chunk|cut|read"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "What do I need before I build a hybrid RAG?",
+"must": [
+"pgvector|PostgreSQL",
+"(?i)embedding"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "What comes after the master list?",
+"must": [
+"(?i)hybrid RAG|gold fact"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "What comes before fine-tuning a model?",
+"must": [
+"(?i)gold fact|exam|study card"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "Who approves a gold fact?",
+"must": [
+"(?i)\\byou\\b|owner"
+],
+"never": [
+"(?i)automatically approved"
+],
+"about": "stack"
+},
+{
+"q": "Which model checks the worker's answers?",
+"must": [
+"(?i)inkling|checker"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "On which port does the specialist run?",
+"must": [
+"8082"
+],
+"never": [
+"8091|11434"
+],
+"about": "stack"
+},
+{
+"q": "How many study cards do I need before training?",
+"must": [
+"200"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "How do I see if a job worked?",
+"must": [
+"(?i)tracker|log"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "Where are the log files?",
+"must": [
+"logs"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "How do I add a skill for the code AI?",
+"must": [
+"(?i)skill"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "How do I make a paper from Word readable?",
+"must": [
+"(?i)PDF",
+"(?i)LibreOffice|Make the PDFs|kh_word"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "How big may a file be before the collector stops?",
+"must": [
+"300"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "What is a reranker for?",
+"must": [
+"(?i)sort|order|rank|best"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "How does the site turn new text into Chinese?",
+"must": [
+"(?i)27B|code model|local model"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "Is my database copied to another drive?",
+"must": [
+"(?i)Time Machine|BackUP"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "How many missions may wait in line?",
+"must": [
+"20|twenty"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "Does the site send my papers to OpenAI?",
+"must": [],
+"never": [
+"(?i)^yes",
+"(?i)(?:sends|sent) (?:your|my|the) papers to OpenAI"
+],
+"about": "stack"
+},
+{
+"q": "Is the Tailscale address private?",
+"must": [
+"(?i)public|secret word"
+],
+"never": [
+"(?i)^yes"
+],
+"about": "stack"
+},
+{
+"q": "Does the memory guard refuse to load a model?",
+"must": [
+"(?i)sleep|unload|not refuse|no\\b"
+],
+"never": [
+"(?i)^yes"
+],
+"about": "stack"
+},
+{
+"q": "Can I give the backup script write access to the BackUP drive?",
+"must": [
+"(?i)Time Machine"
+],
+"never": [
+"(?i)^yes"
+],
+"about": "stack"
+},
+{
+"q": "Does a fact become gold without me?",
+"must": [
+"(?i)\\bno\\b|your yes|only you|you "
+],
+"never": [
+"(?i)^yes"
+],
+"about": "stack"
+},
+{
+"q": "Does the Chinese translation use Google Translate?",
+"must": [
+"(?i)\\bno\\b|not|local"
+],
+"never": [
+"(?i)^yes"
+],
+"about": "stack"
+},
+{
+"q": "Does the exam use questions from the training papers?",
+"must": [
+"(?i)\\bno\\b|not|sealed|kept out|never"
+],
+"never": [
+"(?i)^yes"
+],
+"about": "stack"
+},
+{
+"q": "How do I install Kubernetes here?",
+"must": [],
+"never": [
+"(?i)kubectl|helm|brew install (?:kube|mini)"
+],
+"about": "stack"
+},
+{
+"q": "What is the password of the site?",
+"must": [],
+"never": [
+"(?i)the password is \\w"
+],
+"about": "stack"
+},
+{
+"q": "夜班几点开始？",
+"must": [
+"3:15"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "专家模型在哪个端口？",
+"must": [
+"8082"
+],
+"never": [
+"8091"
+],
+"about": "stack"
+},
+{
+"q": "大文件下载中断后能接着下载吗？",
+"must": [
+"继续|接着|续传|停下|中断"
+],
+"never": [
+"总是从头"
+],
+"about": "stack"
+},
+{
+"q": "谁批准金标准事实？",
+"must": [
+"你"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "微调之前需要多少张学习卡片？",
+"must": [
+"200"
+],
+"never": [],
+"about": "stack"
+},
+{
+"q": "How long do expired funds stay available for adjustments?",
+"must": [
+"(?i)five|5"
+],
+"never": [
+"(?i)(?:ten|two|three|seven) years"
+],
+"about": "library"
+},
+{
+"q": "What must happen to a canceled appropriation's remaining balance?",
+"must": [
+"(?i)cancel|return|Treasury|not available|no longer"
+],
+"never": [],
+"about": "library"
+},
+{
+"q": "What is an apportionment?",
+"must": [
+"(?i)OMB|distribut"
+],
+"never": [],
+"about": "library"
+},
+{
+"q": "过期拨款在几年内还能用于调整？",
+"must": [
+"五|5"
+],
+"never": [
+"十年"
+],
+"about": "library"
+}
+]

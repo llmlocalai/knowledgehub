@@ -27,7 +27,7 @@ const BLOCKS = [
   { id: "promote", room: "intake", seq: 2, shape: "lift", name: "Promote", state: "wired", in: "docs", out: "docs",
     what: "Copies a chosen raw folder into the live tree. This is the deliberate step that starts extraction.", mac: "copy _raw/<domain> to <domain>, never overwrite", call: { action: "promote.raw", params: { path: "01-Regulations/Treasury-CARS" } } },
   { id: "extract", room: "intake", seq: 3, shape: "press", name: "Extract", state: "built", in: "docs", out: "text",
-    what: "Turns PDFs into Markdown with headings, reading order and tables.", mac: "kb_extract.py, called by kb_sync", gap: "Runs inside kb_sync, so it has no progress of its own. Word files need docling, which is not installed." },
+    what: "Turns PDFs into Markdown with headings, reading order and tables.", mac: "kb_extract.py, called by kb_sync", gap: "Runs inside kb_sync, so it has no progress of its own. Word files need a PDF first. The button Make the PDFs on the Build it page does that." },
   { id: "chunk", room: "library", seq: 0, shape: "slices", name: "Chunk", state: "built", in: "text", out: "chunks",
     what: "Cuts text along its headings into passages, keeping the section path with each one.", mac: "kb_extract.py, structure-aware chunks" },
   { id: "embed", room: "library", seq: 1, shape: "lattice", name: "Embed", state: "built", in: "chunks", out: "vectors",
