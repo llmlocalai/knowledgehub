@@ -32,6 +32,19 @@
   "seeds": [
    "CVN 79 end cost shipbuilding and conversion",
    "John F. Kennedy carrier procurement cost cap"
+  ],
+  "grid": [
+   {
+    "q": "CVN 79 ship cost analysis total ship estimate and its parts FY{y} President's Budget",
+    "from": 2017,
+    "to": 2027
+   },
+   {
+    "q": "CVN 79 advance procurement by year FY2027 President's Budget"
+   },
+   {
+    "q": "CVN 79 later full funding, cost to complete and net FY2027 President's Budget"
+   }
   ]
  },
  {

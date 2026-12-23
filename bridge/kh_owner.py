@@ -167,7 +167,7 @@ def goals(o: dict) -> dict:
 def _facts(s: dict) -> tuple[list, dict]:
     """The new facts of a run, one by one, each with the passage it was taken from."""
     text = {p["ref"]: p["text"] for p in s["ctx"].get("passages") or [] if p.get("kind") != "claims"}
-    fs = [f for f in s["ctx"].get("ledger") or [] if f.get("round")][:60]
+    fs = [f for f in s["ctx"].get("ledger") or [] if f.get("round") and f.get("by") != "table"][:60]
     return ([{**{k: str(f.get(k) or "")[:600] for k in ("id", "fact", "value", "period", "quote", "ref")}, "ok": f.get("ok", True), "why": str(f.get("why") or "")[:240]} for f in fs],
             {f["ref"]: text[f["ref"]][:1700] for f in fs if f["ref"] in text})
 

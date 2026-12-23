@@ -91,7 +91,19 @@ def _memory(ai):
     return {"at": float(d["epoch"]), "value": d["free_pct"], "floor": d["budget"]["min_free_pct"]}
 
 
-READERS = {"quiz": _quiz, "answers": _answers, "search": _search, "claims": _claims, "nightly": _nightly, "learner": _learner,
+def _part(rel, n):
+    """One small record that a script wrote about its own result."""
+    def f(ai):
+        d = json.loads((ai / rel).read_text())
+        return {k: v for k, v in d.items() if k in n}
+    return f
+
+
+_books = _part("data/reference/scn-indexed.json", ("at", "books", "card_files", "cards", "numbered"))
+_scans = _part("data/ocr/state.json", ("at", "scans", "read", "pages", "n_unsure", "sure"))
+_words = _part("data/reference/search-words.json", ("at", "n", "before", "after", "won", "lost", "luck", "on", "why", "seconds", "sets"))
+
+READERS = {"books": _books, "scans": _scans, "words": _words, "quiz": _quiz, "answers": _answers, "search": _search, "claims": _claims, "nightly": _nightly, "learner": _learner,
            "index": _index, "backup": _backup, "tests": _tests, "memory": _memory}
 
 

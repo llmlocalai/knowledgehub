@@ -16,7 +16,7 @@ import hashlib, json, random, re, threading, time, uuid
 from math import comb
 from pathlib import Path
 
-import kh_owner
+import kh_owner, kh_tie
 from kh_flows import Bad, Cut, Fail, Flows, LIVE, _norm, json_part, quote_ok  # noqa: F401
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
@@ -50,7 +50,16 @@ def clean_solution(x: dict, builtin=False) -> dict:
         out[k] = [str(i).strip()[:200] for i in (v if isinstance(v, list) else [v]) if str(i).strip()][:n]
     if not out["measures"]:
         raise Bad("a solution must say which facts it looks for")
+    out["grid"] = []                                         # searches that code makes one by one, so no year is forgotten: {"q": "... FY{y} ...", "from": 2017, "to": 2027}
+    for g in (x.get("grid") if isinstance(x.get("grid"), list) else [])[:4]:
+        q, a, z = str((g or {}).get("q", "")).strip()[:200], (g or {}).get("from"), (g or {}).get("to")
+        if len(q) > 10 and ("{y}" not in q or isinstance(a, int) and isinstance(z, int) and 1950 < a <= z < a + 40):
+            out["grid"].append({"q": q, **({"from": a, "to": z} if "{y}" in q else {})})
     return out
+
+
+def grid(x: dict) -> list[str]:
+    return [g["q"].replace("{y}", str(y)) for g in x.get("grid") or [] for y in (range(g["to"], g["from"] - 1, -1) if "from" in g else [0])]
 
 
 def brief_text(x: dict) -> str:
@@ -92,21 +101,13 @@ class Lab(Flows):
         out = own + [x for x in self.builtin if x["id"] not in ids]
         for x in out:
             led = self._get(f"ledgers/{x['id']}.json", [])
-            x["facts"], x["breaks"] = len(led), len(self._breaks(led))
+            x["facts"], x["breaks"] = len(led), len(kh_tie.tie(json.loads(json.dumps(led)))["breaks"])
             x["runs"] = sum(1 for s in self.mem.values() if s["params"].get("solution") == x["id"])
         return out
 
     def solution(self, sid: str) -> dict | None:
         x = next((x for x in self.solutions() if x["id"] == sid), None)
-        return {**x, "ledger": self._get(f"ledgers/{sid}.json", [])[-200:]} if x else None
-
-    @staticmethod
-    def _breaks(led):
-        g: dict = {}
-        for f in led:
-            if f.get("value") and f.get("subject"):
-                g.setdefault((_norm(f["subject"]), _norm(f.get("period", ""))), set()).add(_norm(f["value"]))
-        return [k for k, v in g.items() if len(v) > 1]
+        return {**x, "ledger": self._get(f"ledgers/{sid}.json", [])[-600:]} if x else None
 
     def extra_params(self, m, p):
         if m == "solve":
@@ -138,17 +139,33 @@ class Lab(Flows):
             raise Fail("that solution is gone")
         c = s["ctx"]
         led = x.pop("ledger")
-        c["brief"] = {k: x[k] for k in ("id", "name", "family", "goal", *LISTS)}
-        c["ledger"] = [{**f, "id": f"F{i + 1}", "round": 0} for i, f in enumerate(led[-120:])]
+        c["brief"] = {k: x[k] for k in ("id", "name", "family", "goal", "grid", *LISTS)}
+        c["ledger"] = [{**f, "id": f"F{i + 1}", "round": 0} for i, f in enumerate(led[-600:])]
         self._tell(s, b, "out", f"{x['name']}: {len(x['measures'])} kinds of fact to find. Starting from {len(c['ledger'])} accepted facts.")
+
+    def least_rounds(self, m, params):
+        n = len(grid(self.solution(params["solution"]) or {})) if m == "solve" else 0
+        return min(10, -(-n // 6) + 1) if n else 1
+
+    def still_listed(self, s):
+        return sum(q not in s["ctx"].get("asked", []) for q in grid(s["ctx"]["brief"])) if s["mission"] == "solve" and s["ctx"].get("brief") else 0
 
     def solve_lead(self, s, b):
         c = s["ctx"]
         if s["round"] == 1 and not c.get("asked") and c["brief"]["seeds"] and not c["ledger"]:
             c["asked"] = c["queries"] = list(c["brief"]["seeds"])[:4]
             self._tell(s, b, "out", "First searches from the brief: " + "; ".join(c["queries"]))
-            return None
-        return self.s_lead(s, b)
+        elif not c.get("direction") and s["round"] == 1 and c["ledger"] and grid(c["brief"]):
+            c["queries"] = []                                # a run that starts from facts goes through the years first
+        else:
+            self.s_lead(s, b)
+        more = [q for q in grid(c["brief"]) if q not in c.setdefault("asked", [])][:6]
+        if more:                                             # what can be listed is listed by code. The model plans the rest
+            c["queries"] = (c.get("queries") or []) + more
+            c["asked"] = c["asked"] + more
+            c.pop("dry", None)
+            self._tell(s, b, "out", f"{len(more)} searches from the list of the brief, {sum(q not in c['asked'] for q in grid(c['brief']))} still to come.")
+        return None
 
     def solve_ledger(self, s, b):
         """Accepted facts join the solution's own ledger, so the next run starts ahead."""

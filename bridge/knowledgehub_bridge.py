@@ -272,7 +272,7 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace"))
 kh_tools_pkg = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
 TOOLS = str(HERE / "kh_tools.py")
-ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.redo": "ref", "model.use": "switch", "model.base": "switch", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "site.translate": "zh", "site.check": "site", "evolve.shift": "evolve", "key.prepare": "key"}   # only one job of a group at a time
+ONE = {"books.load": "books", "ocr.run": "ocr", "words.trial": "words", "words.off": "words", "library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.redo": "ref", "model.use": "switch", "model.base": "switch", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "site.translate": "zh", "site.check": "site", "evolve.shift": "evolve", "key.prepare": "key"}   # only one job of a group at a time
 
 def _won(p):
     f = str(p.get("flow", ""))
@@ -344,6 +344,11 @@ ACTIONS = {
     "kb.embed": lambda p: ([PY, str(NIGHTLY / "embed_backfill.py"), "--collection", "DOD-FM", "--max", "20000"], AGENT),
     "kb.cites": lambda p: ([PY, str(NIGHTLY / "citations.py"), "--index"], AGENT),
     "kb.defines": lambda p: ([PY, str(NIGHTLY / "defines.py"), "--index"], AGENT),
+    # knowledge that proves itself: books with their tables, scans, and the word half of search
+    "books.load": lambda p: ([PY, str(HERE / "kh_books.py"), "load"], AI),
+    "ocr.run": lambda p: ([PY, str(HERE / "kh_ocr.py"), "run", _minutes(p)], AI),
+    "words.trial": lambda p: ([PY, str(HERE / "kh_words.py"), "trial"], AI),
+    "words.off": lambda p: ([PY, str(HERE / "kh_words.py"), "off"], AI),
     "eval.search": lambda p: ([PY, str(HERE / "kh_exam.py")], AGENT),
     "eval.chat": lambda p: ([PY, str(NIGHTLY / "chat_eval.py"), "--reps", "1"], AGENT),
     "eval.claims": lambda p: ([PY, str(NIGHTLY / "claim_fidelity.py"), "--n", "40"], AGENT),
@@ -681,7 +686,7 @@ def guide_state() -> dict:
 def chinese(keys: list) -> dict:
     """What the Mac has in Chinese, and a start for what it has not."""
     z = kh_zh.ask(keys)
-    if z["left"] and not any(j["action"] == "site.translate" and j["status"] in ("running", "waiting", "queued") for j in JOBS.values()):
+    if z["left"] and not (FLOWS and FLOWS.lease_by) and not any(j["action"] == "site.translate" and j["status"] in ("running", "waiting", "queued") for j in JOBS.values()):
         try:
             start_job("site.translate", {})
         except Bad:
@@ -855,11 +860,21 @@ def sync(body: dict) -> dict:
     return out
 
 
+def library_names() -> list[str]:
+    """Every paper in the searchable tree, by its path."""
+    out = []
+    for d, dn, fn in os.walk(BANK):
+        dn[:] = [x for x in dn if not x.startswith(".") and x not in ("_raw", "_archive", "_collector", "__pycache__")]
+        out += [os.path.relpath(os.path.join(d, f), BANK) for f in fn if f.lower().endswith((".pdf", ".md", ".txt", ".docx", ".html"))]
+    return out
+
+
 def load_flows() -> None:
     global FLOWS
     FLOWS = kh_lab.Lab(AI / "logs/hub-flows", Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace")), HARNESS / "runs/runs.jsonl",
                            start_job, job_view, cancel_job, search, model, sources, inventory,
                        home=LAB, builtin=Path(__file__).resolve().parent / "solutions.json", base_model=_base_model())
+    FLOWS.names_fn = library_names
 
 
 class H(BaseHTTPRequestHandler):

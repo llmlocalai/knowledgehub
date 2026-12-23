@@ -215,9 +215,10 @@ JOBS = {"collect.source": ("Download a source", "_collector/collect.py"), "colle
         "ref.build": ("Build the FMR master list", "kh_ref.py"), "ref.exam": ("FMR paragraph exam", "kh_ref.py"), "ref.prefer": ("Rank the FMR editions", "kh_ref.py"), "fact.draft": ("Draft gold facts", "kh_fact.py"), "fact.recheck": ("Check the gold facts", "kh_fact.py"), "fact.redo": ("Check the drafts again", "kh_fact.py"), "word.pdf": ("Make PDFs from Word papers", "kh_word.py"), "model.use": ("Put a trained add-on to work", "kh_switch.py"), "model.base": ("Back to the base model", "kh_switch.py"),
         "backup.check": ("Check the database copies", "kh_backup.py"), "backup.test": ("Test a restore", "kh_backup.py"), "guide.exam": ("Examine the guide", "kh_guide_exam.py"),
         "model.pull": ("Download a model", "kh_tools.py"), "model.try": ("Try a model", "kh_tools.py"), "kb.embed": ("Give cards their numbers", "nightly/embed_backfill.py"), "kb.cites": ("Link citations", "nightly/citations.py"), "kb.defines": ("Link definitions", "nightly/defines.py"),
+        "books.load": ("Load the shipbuilding books", "kh_books.py"), "ocr.run": ("Read the scans", "kh_ocr.py"), "words.trial": ("Try the new word half", "kh_words.py"), "words.off": ("Back to the old word half", "kh_words.py"),
         "eval.search": ("Search exam", "nightly/retrieval_eval.py"), "eval.chat": ("Chat exam", "nightly/chat_eval.py"), "eval.claims": ("Check a sample of notes", "nightly/claim_fidelity.py"), "eval.code": ("Code exam", "harness/evals/run_bench.py"),
         "site.translate": ("Translate into Chinese", "kh_zh.py"), "site.check": ("Check this site against the Mac", "kh_check.py")}
-WORKER = {"harness.ask", "harness.approve", "project.plan", "project.build"}
+WORKER = {"harness.ask", "harness.approve", "project.plan", "project.build", "eval.code", "site.translate", "fact.draft", "fact.redo", "evolve.shift"}      # these load the largest model
 
 
 def feed(ai: Path, workspace: Path, jobs: list[dict], flows: list[dict], nt: dict, pr: list[dict]) -> list[dict]:

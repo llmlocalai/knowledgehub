@@ -19,7 +19,7 @@ from __future__ import annotations
 import json, os, re, threading, time, uuid
 from pathlib import Path
 
-import kh_key, kh_owner
+import kh_key, kh_owner, kh_tie
 
 ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
 RUN = re.compile(r"\d{8}-\d{6}-[a-z0-9-]{1,80}")
@@ -86,6 +86,7 @@ class Flows:
         self.start_job, self.job_view, self.cancel_job = start_job, job_view, cancel_job
         self.closing = False
         self.search_fn, self.model_fn, self.sources_fn, self.inventory_fn = search, model, sources, inventory
+        self.names_fn = None                                 # the bridge gives the list of library files
         self.poll = 1.5
         self.mem: dict[str, dict] = {}
         self.sig: dict[str, list] = {}
@@ -192,6 +193,7 @@ class Flows:
             if kind == "second" and (m not in ("answer", "solve") or after != "checker"):
                 raise Bad("the second checker goes after the checker, in an answer or a solution run")
             plan.insert(plan.index(after) + 1, f"{kind}:{sid}")
+        rounds = max(rounds, self.least_rounds(m, params))
         with self.cv:
             line = bool(body.get("line"))                    # part of a list: it takes its turn, so the open-mission limit does not refuse it
             if line and sum(1 for s in self.mem.values() if s["status"] == "queued") >= 20:
@@ -430,6 +432,9 @@ class Flows:
     def extra_params(self, m: str, p: dict) -> dict:
         return {}
 
+    def least_rounds(self, m: str, params: dict) -> int:
+        return 1
+
     def rules(self, kind: str) -> list[str]:
         """Lessons that passed a trial, for one kind of step."""
         return []
@@ -577,9 +582,13 @@ class Flows:
             if k == "send_back":
                 raise Halt()
         else:
-            led = [f for f in c.get("ledger") or [] if f.get("round")]
+            fresh = [f for f in c.get("ledger") or [] if f.get("round")]
+            led = [f for f in fresh if f.get("by") != "table"]      # a person judges what a model read. A table that adds up needs nobody
+            if m == "solve" and fresh and not led:
+                self._tell(s, b, "out", f"{len(fresh)} new facts, all from tables that prove themselves. Nothing to judge.")
+                return None
             body = "\n".join(f"- {f['fact']} ({f['ref']})" + ("" if f.get("ok", True) else "  DISPUTED: " + f.get("why", "")) for f in led)
-            k, note = self._wait_owner(s, b, f"{len(led)} new facts in {s['round']} rounds. Accept them, or send the lead back with a direction.", body)
+            k, note = self._wait_owner(s, b, f"{len(led)} new facts in {s['round']} rounds. Accept them, or send the lead back with a direction." + (f" {len(fresh) - len(led)} more come from tables that prove themselves and join without you." if len(fresh) > len(led) else ""), body)
             if k == "send_back":
                 c["direction"] = note
                 return "lead", "sent_back", note
@@ -703,13 +712,13 @@ class Flows:
                 obj.append("The answer cites no passage")
             c["objections"] = obj
             return obj
-        led = c.get("ledger") or []
+        led = [f for f in c.get("ledger") or [] if f.get("by") != "table" and role not in f.get("seen", [])]      # a table is proven by its own sums, and nothing is checked twice by one reader
         if not led:
             return []
         # The quote is one sentence of its passage. A checker that sees the quote alone disputes facts whose other half stands in the next
         # sentence (seen on 2026-12-22: the $12.936 billion cap and the 2015 awards), so it reads the passage. Facts of one passage go together.
         text, by, bad = {p["ref"]: p["text"] for p in c.get("passages") or []}, {}, {}
-        for f in led[-40:]:
+        for f in led:
             by.setdefault(f["ref"], []).append(f)
         part, n = [], 0
         def ask():
@@ -722,6 +731,8 @@ class Flows:
             part.append(t); n += len(t)
         if part:
             ask()
+        for f in led:
+            f.setdefault("seen", []).append(role)
         for f in led:
             if f["id"] in bad:
                 f.update(ok=False, why=bad[f["id"]])
@@ -747,6 +758,17 @@ class Flows:
                 raise Fail("the collector failed: " + " ".join((v.get("tail") or [])[-3:])[:400])
         rows = self.sources_fn()
         self._tell(s, b, "out", f"{len(rows)} sources registered, {sum(1 for r in rows if r.get('health') == 'ok')} healthy.")
+        self._holes(s, b)
+
+    def _holes(self, s, b):
+        """The papers a brief prefers, looked for by name in the library. A run must not say it read everything when its main source is not there."""
+        want = (self.solution(s["params"]["solution"]) or {}).get("sources") or [] if s["mission"] == "solve" else []
+        names = [n.lower().replace("_", "-") for n in self.names_fn()] if want and self.names_fn else []
+        if not names:
+            return
+        n = {w: sum(all(re.search(rf"(?<![a-z]){re.escape(x[:6])}", f) for x in re.findall(r"[a-z0-9]{2,}", w.lower()) if x not in ("class", "report", "reports", "the", "of", "and", "assessment")) for f in names) for w in want}
+        s["ctx"]["holes"] = [f"{w}: no file in the library carries these words" for w in want if not n[w]]
+        self._tell(s, b, "out", "The papers this brief prefers: " + "; ".join(f"{w}, {k} files" if k else f"{w}, NONE in the library" for w, k in n.items()) + ".")
 
     def s_raw(self, s, b):
         inv = self.inventory_fn()
@@ -806,7 +828,7 @@ class Flows:
     # ---- evidence mission: lead, search, extract, reconcile, repeat
     def s_lead(self, s, b):
         c = s["ctx"]
-        led = "\n".join(f"- {f['fact']}" for f in (c.get("ledger") or [])[-40:]) or "none yet"
+        led = "\n".join(f"- {f['fact']}" for f in [f for f in c.get("ledger") or [] if f.get("by") != "table"][-40:]) or "none yet"
         old = c.setdefault("asked", [])
         r = self._ask_json(s, b, "specialist", 'You lead a search for evidence in a DoD financial library. Plan the next searches. Use the exact names, line items, appropriations and fiscal years a document would print. Never repeat a search. Reply with JSON only: {"queries": ["...", "..."], "why": "one sentence"}. Four queries at most.',
                            f"Mission: {self.mission_text(s)}\n\nRound {s['round']} of {s['rounds']}.\nFacts so far:\n{led}\n\nSearches already made:\n" + ("\n".join(f"- {q}" for q in old) or "none")
@@ -826,9 +848,16 @@ class Flows:
         c = s["ctx"]
         calls = 0
         c.setdefault("found", [])                            # kept when a step is resumed: read passages are not read twice
+        tab = [p for p in c.get("passages", []) if not p.get("read") and ".cards.md::" in p["ref"]] if s["mission"] == "solve" else []
+        if tab:                                              # plain code wrote these from a proven table, so plain code reads them back
+            got = kh_tie.table_facts(tab, (c.get("brief") or {}).get("entities") or [])
+            c["found"] += got
+            for p in tab:
+                p["read"] = True
+            self._tell(s, b, "out", f"{len(got)} values read by plain code from {len(tab)} table cards. Their sheets add up, so no model reads them.")
         for fresh in self._batches(s, 16000):
             calls += 1
-            r = self._ask_json(s, b, "worker", 'You read passages and pull out the facts that serve the mission. Every fact needs a quote copied exactly from one passage, with no "..." and no joining of sentences. Reply with JSON only: {"facts": [{"passage": "P1", "fact": "one plain sentence", "subject": "what it measures", "period": "fiscal year or date", "value": "the number with its unit, or empty", "quote": "..."}]}. An empty list is a good answer when nothing fits.',
+            r = self._ask_json(s, b, "worker", 'You read passages and pull out the facts that serve the mission. Every fact needs a quote copied exactly from one passage, with no "..." and no joining of sentences. One fact holds one amount: make two facts of a sentence with two. Name in every fact the budget year, law or date it comes from. Reply with JSON only: {"facts": [{"passage": "P1", "fact": "one plain sentence", "subject": "what it measures", "period": "fiscal year or date", "value": "the number with its unit, or empty", "quote": "..."}]}. An empty list is a good answer when nothing fits.',
                                f"Mission: {self.mission_text(s)}\n\nPassages:\n{fresh}")
             c["found"] += [f for f in (r.get("facts") if isinstance(r, dict) else r) or [] if isinstance(f, dict)][:40]
         self._tell(s, b, "out", f"{len(c['found'])} facts proposed from {calls} readings. Every passage found so far has been read." if calls else "No new passages to read this round.")
@@ -854,20 +883,27 @@ class Flows:
             have |= {_norm(f["fact"]), _norm(f["quote"])}
             new += 1
             led.append({"id": f"F{len(led) + 1}", "fact": str(f["fact"])[:400], "subject": str(f.get("subject", ""))[:120], "period": str(f.get("period", ""))[:40],
-                        "value": str(f.get("value") or "")[:80], "quote": str(f["quote"])[:600], "ref": p["ref"], "round": s["round"], "ok": True})
-        groups: dict = {}
-        for f in led:
-            if f["value"] and f["subject"]:
-                groups.setdefault((_norm(f["subject"]), _norm(f["period"])), {}).setdefault(_norm(f["value"]), []).append(f["id"])
-        c["breaks"] = [{"subject": k[0], "period": k[1], "values": v} for k, v in groups.items() if len(v) > 1]
+                        "value": str(f.get("value") or "")[:80], "quote": str(f["quote"])[:600], "ref": p["ref"], "round": s["round"], "ok": True, **({"by": "table", "page": f.get("page")} if f.get("by") == "table" else {})})
+        t = kh_tie.tie(led)
+        gone = [f for f in led if id(f) in t["repeats"]]
+        led[:] = [f for f in led if id(f) not in t["repeats"]]
+        new -= sum(f["round"] == s["round"] for f in gone)
+        c["breaks"], c["history"] = t["breaks"], t["history"]
         c["found"] = []
         s["score"] = {"facts": len(led), "new": new, "dropped": dropped, "breaks": len(c["breaks"])}
-        self._tell(s, b, "out", f"{new} new facts, {dropped} dropped for a bad quote, {len(c['breaks'])} values that disagree.", score=s["score"])
-        if c.pop("dry", False) or not new:
+        self._tell(s, b, "out", f"{new} new facts, {dropped} dropped for a bad quote. {t['placed']} of {len(led) + len(gone)} name a measure and a source, so they can be compared: {t['agree']} say the same as another source, {len(c['breaks'])} disagree.", score=s["score"])
+        todo = self.still_listed(s)
+        if (c.pop("dry", False) or not new) and not todo:
             self._tell(s, b, "note", "This round found nothing new, so the loop ends.")
         elif s["round"] < s["rounds"]:
             return "lead", "breaks", f"Round {s['round']} added {new} facts. The lead looks again."
+        elif todo:
+            c.setdefault("holes", []).append(f"{todo} searches of the brief's list were not made: the round limit came first")
         return None
+
+    def still_listed(self, s) -> int:
+        """How many searches of the brief's own list are still to be made."""
+        return 0
 
     # ---- report
     def _report(self, s):
@@ -885,6 +921,10 @@ class Flows:
             L += [f"| {f['id']} | {f['fact']} | {f['value']} | {f['period']} | {f['ref']} | {'ok' if f['ok'] else 'disputed: ' + f.get('why', '')} |".replace("\n", " ") for f in led]
             if c.get("breaks"):
                 L += ["", "## Values that disagree", ""] + [f"- {x['subject']} {x['period']}: " + "; ".join(f"{v} ({', '.join(i)})" for v, i in x["values"].items()) for x in c["breaks"]]
+            if c.get("history"):
+                L += ["", "## The same measure over time", ""] + [f"- {x['what']}: " + ", then ".join(f"${v:,.3f} million ({t})" for t, v in x["steps"]) for x in c["history"]]
+            if c.get("holes"):
+                L += ["", "## Not in the library", ""] + [f"- {x}" for x in c["holes"]]
             L += ["", "## Searches made", ""] + [f"- {q}" for q in c.get("asked") or []]
         else:
             L += [f"- {e['block']}: {e['text']}" for e in s["events"] if e["kind"] == "out"]

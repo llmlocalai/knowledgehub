@@ -204,7 +204,7 @@ f = call("flows", {"mission": "answer", "rounds": 1, "params": {"ask": "How long
 v = until(f, "done", "failed"); ok("at the round limit the report says what is unsupported", "Still unsupported" in v["result"] and "P99" in v["result"])
 
 f = call("flows", {"mission": "solve", "rounds": 6, "params": {"solution": "weapon-cost-cvn79"}, "extra": [{"id": "s7", "after": "checker", "kind": "second"}]})["id"]
-v = until(f, "waiting", "failed"); ok("the evidence loop ends when a round adds nothing", v["status"] == "waiting" and v["round"] == 3 and v["score"]["new"] == 0, f"{v['round']} {v.get('score')} {v['why']}")
+v = until(f, "waiting", "failed"); ok("the evidence loop ends when a round adds nothing", v["status"] == "waiting" and v["round"] == 4 and v["score"]["new"] == 0, f"{v['round']} {v.get('score')} {v['why']}")
 ok("an invented quote is dropped", all("Invented" not in x["fact"] for x in v["ledger"]) and any("1 dropped" in e["text"] for e in v["events"]))
 ok("values that disagree are listed", v["score"]["breaks"] == 1)
 ok("a plugged-in second checker ran", "s7" in v["done"])
@@ -232,7 +232,7 @@ P.send_signal(signal.SIGTERM); P.wait(5); P = boot(); v = call(f"flows/{f}"); ok
 call(f"flows/{f}/signal", {"signal": "resume"}); v = until(f, "done", "failed"); ok("and finishes after resume", v["status"] == "done", v["why"])
 j = call("jobs", {"action": "eval.quiz"})["id"]; time.sleep(.3); ok("a single job can be cancelled", call(f"jobs/{j}/cancel", {})["cancelled"]); time.sleep(.5); ok("and says so", call(f"jobs/{j}")["status"] == "cancelled")
 d = T / "workspace/20261221-120099-left-alone"; d.mkdir(parents=True); (d / "ask.md").write_text("Write a script that was never approved"); (d / "spec.md").write_text("# S"); (d / "spec.json").write_text("{}"); (d / "state.json").write_text(json.dumps({"status": "awaiting_approval", "created": "x"}))
-D = lambda *a: call("sync", {"actions": [{"key": f"own-{time.time_ns()}", "kind": "owner", "body": b} for b in a], "want": ["desk"]})
+D = lambda *a: call("sync", {"actions": [{"key": f"own-{time.time_ns()}-{i}", "kind": "owner", "body": b} for i, b in enumerate(a)], "want": ["desk"]})
 v = D(); ok("a specification outside a mission waits on the desk", d.name in [r["run"] for r in v["desk"]["runs"]] and v["desk"]["now"] >= 1, v["errors"])
 v = D({"op": "run.again", "run": d.name, "note": "It must also count the pages"}); f = v["results"][0]["value"]["id"]; ok("a no starts it again with the change", v["results"][0]["ok"] and "count the pages" in call(f"flows/{f}")["ask"] and d.name not in [r["run"] for r in v["desk"]["runs"]]); until(f, "waiting"); call(f"flows/{f}/signal", {"signal": "stop"})
 import shutil; [shutil.rmtree(p) for p in (d, sorted((T / "workspace").glob("2*-write-a-thing"))[-1])]      # the stand-in numbers its runs by counting folders
@@ -354,7 +354,7 @@ def wait(f):
         time.sleep(.05)
     return L.mem[f]
 Q = {"mission": "answer", "params": {"ask": "How long do funds stay open?"}}
-s = wait(L.start({"mission": "solve", "rounds": 3, "params": {"solution": "weapon-cost-cvn79"}})["id"]); ps = s["ctx"]["passages"]; ok("the worker reads every passage found", len(ps) == 80 and all(p.get("read") for p in ps), f"{sum(1 for p in ps if p.get('read'))} of {len(ps)}")
+s = wait(L.start({"mission": "solve", "rounds": 3, "params": {"solution": "weapon-cost-cvn79"}})["id"]); ps = s["ctx"]["passages"]; ok("the worker reads every passage found", len(ps) >= 80 and all(p.get("read") for p in ps), f"{sum(1 for p in ps if p.get('read'))} of {len(ps)}")
 L.signal(s["id"], {"signal": "send_back", "note": "look again please"}); time.sleep(.3); s = wait(s["id"]); ok("also after a send-back", len(s["ctx"]["passages"]) > 80 and all(p.get("read") for p in s["ctx"]["passages"])); L.signal(s["id"], {"signal": "stop"})
 SEEN.clear(); s = wait(L.start(Q)["id"]); ok("a claim is read as its source text", any("THE SOURCE" in u for _, u in SEEN) and not any("PARAPHRASE" in u for _, u in SEEN) and any(p["ref"] == "a.pdf::12" for p in s["ctx"]["passages"]))
 MODE["cut"] = 1; s = wait(L.start(Q)["id"]); ok("a cut-off reply is asked again", s["status"] == "done" and any("cut off" in e["text"] for e in s["events"]))

@@ -39,7 +39,7 @@ CODE = {k: v for v in """knowledge-bank/DOD-FM-Knowledge-Bank/_collector/collect
  apps/agent-server/nightly/claim_fidelity.py apps/agent-server/nightly/claim_verify.py apps/agent-server/nightly/corroboration_audit.py apps/agent-server/nightly/scheduler.py apps/agent-server/nightly/seal_evals.py
  apps/harness/contract.json apps/harness/ask2script.py apps/harness/ask2project.py apps/harness/h/stages.py apps/harness/h/llm.py apps/harness/h/sandbox.py apps/harness/h/reflex.py apps/harness/h/skills.py apps/harness/h/brief.py apps/harness/evals/run_bench.py
  apps/harness/prompts/spec.md apps/harness/prompts/tests.md apps/harness/prompts/build.md
- apps/knowledgehub-bridge/knowledgehub_bridge.py apps/knowledgehub-bridge/kh_flows.py apps/knowledgehub-bridge/kh_lab.py apps/knowledgehub-bridge/kh_ref.py apps/knowledgehub-bridge/kh_fact.py apps/knowledgehub-bridge/kh_tune.py apps/knowledgehub-bridge/kh_rag.py
+ apps/knowledgehub-bridge/knowledgehub_bridge.py apps/knowledgehub-bridge/kh_flows.py apps/knowledgehub-bridge/kh_books.py apps/knowledgehub-bridge/kh_ocr.py apps/knowledgehub-bridge/kh_words.py apps/knowledgehub-bridge/kh_tie.py apps/knowledgehub-bridge/kh_lab.py apps/knowledgehub-bridge/kh_ref.py apps/knowledgehub-bridge/kh_fact.py apps/knowledgehub-bridge/kh_tune.py apps/knowledgehub-bridge/kh_rag.py
  apps/knowledgehub-bridge/kh_paper.py apps/knowledgehub-bridge/kh_tools.py apps/knowledgehub-bridge/kh_services.py apps/knowledgehub-bridge/kh_trace.py apps/knowledgehub-bridge/kh_signs.py apps/knowledgehub-bridge/kh_setup.py apps/knowledgehub-bridge/kh_model.py apps/knowledgehub-bridge/raw_inventory.py apps/knowledgehub-bridge/kh_zh.py apps/knowledgehub-bridge/kh_guide.py apps/knowledgehub-bridge/kh_check.py git/knowledgehub/public/foundry-app/i18n.js git/knowledgehub/public/foundry-app/guide-pack.json""".split() for k in ["/".join(v.split("/")[-2:])]}
 
 
@@ -99,7 +99,7 @@ def starters(ai: Path) -> list[dict]:
 
 def gaps(bank: Path) -> list[dict]:
     fmr = bank / "01-Regulations/FMR-DoD-7000.14-R"
-    n = len(list(fmr.glob("*[Ss]upplemental*")))
+    n = len(list(fmr.glob("*[Ss][Uu][Pp][Pp][Ll][Ee][Mm][Ee][Nn][Tt][Aa][Ll]*")))
     return [{"what": "FMR Supplemental guides, one for each volume", "why": "The September 2026 FMR moved its step-by-step procedures into these guides. Without them the library has the rules and not the how-to.", "where": "https://comptroller.war.gov/FMR/", "how": "By hand: open the page, save each Volume Supplemental PDF into this folder.", "folder": "01-Regulations/FMR-DoD-7000.14-R", "have": n},
             {"what": "FMR Authoritative Guidance lists", "why": "Each volume's list of the laws and circulars behind it. This is how a paragraph is tied to its statute.", "where": "https://comptroller.war.gov/FMR/", "how": "By hand: same page, same folder.", "folder": "01-Regulations/FMR-DoD-7000.14-R", "have": len(list(fmr.glob("*Authoritative*")))}]
 

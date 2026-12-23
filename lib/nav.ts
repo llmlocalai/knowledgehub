@@ -9,10 +9,17 @@ export const viewPath = (view: string) => Object.keys(VIEWS).find(p => VIEWS[p] 
 
 const v = (href: string, label: string, icon: LucideIcon): NavItem => ({ href: href as Route, label, icon });
 export const MAIN: NavItem[] = [
-  v("/", "Building", Building2), v("/desk", "Your desk", Armchair), v("/build", "Build it", Hammer), v("/steps", "Step by step", Footprints), v("/tracker", "Tracker", Activity), v("/solutions", "Solutions", Lightbulb), v("/tuning", "Tuning", SlidersHorizontal),
-  v("/improve", "Improve", TrendingUp), v("/missions", "Missions", Rocket),
+  v("/", "Building", Building2), v("/desk", "Your desk", Armchair), v("/build", "Build it", Hammer), v("/steps", "Step by step", Footprints), v("/tracker", "Tracker", Activity), v("/solutions", "Solutions", Lightbulb),
+  v("/missions", "Missions", Rocket),
 ];
 export const MENUS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Lab",
+    items: [
+      { href: "/tuning" as Route, label: "Tuning", icon: SlidersHorizontal, hint: "Teach the local model, then test it" },
+      { href: "/improve" as Route, label: "Improve", icon: TrendingUp, hint: "One rule at a time, kept only when it helps" },
+    ],
+  },
   {
     label: "Learn",
     items: [
