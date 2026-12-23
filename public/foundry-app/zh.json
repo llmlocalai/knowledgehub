@@ -6117,5 +6117,18 @@
 "It goes on longer while the list of the brief is not done.": "如果简报上的清单还没做完，它会继续更多轮。",
 "It stops only for facts a model read, so you can accept them or send the lead back.": "只有模型读出的事实才会停下来等你：接受它们，或退回领队。",
 "{0} more come from tables that prove themselves and have joined already.": "另有 {0} 条来自能自我证明的表格，已经加入。",
-"{0} facts from tables that prove themselves joined the ledger.": "{0} 条来自能自我证明的表格的事实已加入账本。"
+"{0} facts from tables that prove themselves joined the ledger.": "{0} 条来自能自我证明的表格的事实已加入账本。",
+"writing {0} changes against \"wrong result called done\"": "正在写 {0} 个改动，针对“结果错误却说完成”",
+"writing {0} changes against \"stopped on a question\"": "正在写 {0} 个改动，针对“停在一个问题上”",
+"One change: pilot on {0} tasks, {1} runs to go": "一个改动：在 {0} 道题上试点，还剩 {1} 次运行",
+"One change: practice half, {0} runs to go": "一个改动：练习的一半，还剩 {0} 次运行",
+"One change: held-out half, {0} runs to go": "一个改动：保密的一半，还剩 {0} 次运行",
+"One change: the old exam, {0} runs to go": "一个改动：旧考试，还剩 {0} 次运行",
+"One change is live on probation, {0} fresh runs to go": "一个改动已启用，正在试用期，还剩 {0} 次新的运行",
+"Against your answer key: {0} of {1} right, {2} wrong, {3} not found.": "对照你的答案表：{1} 个中对 {0} 个，错 {2} 个，没找到 {3} 个。",
+"{0} facts joined the ledger.": "{0} 条事实已加入账本。",
+"It now holds {0}.": "现在共有 {0} 条。",
+"{0} right, {1} wrong accepted": "对 {0} 个，误收 {1} 个",
+"with accepted facts: weapon-cost-cvn{0}": "已有接受的事实：weapon-cost-cvn{0}",
+"finished at least once: answer, solve": "至少完成过一次：回答问题、运行方案"
 }

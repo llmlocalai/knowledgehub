@@ -12,6 +12,8 @@ from __future__ import annotations
 import fcntl, json, os, re, subprocess, threading, time, uuid
 from pathlib import Path
 
+import kh_trace
+
 import kh_key
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
@@ -124,7 +126,7 @@ def engine() -> dict:
     except (OSError, IndexError):
         pass
     done = re.match(r"(\d\d:\d\d) exam:\w+:(\w+):(\w+):\d+: done \{\"ok\": (\d)", last)
-    return {"on": bool(s), "running": _locked(), "stopped": (STATE / "STOP").exists(), "at": s.get("at"), "now": s.get("now") or "", "ended": (s.get("ended") or {}).get("why", ""), "version": s.get("version"), "changes": s.get("changes") or {},
+    return {"on": bool(s), "running": _locked(), "stopped": (STATE / "STOP").exists(), "at": s.get("at"), "now": kh_trace.plain_now(s.get("now")), "ended": (s.get("ended") or {}).get("why", ""), "version": s.get("version"), "changes": s.get("changes") or {},
             "last": {"at": done[1], "task": done[3], "ok": done[4] == "1"} if done else None, "failures": (s.get("failures") or [])[:4], "tickets": s.get("tickets") or [],
             "nightly": (Path.home() / "Library/LaunchAgents/com.llmpowerhouse.evolve.plist").exists() if not os.environ.get("KH_AGENTS") else (Path(os.environ["KH_AGENTS"]) / "com.llmpowerhouse.evolve.plist").exists(),
             "waiting": [{**{k: c.get(k) for k in ("id", "surface", "cluster", "why", "idea", "edits", "stats", "tier")}, "sent": line.get(c.get("id"))} for c in s.get("waiting") or []]}

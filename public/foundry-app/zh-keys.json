@@ -5724,4 +5724,17 @@
 "It goes on longer while the list of the brief is not done.",
 "It stops only for facts a model read, so you can accept them or send the lead back.",
 "{0} more come from tables that prove themselves and have joined already.",
-"{0} facts from tables that prove themselves joined the ledger."]
+"{0} facts from tables that prove themselves joined the ledger.",
+"writing {0} changes against \"wrong result called done\"",
+"writing {0} changes against \"stopped on a question\"",
+"One change: pilot on {0} tasks, {1} runs to go",
+"One change: practice half, {0} runs to go",
+"One change: held-out half, {0} runs to go",
+"One change: the old exam, {0} runs to go",
+"One change is live on probation, {0} fresh runs to go",
+"Against your answer key: {0} of {1} right, {2} wrong, {3} not found.",
+"{0} facts joined the ledger.",
+"It now holds {0}.",
+"{0} right, {1} wrong accepted",
+"with accepted facts: weapon-cost-cvn{0}",
+"finished at least once: answer, solve"]

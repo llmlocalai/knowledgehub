@@ -266,6 +266,11 @@ def feed(ai: Path, workspace: Path, jobs: list[dict], flows: list[dict], nt: dic
     return sorted(out, key=lambda o: (o["state"] != "running", -(o["at"] or 0)))[:80]
 
 
+def plain_now(t: str) -> str:
+    """What the engine does, without the number of the change. The number stands in the list of changes."""
+    return re.sub(r"^e\d{4}-\d{6}-\w+(:| is)", lambda m: "One change:" if m[1] == ":" else "One change is", str(t or ""))
+
+
 def engine(ai: Path) -> list[dict]:
     """The self-improvement engine and what runs beside it. The clock starts them, so no job of the site stands for them."""
     d, out = ai / "logs/evolve", []
@@ -281,7 +286,7 @@ def engine(ai: Path) -> list[dict]:
     log = d / "shift.log"
     if log.exists():
         last = next((x.strip() for x in reversed(_tail(log, 6000).splitlines()) if x.startswith("  ") or x.startswith("waiting")), "")
-        out.append({"id": "engine", "at": log.stat().st_mtime, "end": None if on else log.stat().st_mtime, "what": "Self-improvement shift", "of": str(me.get("now") or "")[:160] if on else str((me.get("ended") or {}).get("why") or "")[:160], "by": "clock", "script": "evolve/evolve.py", "model": (me.get("models") or {}).get("worker", ""), "state": "running" if on else "ended", "last": clean(last)[:220], "kind": "log"})
+        out.append({"id": "engine", "at": log.stat().st_mtime, "end": None if on else log.stat().st_mtime, "what": "Self-improvement shift", "of": plain_now(me.get("now"))[:160] if on else str((me.get("ended") or {}).get("why") or "")[:160], "by": "clock", "script": "evolve/evolve.py", "model": (me.get("models") or {}).get("worker", ""), "state": "running" if on else "ended", "last": clean(last)[:220], "kind": "log"})
     st = ai / "data/ocr/state.json"; s = _json(st, {}) or {}
     if s.get("scans"):
         fresh = time.time() - st.stat().st_mtime < 1800 and s["read"] < s["scans"]
