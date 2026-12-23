@@ -41,6 +41,8 @@ r2 = B.read(book(2026, wrong=5)); ok("a column whose parts do not add up is left
 B.build(True, say=lambda *_: None); c = (B.OUT / "FY2027_PB_NAVY_PROC_Shipbuilding-and-Conversion-Navy.cards.md"); ok("the book and its cards lie in the library", c.exists() and c.with_name(c.name.replace(".cards.md", ".pdf")).exists())
 P = [{"id": "P1", "ref": "x/FY2027.cards.md::3", "text": c.read_text()}, {"id": "P2", "ref": "x/other.pdf::1", "text": c.read_text()}]
 g = K.table_facts(P, ["CVN 79", "Ford class"]); ok("only the ship of the brief is taken, and only from tables", len(g) == 5 and all("CVN 79" in x["fact"] and x["passage"] == "P1" for x in g), [x["fact"] for x in g])
+J = [{"id": "P1", "ref": "x/FY2027.cards.md::3", "text": c.read_text().replace("\n- ", " - ")}]; j = K.table_facts(J, ["CVN 79"])
+ok("the library joins the lines of a card, and each number is still a fact of its own", [x["value"] for x in j] == [x["value"] for x in g] and all(x["fact"].count("$") == 1 for x in j), [x["fact"][:200] for x in j])
 ok("a table fact has its place", K.slot({**g[2], "ref": "x"}) == ("CVN 79", "total estimate", "", "budget 2027") and K.slot({**g[3], "ref": "x"})[1:3] == ("advance procurement", "2007"), [K.slot({**x, "ref": "x"}) for x in g])
 
 # ---- scans

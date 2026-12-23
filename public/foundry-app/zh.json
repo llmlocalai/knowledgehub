@@ -6113,5 +6113,7 @@
 "Stop it": "停下它",
 "{0} of {1} scans": "{1} 份扫描件中的 {0} 份",
 "at this address": "在这个地址",
-"There is no page here": "这里没有页面"
+"There is no page here": "这里没有页面",
+"It goes on longer while the list of the brief is not done.": "如果简报上的清单还没做完，它会继续更多轮。",
+"It stops only for facts a model read, so you can accept them or send the lead back.": "只有模型读出的事实才会停下来等你：接受它们，或退回领队。"
 }

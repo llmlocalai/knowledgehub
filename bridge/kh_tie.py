@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-LINE = re.compile(r"^- (?P<who>[^:\n]{2,140}), FY(?P<book>20\d\d) President's Budget: (?P<what>.+?) \$(?P<val>[\d,]+\.\d{3}) million\.$", re.M)
+LINE = re.compile(r"- (?P<who>[^:$\n]{2,60}?), FY(?P<book>\d{4}) President's Budget: (?P<what>[^$\n]+?) \$(?P<val>-?[\d,]+\.\d+) million\.")   # the library joins the lines of a card into one, so a line is known by its words, not by its end
 KINDS = (("cost cap", r"cost (?:cap|limitation)|limitation baseline|may not exceed|ship end cost of no more"), ("cost growth", r"(?:grew|growth|increased? (?:by|of)|percent|savings?)"), ("cost to complete", r"cost[ -]to[ -]complete|\bctc\b"),
          ("advance procurement", r"advance procurement"), ("full funding", r"full funding"), ("contract", r"\bcontract\b|\bawarded\b"), ("plans", r"\bplan costs?\b"), ("basic construction", r"basic construction"), ("change orders", r"change orders?"),
          ("electronics", r"\belectronics\b"), ("propulsion", r"propulsion equipment"), ("hull, mechanical and electrical", r"hm&e|hull, mechanical"), ("ordnance", r"\bordnance\b"), ("other cost", r"\bother costs?\b"), ("net funding", r"\bnet p-1\b"),
