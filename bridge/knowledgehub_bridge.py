@@ -61,7 +61,7 @@ PORT = int(os.environ.get("KH_BRIDGE_PORT", "8790"))
 MAX_RUNNING = 3
 
 LOGDIR = AI / "logs"
-LOGS = {"collector": LOGDIR / "collector.log", "daily": LOGDIR / "daily-cycle.log"}
+LOGS = {"collector": LOGDIR / "collector.log", "daily": LOGDIR / "daily-cycle.log", "engine": LOGDIR / "evolve/shift.log", "scans": LOGDIR / "evolve/know-scans.log"}
 LOG_DAYS, LOG_BUSY = 7, 900   # a download log is listed for a week, and counts as running for 15 minutes after its last line
 
 

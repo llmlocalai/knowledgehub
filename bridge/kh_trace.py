@@ -6,7 +6,7 @@ Keys inside links and log lines are removed before anything leaves the Mac.
 """
 from __future__ import annotations
 
-import json, plistlib, re, time
+import fcntl, json, plistlib, re, time
 from datetime import datetime
 from pathlib import Path
 
@@ -259,10 +259,34 @@ def feed(ai: Path, workspace: Path, jobs: list[dict], flows: list[dict], nt: dic
     if nt.get("at"):
         bad = [s["name"] for s in nt["steps"] if not s["ok"]]
         out.append({"id": "night", "at": nt["at"], "end": (nt.get("end") or {}).get("at"), "what": "Night shift", "of": f"{len(nt['steps'])} steps" + (f", {len(bad)} with an error" if bad else ""), "by": "clock", "script": "_collector/daily-cycle.sh", "model": "", "state": "running" if not nt.get("end") and now - nt["at"] < 8 * 3600 else "done" if (nt.get("end") or {}).get("ok") else "failed" if nt.get("end") else "stopped", "kind": "night"})
+    out += engine(ai)
     # a project job and the project it works on are one line
     live = {o["of"] for o in out if o["kind"] == "job" and str(o["script"]).endswith("ask2project.py")}
     out = [o for o in out if not (o["kind"] == "project" and o["id"] in live)]
     return sorted(out, key=lambda o: (o["state"] != "running", -(o["at"] or 0)))[:80]
+
+
+def engine(ai: Path) -> list[dict]:
+    """The self-improvement engine and what runs beside it. The clock starts them, so no job of the site stands for them."""
+    d, out = ai / "logs/evolve", []
+    me = _json(d / "self.json", {}) or {}
+    try:
+        with open(d / "engine.lock", "a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); fcntl.flock(f, fcntl.LOCK_UN)
+        on = False
+    except BlockingIOError:
+        on = True
+    except OSError:
+        return out
+    log = d / "shift.log"
+    if log.exists():
+        last = next((x.strip() for x in reversed(_tail(log, 6000).splitlines()) if x.startswith("  ") or x.startswith("waiting")), "")
+        out.append({"id": "engine", "at": log.stat().st_mtime, "end": None if on else log.stat().st_mtime, "what": "Self-improvement shift", "of": str(me.get("now") or "")[:160] if on else str((me.get("ended") or {}).get("why") or "")[:160], "by": "clock", "script": "evolve/evolve.py", "model": (me.get("models") or {}).get("worker", ""), "state": "running" if on else "ended", "last": clean(last)[:220], "kind": "log"})
+    st = ai / "data/ocr/state.json"; s = _json(st, {}) or {}
+    if s.get("scans"):
+        fresh = time.time() - st.stat().st_mtime < 1800 and s["read"] < s["scans"]
+        out.append({"id": "scans", "at": st.stat().st_mtime, "end": None if fresh else st.stat().st_mtime, "what": "Read the scans", "of": f"{s['read']:,} of {s['scans']:,} scans", "by": "clock", "script": "kh_ocr.py", "model": "", "state": "running" if fresh else "done" if s["read"] >= s["scans"] else "ended", "last": "", "kind": "log"})
+    return out
 
 
 def learner(ai: Path) -> dict:

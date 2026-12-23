@@ -124,7 +124,7 @@ def run(minutes: float, page=read_page) -> int:
         if i % 10 == 0 or i == len(todo):
             _put(OUT / "index.json", ix)
             print(f"{i:,} of {len(todo):,}  {p.name[:70]}  {(time.time() - t0) / i:.1f} s each", flush=True)
-            if i % 100 == 0: state(lambda *_: None)
+            state(lambda *_: None)
     _put(OUT / "index.json", ix)
     state()
     return 0
