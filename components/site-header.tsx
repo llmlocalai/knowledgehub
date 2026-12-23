@@ -23,7 +23,8 @@ export function SiteHeader() {
   const ref = useRef<HTMLElement>(null);
   const flows = useBridge<{ flows: Flow[] }>("flows").data?.flows ?? [];
   const runs = useBridge<{ runs: Run[] }>("runs").data?.runs ?? [];
-  const waiting = flows.filter(f => f.status === "waiting").length + runs.filter(r => r.status === "awaiting_approval" && !r.flow).length;
+  const desk = useBridge<{ now: number }>("desk").data;
+  const waiting = desk ? desk.now : flows.filter(f => f.status === "waiting").length + runs.filter(r => r.status === "awaiting_approval" && !r.flow).length;
   const models = useBridge<{ ollama?: { installed_error?: string }; mlx_error?: string }>("models").data;
   const asleep = mode.live && (!!models?.ollama?.installed_error || !!models?.mlx_error);
   const { list, busy, error, follow } = useSync();
@@ -54,7 +55,7 @@ export function SiteHeader() {
       <Link href="/" prefetch={false} className="kh-title">MACLLP <em>command center</em></Link>
       <nav className="kh-seg" aria-label="Pages">
         {MAIN.map(n => (
-          <Link key={n.href} prefetch={false} className="btn" {...tab(n.href)}>{n.label}{n.label === "Missions" && waiting > 0 ? ` (${waiting})` : ""}</Link>
+          <Link key={n.href} prefetch={false} className="btn" {...tab(n.href)}>{n.label}{n.label === "Your desk" && waiting > 0 ? ` (${waiting})` : ""}</Link>
         ))}
         {MENUS.map(m => {
           const here = m.items.find(i => isActive(i.href, path));

@@ -3,9 +3,9 @@
 // Actions wait in a list and go out together with the next sync. Tabs share the copy and the list.
 export const HOUR = 3_600_000;
 const SNAP = "kh.snap.v1", LIST = "kh.outbox.v1", LOCK = "kh-sync";
-const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace", "ref", "facts", "setup", "lang", "guide"];
+const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace", "ref", "facts", "setup", "lang", "guide", "desk"], LIGHT = ["flows"];
 
-export type Action = { key: string; kind: "job" | "cancel" | "flow" | "signal" | "playbook" | "autopilot" | "coach" | "rate" | "paper" | "ref" | "fact"; body: Record<string, unknown>; label: string; at: number };
+export type Action = { key: string; kind: "job" | "cancel" | "flow" | "signal" | "playbook" | "autopilot" | "coach" | "rate" | "paper" | "ref" | "fact" | "owner"; body: Record<string, unknown>; label: string; at: number };
 export type Answer = { key: string; ok: boolean; error?: string; value?: { id?: string; cmd?: string; status?: string; cancelled?: boolean; paper?: unknown; ref?: unknown } };
 export type JobView = { status: string; tail?: string[]; waiting?: string };
 export type Health = { ok: boolean; mode?: string; writable?: boolean; login?: boolean; flows?: boolean; sync?: boolean; host?: string; detail?: string; running?: string[]; waiting?: number };
@@ -44,13 +44,13 @@ async function call(actions: Action[], want: string[]): Promise<Snap & { results
   return d;
 }
 
-async function run(only: string[] | null, light: boolean): Promise<Answer[]> {
+async function run(only: string[] | null, light: boolean, want = LIGHT): Promise<Answer[]> {
   set({ busy: true });
   const out: Answer[] = [];
   try {
     await navigator.locks.request(LOCK, async () => {
       const all = read<Action[]>(LIST, []), send = (only ? all.filter(a => only.includes(a.key)) : all).slice(0, 20);
-      const d = await call(send, light ? ["flows"] : WANT);
+      const d = await call(send, light ? want : WANT);
       const { results = [], zh, ...rest } = d;
       const old = read<Snap | null>(SNAP, null);
       // A part the Mac could not read keeps its last value. A light call refreshes missions and jobs only and does not move the hourly clock.
@@ -74,8 +74,8 @@ async function run(only: string[] | null, light: boolean): Promise<Answer[]> {
 }
 
 // One at a time in this tab. A second caller waits, then runs its own.
-const go = (only: string[] | null = null, light = false) => {
-  const p = (running ?? Promise.resolve([])).then(() => run(only, light));
+const go = (only: string[] | null = null, light = false, want?: string[]) => {
+  const p = (running ?? Promise.resolve([])).then(() => run(only, light, want));
   running = p;
   return p;
 };
@@ -124,7 +124,7 @@ export const sync = {
   // Send one action at once and pull in the same call.
   async push(kind: Action["kind"], body: Action["body"], label = "") {
     const key = this.add(kind, body, label);
-    const a = (await go([key], kind === "ref")).find(x => x.key === key);
+    const a = (await go([key], kind === "ref" || kind === "owner", kind === "owner" ? ["flows", "desk"] : LIGHT)).find(x => x.key === key);
     // The answer was lost, so the action may have reached the Mac. It stays on the list: its key keeps it from running twice.
     if (!a) throw new Error(`The Mac did not answer (${state.error || "no reply"}). This stays on the waiting list and goes out with the next sync.`);
     if (!a.ok) throw new Error(a.error ?? "the Mac refused it");

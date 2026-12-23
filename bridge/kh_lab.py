@@ -13,14 +13,23 @@ Files, all under logs/hub-lab/: solutions/<id>.json, ledgers/<id>.json, rows.jso
 from __future__ import annotations
 
 import hashlib, json, random, re, threading, time, uuid
+from math import comb
 from pathlib import Path
 
+import kh_owner
 from kh_flows import Bad, Cut, Fail, Flows, LIVE, _norm, json_part, quote_ok  # noqa: F401
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
 TICKET = re.compile(r"c\d{8}-\d{6}-[a-f0-9]{4}")
 LISTS = {"entities": 12, "measures": 14, "sources": 12, "rules": 8, "seeds": 6}
-TRIAL_N, MARGIN, MIN_EXAM, MIN_TRAIN = 16, 2, 16, 200
+TRIAL_N, MARGIN, MIN_EXAM, MIN_TRAIN = 60, 5, 16, 200    # MARGIN: with nothing lost, five more right is the least that luck gives under 5 % of the time
+
+
+def lucky(won: int, lost: int) -> float:
+    """How likely is it to win at least this many of the changed questions when the rule does nothing? (one-sided sign test)
+    The old gate, two more of 16, let a useless rule through about 28 % of the time, and 63 % over three tries."""
+    n = won + lost
+    return sum(comb(n, k) for k in range(won, n + 1)) / 2 ** n if n else 1.0
 WHO = {"lead": "the lead, who plans searches", "worker": "the worker, who pulls facts out of passages", "expert": "the specialist, who answers from passages"}
 TOPICS = ["apportionment and reapportionment", "expired and canceled appropriations", "Antideficiency Act violations", "reimbursable orders", "USSGL budgetary accounts",
           "fund balance with Treasury", "GTAS edit checks", "undelivered orders and accounts payable", "Statement of Budgetary Resources", "unit cost growth thresholds",
@@ -121,7 +130,7 @@ class Lab(Flows):
 
     def mission_text(self, s):
         b = s["ctx"].get("brief")
-        return (brief_text(b) + (f"\nFocus for this run: {s['params']['ask']}" if s["params"]["ask"] else "")) if b else s["params"]["ask"]
+        return ((brief_text(b) + (f"\nFocus for this run: {s['params']['ask']}" if s["params"]["ask"] else "")) if b else s["params"]["ask"]) + kh_owner.brief_text(s["params"].get("brief"))
 
     def solve_brief(self, s, b):
         x = self.solution(s["params"]["solution"])
@@ -158,7 +167,7 @@ class Lab(Flows):
         r = self._ask_json(s, b, "worker", "You turn a request into a brief for an evidence search over a library of DoD financial documents: regulations, statutes, OMB and Treasury guidance, "
                            "budget justification books, acquisition reports, GAO, CRS and audit reports. The fleet that runs it can only search the library, copy exact quotes and compare values. "
                            "Reply with JSON only, with the same fields as this example:\n" + json.dumps(ex),
-                           f"Request: {s['params']['ask']}" + "".join(f"\n\nThe owner sent the last brief back: {n}" for n in c.get("notes") or []))
+                           f"Request: {s['params']['ask']}{kh_owner.brief_text(s['params'].get('brief'))}" + "".join(f"\n\nThe owner sent the last brief back: {n}" for n in c.get("notes") or []))
         try:
             x = clean_solution({**(r if isinstance(r, dict) else {}), "id": None})
         except Bad as e:
@@ -257,6 +266,10 @@ class Lab(Flows):
         if k == "send_back":
             s["ctx"]["direction"] = note
             return "lead", "sent_back", note
+        picks = s["ctx"].pop("picks", None)
+        if picks is not None:                                # each row was judged on its own
+            for i, x in enumerate(ok[:60]):
+                x["ok"] = picks.get(f"R{i}") is True
         return None
 
     def teach_dataset(self, s, b):
@@ -366,7 +379,7 @@ class Lab(Flows):
                 out += [f"{s['mission']}, the owner sent {e['block']} back: {e['text'][:200]}" for e in s["events"] if e["kind"] == "decision" and e["text"].startswith("Sent back")]
                 out += [f"{s['mission']}, {x}" for x in (c.get("rejects") or [])[-6:]]
                 out += [f"answer, the checker objected: {o[:200]}" for o in c.get("objections") or []]
-                out += [f"{s['mission']}, the checker disputed: {f['fact'][:120]} ({f.get('why', '')[:120]})" for f in c.get("ledger") or [] if not f.get("ok", True)][:6]
+                out += [f"{s['mission']}, {'the owner refused' if f.get('by') == 'owner' else 'the checker disputed'}: {f['fact'][:120]} ({f.get('why', '')[:120]})" for f in c.get("ledger") or [] if not f.get("ok", True) and f.get("fact")][:6]
         try:
             for line in reversed(self.runs_file.read_text(encoding="utf-8").splitlines()[-40:]):
                 r = json.loads(line)
@@ -443,7 +456,7 @@ class Lab(Flows):
         s["score"] = {"facts": t["n"], "new": t["after"], "dropped": t["lost"], "breaks": t["before"]}
         self._tell(s, b, "out", f"With the rule: {t['after']} of {t['n']}, against {t['before']} without it.")
         c["tried"] = c.get("tried", 0) + 1
-        if t["after"] - t["before"] >= MARGIN:
+        if lucky(t["won"], t["lost"]) <= 0.05:
             return None
         with self.lk:
             p = self.playbook()
@@ -481,7 +494,7 @@ class Lab(Flows):
         c = s["ctx"]
         if c.get("none"):
             t = self.open_ticket({"flow": s["id"], "note": f"{c['tried']} rules failed their trial"})
-            s["result"] = f"No rule was added. {c['tried']} were tried and none gained {MARGIN} questions.\nTicket {t['id']} is open for the coach."
+            s["result"] = f"No rule was added. {c['tried']} were tried and none gained more than luck gives.\nTicket {t['id']} is open for the coach."
             return self._tell(s, b, "out", f"The playbook is unchanged. Ticket {t['id']} asks the coach.")
         with self.lk:
             p = self.playbook()

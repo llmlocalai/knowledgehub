@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSync } from "./useSync";
 
-const PARTS: Record<string, string | undefined> = { flows: "flows", runs: "runs", scores: "scores", lab: "lab", models: "models", sources: "sources", inventory: "inventory", downloads: "downloads" };
+const PARTS: Record<string, string | undefined> = { flows: "flows", runs: "runs", scores: "scores", lab: "lab", models: "models", sources: "sources", inventory: "inventory", downloads: "downloads", desk: "desk" };
 const WRAPPED = ["flows", "runs", "sources"]; // the bridge's own routes put these lists in an object
 
 // Read one part of the last sync. This makes no request of its own.

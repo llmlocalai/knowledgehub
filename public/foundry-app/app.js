@@ -10,7 +10,7 @@ let D = { placed: {}, swap: { embed: "qwen", worker: "q38" }, mission: "script",
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.swap && s.placed && MISSIONS.some(m => m.id === s.mission)) D = { ...D, ...s, ask: s.ask || {}, sol: s.sol || "weapon-cost-cvn79" }; if (!s?.v5) D.swap.embed = "qwen"; D.v5 = 1; } catch {}
 const past = [], future = [], R = { token: 0, i: -1, round: 1, on: false, paused: false, wait: null, done: new Set(), log: [] };
 const L = { lab: null, on: false, write: false, health: null, flow: null, seen: 0, flows: [], runs: [], scores: null, models: null, sources: [], job: null, out: null, later: "", form: false, q: [], busy: false };
-const FULL = ["map", "solutions", "tuning", "improve", "missions", "guide", "steps", "tracker", "play", "plan", "fmr", "facts", "setup", "build"]; let SOL = []; try { SOL = await (await fetch("./solutions.json")).json(); } catch {}
+const FULL = ["map", "solutions", "tuning", "improve", "missions", "guide", "steps", "tracker", "play", "plan", "fmr", "facts", "setup", "build", "desk"]; let SOL = []; try { SOL = await (await fetch("./solutions.json")).json(); } catch {}
 let page = "building", sel = null, tab = "tele", held = null, fresh = null, hov = null, gl = false, room = null, rounds = 2, labels = true, pics = {}, stn = "learn", gq = "", step = "lib.download", play1 = null, tf = "all", open2 = ""; try { const s = localStorage.getItem(KEY + ".step"); if (ALLSTEPS.some(a => a.key === s)) step = s; } catch {}
 
 const spare = k => SPARES.find(s => s.kind === k), rm = id => ROOMS.find(r => r.id === id), mission = () => MISSIONS.find(m => m.id === D.mission);
@@ -25,7 +25,7 @@ async function api(path, body) { const r = await fetch("/api/bridge/" + path, bo
 // Take what the last sync brought. It makes no request. Text being typed and an open spec are left alone.
 function take() {
   const s = S.get().snap, h = s?.health, was = L.on, n = S.get().list.length; if (["guide", "tracker"].includes(page) && n !== L.nList && !L.typing) body(); L.nList = n; if (!h || (L.at === s && was)) return dock(); L.at = s; L.health = h; L.on = !!h.ok; L.write = S.canRun(); if (!L.on) return dock();
-  for (const k of ["flows", "runs", "scores", "models", "lab", "sources", "signs", "trace", "ref", "facts", "setup", "lang", "guide"]) if (s[k]) L[k] = s[k]; if (L.lab) SOL = L.lab.solutions;
+  for (const k of ["flows", "runs", "scores", "models", "lab", "sources", "signs", "trace", "ref", "facts", "setup", "lang", "guide", "desk"]) if (s[k]) L[k] = s[k]; if (L.lab) SOL = L.lab.solutions;
   if (!was) { for (const x of [...BLOCKS, ...SPARES, ...LOOPS]) if (x.state === "new") x.state = "wired"; LAB.new = "Has a button"; refresh(); }
   if (s.flow && s.flow.id === L.flow?.id) seeFlow(s.flow); else if (!L.flow && !L.form && !was) { const f = L.flows.find(f => ["running", "waiting", "paused"].includes(f.status)); if (f && page === "building" && !$("gate").dataset.flow) follow(f.id, true); }
   const j = L.job && s.jobs?.[L.job]; if (j) { L.jobRuns = j.status === "running"; L.out?.(jobText(j)); if (!L.jobRuns) S.unwatchJob(L.job); }
@@ -164,7 +164,7 @@ function tuningPage() {
 }
 function improvePage() {
   const l = L.lab, p = l?.playbook || { version: 0, rules: [], tried: [] }, a = l?.autopilot || { on: false, hour: 21 }, W = { lead: "Lead", worker: "Worker", expert: "Specialist" }, sc = r => `${r.before} to ${r.after} of ${r.n}`;
-  return lead("Self-improvement", "It keeps only <em>what works</em>", "The Mac collects its own failures, writes a rule, and tests it on sealed questions with and without the rule. If the score does not rise by two, the rule is thrown out.", `<div class="row">${runB("improve", "Learn from failures now")}</div>`)
+  return lead("Self-improvement", "It keeps only <em>what works</em>", "The Mac collects its own failures, writes a rule, and tests it on sealed questions with and without the rule. If the gain could be luck, the rule is thrown out.", `<div class="row">${runB("improve", "Learn from failures now")}</div>`)
   + sec("Evening run", a.on ? `On, at ${a.hour}:00` : "Off", `<p style="margin-top:0">Each evening the Mac writes one topic of rows, or tests one lesson once there is enough to learn from. It never adopts anything without you.</p>${L.write ? `<div class="row"><label class="k" for="apH">Hour</label><input class="f" id="apH" type="number" min="0" max="23" value="${a.hour}" style="width:80px"><button class="b ${a.on ? "" : "blu"}" data-act="auto">${a.on ? "Switch off" : "Switch on"}</button>${a.on ? `<button class="b" data-act="autoh">Save the hour</button>` : ""}</div>` : ""}`)
   + sec("Playbook", `Version ${p.version}`, p.rules.length ? table(["For", "Rule", "Score", "Written by", ""], [...p.rules].reverse().map(r => [W[r.for], esc(r.rule), sc(r), r.from === "coach" ? "Coach" : "Local model", `<button class="b" data-rule="${r.id}" data-on="${r.on ? "" : 1}">${r.on ? "Switch off" : "Switch on"}</button>`])) : "<p style='margin-top:0'>No rule has passed yet. The first one needs 16 sealed questions, which come from writing training rows.</p>")
   + (p.tried.length ? sec("Thrown out", "Rules that did not help", table(["For", "Rule", "Score"], [...p.tried].reverse().slice(0, 8).map(r => [W[r.for], esc(r.rule), sc(r)]))) : "")
@@ -268,6 +268,7 @@ const ACT = {
   async okrun() { const o = $("runO"); await runJob({ action: "harness.approve", params: { run: o.dataset.run } }, t => ($("runO") && ($("runO").hidden = false, $("runO").textContent = t))); $("runB").hidden = true; },
 };
 const TX = () => ({ ...X(), redraw, go, top: () => scrollTo(0, 0), job: runJob1 }); // what the truth pages may use
+globalThis.khX = TX;
 document.addEventListener("change", e => { if (e.target.matches("[data-fch]")) { Truth.chapter(e.target.value, TX()); } });
 document.addEventListener("click", async e => {
   if (e.target.closest("#page") && Truth.owns(e.target.closest("button"))) return Truth.click(e, TX());

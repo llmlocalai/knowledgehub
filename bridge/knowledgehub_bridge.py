@@ -38,6 +38,8 @@ import kh_flows  # noqa: E402
 import kh_lab  # noqa: E402
 import kh_fact  # noqa: E402
 import kh_guide  # noqa: E402
+import kh_key  # noqa: E402
+import kh_owner  # noqa: E402
 import kh_ref  # noqa: E402
 import kh_setup  # noqa: E402
 import kh_signs  # noqa: E402
@@ -270,7 +272,7 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace"))
 kh_tools_pkg = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
 TOOLS = str(HERE / "kh_tools.py")
-ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.redo": "ref", "model.use": "switch", "model.base": "switch", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "site.translate": "zh", "site.check": "site"}   # only one job of a group at a time
+ONE = {"library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.redo": "ref", "model.use": "switch", "model.base": "switch", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "site.translate": "zh", "site.check": "site", "evolve.shift": "evolve", "key.prepare": "key"}   # only one job of a group at a time
 
 def _won(p):
     f = str(p.get("flow", ""))
@@ -346,6 +348,9 @@ ACTIONS = {
     "eval.chat": lambda p: ([PY, str(NIGHTLY / "chat_eval.py"), "--reps", "1"], AGENT),
     "eval.claims": lambda p: ([PY, str(NIGHTLY / "claim_fidelity.py"), "--n", "40"], AGENT),
     "eval.code": lambda p: ([PY, str(HARNESS / "evals/run_bench.py"), "--label", "hub", "--tasks", "t01"], HARNESS),
+    # the owner's part: find the pages of the answer key, and one shift of the self-improvement engine
+    "key.prepare": lambda p: ([PY, str(HERE / "kh_key.py"), "prepare"], AI),
+    "evolve.shift": lambda p: (["/usr/bin/caffeinate", "-i", PY, "-u", str(AI / "apps/evolve/evolve.py"), "wake", "--minutes", str(max(30, min(400, int(float(p.get("minutes", 120))))))], AI / "apps/evolve"),
     # the site itself: its Chinese, and whether it tells the truth about this Mac
     "site.translate": lambda p: ([PY, str(HERE / "kh_zh.py"), *(["--all", str(AI / "git/knowledgehub/public/foundry-app/zh-keys.json")] if p.get("all") else [])], AI),
     "site.check": lambda p: ([PY, str(HERE / "kh_check.py")], AI),
@@ -616,7 +621,27 @@ PARTS = {"flows": lambda: FLOWS.list(), "runs": lambda: FLOWS.runs(), "scores": 
          "trace": lambda: kh_trace.trace(AI, WORK, list(JOBS.values()), FLOWS.list(), Path(os.environ.get("KH_AGENTS", str(Path.home() / "Library/LaunchAgents"))))}
 
 
-PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists() else {"at": 0, "paras": 0, "editions": {}, "exam": []}, facts=lambda: kh_fact.table(), setup=lambda: kh_setup.setup(AI, BANK, COLL), lang=lambda: kh_zh.state(), guide=lambda: guide_state())
+PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists() else {"at": 0, "paras": 0, "editions": {}, "exam": []}, facts=lambda: kh_fact.table(), setup=lambda: kh_setup.setup(AI, BANK, COLL), lang=lambda: kh_zh.state(), guide=lambda: guide_state(), desk=lambda: desk())
+
+
+def desk() -> dict:
+    """The owner's part: what waits for a person, the goals, the limits and the answer key."""
+    return kh_owner.desk(FLOWS, PY)
+
+
+def told(kind: str, b: dict) -> None:
+    """Every decision of the owner goes on one list, whichever page it came from."""
+    if kind == "signal" and b.get("signal") in ("approve", "send_back", "stop"):
+        t = next((f["title"] for f in FLOWS.list() if f["id"] == b.get("flow")), "")
+        n = [v for v in (b.get("picks") or {}).values()] if isinstance(b.get("picks"), dict) else []
+        kh_owner.note("mission", {"approve": "Yes", "send_back": "Sent back", "stop": "Stopped"}[b["signal"]] + f": {t}" + (f". {sum(1 for v in n if v)} of {len(n)} marked right" if n else "") + (f". {b['note']}" if b.get("note") else ""), flow=b.get("flow"))
+    elif kind == "rate":
+        t = next((f["title"] for f in FLOWS.list() if f["id"] == b.get("flow")), "")
+        kh_owner.note("mark", f"{'Right' if b.get('good') else 'Wrong'}: {t}" + (f". {b['note']}" if b.get("note") else ""), flow=b.get("flow"))
+    elif kind == "fact":
+        kh_owner.note("fact", f"{'Gold' if b.get('yes') is True else 'Not gold'}: fact {b.get('id')}" + (f". {b['note']}" if b.get("note") else ""))
+    elif kind == "job" and b.get("action") == "harness.approve":
+        kh_owner.note("mission", f"Yes: build {(b.get('params') or {}).get('run')}")
 
 
 def now_lines() -> str:
@@ -682,6 +707,14 @@ def reference(b: dict) -> dict:
         if v.get("error"):
             raise Bad(v["error"])
         return v
+    if b.get("op") == "key":         # one page of a budget book with one line marked, for the answer key
+        if not re.fullmatch(r"[a-z]{2,6}-\d{4}(-\d{1,4})?", str(b.get("slot", ""))):
+            raise Bad("there is no such value")
+        r = subprocess.run([PY, str(HERE / "kh_key.py"), "page", b["slot"]], cwd=AI, capture_output=True, text=True, timeout=36)
+        v = json.loads(next((l for l in reversed(r.stdout.splitlines()) if l.startswith("@@KH@@")), '@@KH@@{"error": "the page could not be drawn"}')[6:])
+        if v.get("error"):
+            raise Bad(v["error"])
+        return v
     if not kh_ref.DB.exists():
         raise Bad("the master list is not built yet. Press Build the master list")
     if b.get("op") == "unit":
@@ -694,6 +727,29 @@ def reference(b: dict) -> dict:
 
 
 def act(kind: str, b: dict):
+    v = _act(kind, b)
+    try:
+        told(kind, b)
+    except Exception:  # noqa: BLE001  (the list is a record. It must never undo the decision itself)
+        pass
+    return v
+
+
+def _act(kind: str, b: dict):
+    if kind == "owner" and b.get("op") == "run.again":      # a specification that waited outside a mission: the same ask, with the owner's changes
+        run, n = _run_id(b), str(b.get("note") or "").strip()[:1200]
+        d = FLOWS.run_detail(run)
+        if not d or len(n) < 5:
+            raise Bad("say what should be different" if d else "no such run")
+        v = FLOWS.start({"mission": "script", "params": {"ask": f"{d['ask'].strip()[:780]}\n\nWhat was wrong in the last specification:\n{n}"}})
+        f = WORK / run / "state.json"
+        f.write_text(json.dumps({**json.loads(f.read_text()), "status": "replaced", "replaced_by": v["id"]}))
+        return {"id": v["id"], "status": v["status"]}
+    if kind == "owner":
+        try:
+            return kh_owner.act(b, PY)
+        except kh_owner.Bad as e:
+            raise Bad(str(e)) from None
     if kind == "job":
         j = start_job(str(b.get("action", "")), dict(b.get("params") or {}))
         return {"id": j["id"], "cmd": j["cmd"], "status": j["status"]}
@@ -917,6 +973,7 @@ if __name__ == "__main__":
     AWAKE = stay_awake()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
+        FLOWS.closing = True
         for p in list(PROCS.values()):
             try:
                 os.killpg(p.pid, signal.SIGTERM)

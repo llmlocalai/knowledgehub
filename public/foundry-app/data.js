@@ -84,7 +84,7 @@ const BLOCKS = [
   { id: "lesson", room: "lab", seq: 1, shape: "lesson", name: "Lesson", state: "new", in: "text", out: "text",
     what: "The local worker model writes one short rule that would have prevented the most common failure.", mac: "kh_lab.py, lesson step" },
   { id: "trial", room: "lab", seq: 2, shape: "bench", name: "Trial", state: "new", in: "text", out: "verdict",
-    what: "Sixteen sealed questions, asked twice: without the rule and with it. Code grades both. The rule needs a gain of two or it is thrown out.", mac: "kh_lab.py, trial step", gap: "Two questions is a small margin. Raise it as the sealed exam grows." },
+    what: "Up to 60 sealed questions, asked twice: without the rule and with it. Code grades both. A gain that could be luck is thrown out.", mac: "kh_lab.py, trial step", gap: "The sealed exam is still small. A real gain needs more questions to show." },
   { id: "playbook", room: "lab", seq: 3, shape: "playbook", name: "Playbook", state: "new", in: "verdict, signal", out: "text",
     what: "Rules that passed. Every later mission works with them. Any rule can be switched off.", mac: "logs/hub-lab/playbook.json" },
   { id: "coach", room: "lab", seq: 4, shape: "coach", name: "Coach desk", state: "new", in: "text", out: "text",

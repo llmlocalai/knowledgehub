@@ -7,6 +7,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 T = Path(tempfile.mkdtemp(prefix="khflow-"))
+os.environ["KH_AI_DATA"] = str(T)                         # before any kh_ module is loaded: nothing here may touch the real disk
 TOKEN, PORT = "t" * 32, 8799
 import socket as _s
 with _s.socket() as _c:
@@ -131,6 +132,7 @@ put("apps/harness/ask2project.py", '''
     (d / "state.json").write_text(json.dumps({"done": ["S1", "S2"]})); print("done")
 ''')
 (T / "workspace").mkdir()
+os.environ["AGENT_SENTINEL_DIR"] = str(T / "sign")
 ENV = {"KH_AGENTS": str(T / "LaunchAgents"), **os.environ, "PYTHONPATH": str(T / "site"), "KH_AI_DATA": str(T), "KH_BRIDGE_TOKEN": TOKEN, "KH_BRIDGE_PORT": str(PORT), "HARNESS_WORKSPACE": str(T / "workspace")}
 
 
@@ -206,6 +208,10 @@ v = until(f, "waiting", "failed"); ok("the evidence loop ends when a round adds 
 ok("an invented quote is dropped", all("Invented" not in x["fact"] for x in v["ledger"]) and any("1 dropped" in e["text"] for e in v["events"]))
 ok("values that disagree are listed", v["score"]["breaks"] == 1)
 ok("a plugged-in second checker ran", "s7" in v["done"])
+calls = [json.loads(x) for x in (T / f"logs/hub-flows/{f}.calls.jsonl").read_text().splitlines()]
+ok("every model call can be read back", len(calls) == v["calls"] and all(c["reply"] and c["user"] and c["role"] for c in calls), f"{len(calls)} of {v['calls']}")
+ok("the checker reads the passage, not the quote alone", all("Passage " in c["user"] and "in the shipbuilding request." in c["user"].split("F1:")[0] for c in calls if "check facts" in c["system"]) and any("check facts" in c["system"] for c in calls))
+time.sleep(1.5); ok("the learner is asked to wait, and only as long as a mission has the models", (T / "sign/LAST_DONE").exists() and not (T / "sign/BUSY").exists())
 call(f"flows/{f}/signal", {"signal": "approve"}); v = until(f, "done", "failed"); ok("accepted evidence becomes a report", "Values that disagree" in v["result"] and "disputed: weak" in v["result"])
 
 f = call("flows", {"mission": "source", "params": {"source": "cars-guides", "query": "CARS account statement"}})["id"]
@@ -219,9 +225,18 @@ call(f"flows/{f}/signal", {"signal": "stop"}); v = until(f, "stopped"); time.sle
 
 f = call("flows", {"mission": "script", "params": {"ask": "Write a script that survives a restart of the Mac"}})["id"]
 until(f, "waiting"); P.send_signal(signal.SIGTERM); P.wait(5); P = boot()
-v = call(f"flows/{f}"); ok("a mission survives a bridge restart", v["status"] == "interrupted" and v["at"] == "approve")
-call(f"flows/{f}/signal", {"signal": "resume"}); until(f, "waiting"); call(f"flows/{f}/signal", {"signal": "approve"}); ok("and finishes after resume", until(f, "done", "failed")["status"] == "done")
+v = until(f, "waiting"); ok("a mission that waited asks again after a bridge restart", v["at"] == "approve" and v["gate"] and any("asked again" in e["text"] for e in v["events"]))
+call(f"flows/{f}/signal", {"signal": "approve"})
+while call(f"flows/{f}")["at"] != "build": time.sleep(.05)
+P.send_signal(signal.SIGTERM); P.wait(5); P = boot(); v = call(f"flows/{f}"); ok("one that worked says it was interrupted", v["status"] == "interrupted" and v["at"] == "build", (v["status"], v["at"], v["why"], [(e["kind"], e["text"][:90]) for e in v["events"][-6:]]))
+call(f"flows/{f}/signal", {"signal": "resume"}); v = until(f, "done", "failed"); ok("and finishes after resume", v["status"] == "done", v["why"])
 j = call("jobs", {"action": "eval.quiz"})["id"]; time.sleep(.3); ok("a single job can be cancelled", call(f"jobs/{j}/cancel", {})["cancelled"]); time.sleep(.5); ok("and says so", call(f"jobs/{j}")["status"] == "cancelled")
+d = T / "workspace/20261221-120099-left-alone"; d.mkdir(parents=True); (d / "ask.md").write_text("Write a script that was never approved"); (d / "spec.md").write_text("# S"); (d / "spec.json").write_text("{}"); (d / "state.json").write_text(json.dumps({"status": "awaiting_approval", "created": "x"}))
+D = lambda *a: call("sync", {"actions": [{"key": f"own-{time.time_ns()}", "kind": "owner", "body": b} for b in a], "want": ["desk"]})
+v = D(); ok("a specification outside a mission waits on the desk", d.name in [r["run"] for r in v["desk"]["runs"]] and v["desk"]["now"] >= 1, v["errors"])
+v = D({"op": "run.again", "run": d.name, "note": "It must also count the pages"}); f = v["results"][0]["value"]["id"]; ok("a no starts it again with the change", v["results"][0]["ok"] and "count the pages" in call(f"flows/{f}")["ask"] and d.name not in [r["run"] for r in v["desk"]["runs"]]); until(f, "waiting"); call(f"flows/{f}/signal", {"signal": "stop"})
+import shutil; [shutil.rmtree(p) for p in (d, sorted((T / "workspace").glob("2*-write-a-thing"))[-1])]      # the stand-in numbers its runs by counting folders
+v = D({"op": "run.again", "run": "../x", "note": "nothing at all"}, {"op": "rule.add", "text": "Every amount has its year."}, {"op": "nonsense"}); ok("odd requests are refused, good ones stay", [r["ok"] for r in v["results"]] == [False, True, False] and v["desk"]["rules"][0]["text"] == "Every amount has its year." and v["desk"]["log"][0]["what"] == "rule", v["results"])
 # ---- many solutions
 v = call("lab"); ok("the shelf holds more than one program", len(v["solutions"]) >= 6 and len({x["family"] for x in v["solutions"]}) >= 5)
 ok("accepted facts stay with the solution", next(x for x in v["solutions"] if x["id"] == "weapon-cost-cvn79")["facts"] >= 2)
@@ -345,4 +360,6 @@ SEEN.clear(); s = wait(L.start(Q)["id"]); ok("a claim is read as its source text
 MODE["cut"] = 1; s = wait(L.start(Q)["id"]); ok("a cut-off reply is asked again", s["status"] == "done" and any("cut off" in e["text"] for e in s["events"]))
 MODE["cut"] = 9; s = wait(L.start(Q)["id"]); ok("and never used", s["status"] == "failed" and "cut off" in s["why"]); MODE.clear()
 MODE["slow"] = 1; s = wait(L.start(Q)["id"]); ok("a silent library is named", "did not answer" in s["why"], s["why"])
+from kh_lab import lucky  # noqa: E402
+ok("a gain that luck explains is not a gain", lucky(2, 0) > .05 and lucky(5, 0) <= .05 and lucky(9, 6) > .05 and lucky(0, 0) == 1)
 print(f"{N} of {N} pass")

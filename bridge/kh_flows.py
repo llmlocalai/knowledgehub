@@ -16,8 +16,10 @@ role through the harness. One flow at a time holds the large-model lease; the ot
 """
 from __future__ import annotations
 
-import json, re, threading, time, uuid
+import json, os, re, threading, time, uuid
 from pathlib import Path
+
+import kh_key, kh_owner
 
 ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
 RUN = re.compile(r"\d{8}-\d{6}-[a-z0-9-]{1,80}")
@@ -82,6 +84,7 @@ class Flows:
     def __init__(self, root: Path, workspace: Path, runs_file: Path, start_job, job_view, cancel_job, search, model, sources, inventory):
         self.root, self.ws, self.runs_file = Path(root), Path(workspace), Path(runs_file)
         self.start_job, self.job_view, self.cancel_job = start_job, job_view, cancel_job
+        self.closing = False
         self.search_fn, self.model_fn, self.sources_fn, self.inventory_fn = search, model, sources, inventory
         self.poll = 1.5
         self.mem: dict[str, dict] = {}
@@ -90,21 +93,33 @@ class Flows:
         self.lease = threading.Lock()
         self.lease_by = ""
         self.root.mkdir(parents=True, exist_ok=True)
+        again = []
         for f in sorted(self.root.glob("*.json"))[-200:]:
             try:
                 s = json.loads(f.read_text())
             except (OSError, ValueError):
                 continue
-            if s.get("status") in LIVE:                      # the bridge stopped while this flow ran
+            last = next((e["kind"] for e in reversed(s.get("events") or []) if e["kind"] != "note"), "")
+            if s.get("status") == "waiting" or (s.get("status") == "interrupted" and last == "gate"):
+                s.update(status="running", why="", gate=None)     # it only waited for the owner: it asks its question again, and no model works for it
+                self._event(s, s.get("at") or "", "note", "The bridge restarted. The question is asked again.")
+                again.append(s["id"])
+                self._save(s)
+            elif s.get("status") in LIVE:                    # the bridge stopped while this flow ran
                 s["status"] = "interrupted"
                 self._event(s, s.get("at") or "", "note", "The bridge restarted during this step. Press Resume to run the step again.")
                 self._save(s)
             self.mem[s["id"]] = s
+        if again:
+            t = threading.Timer(1, lambda: [self._go(fid) for fid in again])      # after everything else is set up
+            t.daemon = True; t.start()
         t = threading.Timer(5, self._next)                   # a list that waited when the bridge stopped goes on
         t.daemon = True; t.start()
 
     # ---- state
     def _save(self, s: dict) -> None:
+        if self.closing:                                     # the bridge goes down and takes its jobs along: that is an interruption, not a failure
+            return
         f = self.root / f"{s['id']}.json"
         t = f.with_suffix(".tmp")
         t.write_text(json.dumps(s, default=str))
@@ -148,6 +163,12 @@ class Flows:
         if not low <= len(ask) <= 2000:
             raise Bad(f"say what you need in {low} to 2000 characters")
         params = {"ask": ask, **self.extra_params(m, p)}
+        try:
+            own = kh_owner.brief(p)                          # what the owner wrote next to the ask: when it is right, an example, where to look
+        except kh_owner.Bad as e:
+            raise Bad(str(e)) from None
+        if own:
+            params["brief"] = own
         if m == "source":
             sid = str(p.get("source", ""))
             row = next((x for x in self.sources_fn() if x["id"] == sid), None)
@@ -191,6 +212,7 @@ class Flows:
 
     def signal(self, fid: str, body: dict) -> dict:
         k, note = str(body.get("signal", "")), str(body.get("note", "")).strip()[:2000]
+        picks = {str(a)[:12]: bool(v) for a, v in list((body.get("picks") or {}).items())[:80] if v is not None} if isinstance(body.get("picks"), dict) else None
         if k not in ("approve", "send_back", "pause", "resume", "stop"):
             raise Bad("unknown signal")
         with self.cv:
@@ -201,6 +223,10 @@ class Flows:
                 raise Bad("this mission is not waiting for you")
             if k == "send_back" and len(note) < 5:
                 raise Bad("say what should change")
+            if k == "approve" and picks is not None:         # the owner judged each fact or row on its own
+                if not any(picks.values()):
+                    raise Bad("none is marked right. Mark one, or send it back")
+                s["ctx"]["picks"] = picks
             if k == "approve" and s["gate"] and s["gate"].get("needs_note") and len(note) < 5:
                 raise Bad("this step needs your answer in the note")
             if k == "resume" and s["status"] in ("interrupted", "failed", "stopped"):
@@ -213,6 +239,9 @@ class Flows:
             if s["status"] == "queued" and k == "stop":
                 self._end(s, "stopped", "Taken out of the line by you.")
                 return self.view(fid)
+            if k == "stop" and s["status"] == "interrupted":
+                self._end(s, "stopped", "Ended by you.")
+                return self.view(fid)
             if s["status"] not in LIVE:
                 raise Bad(f"this mission is {s['status']}")
             self.sig.setdefault(fid, []).append((k, note))
@@ -222,6 +251,7 @@ class Flows:
     def rate(self, body: dict) -> dict:
         """The owner's verdict on finished work. A wrong one says why, and joins what the lab learns from."""
         good, note = body.get("good"), str(body.get("note", "")).strip()[:600]
+        marks = [x if isinstance(x, bool) else None for x in list(body.get("marks") or [])[:6]]
         with self.cv:
             s = self.mem.get(str(body.get("flow", "")))
             if not s or s["status"] != "done":
@@ -230,7 +260,7 @@ class Flows:
                 raise Bad("say right or wrong")
             if not good and len(note) < 5:
                 raise Bad("say what is wrong, so the lab can learn from it")
-            s["rating"] = {"good": good, "note": note, "at": time.time()}
+            s["rating"] = {"good": good, "note": note, "at": time.time(), **({"marks": marks} if marks else {})}
             self._event(s, s["at"], "rating", ("You marked this right." if good else "You marked this wrong.") + (f" {note}" if note else ""))
             self._save(s)
         return {"id": s["id"], "status": "right" if good else "wrong"}
@@ -302,8 +332,9 @@ class Flows:
                 name = s["plan"][s["i"]]
                 kind, _, sid = name.partition(":")
                 block = sid or kind
-                s["at"] = block
-                self._tell(s, block, "step", "Started.")
+                with self.cv:                                # where it stands and the record of it change together: a restart in between must not find two answers
+                    s["at"] = block
+                    self._tell(s, block, "step", "Started.")
                 if kind in MODEL_STEPS and self.lease_by != fid:
                     self._take_lease(s, block)
                 back = (getattr(self, f"{s['mission']}_{kind}", None) or getattr(self, "s_" + kind))(s, block)
@@ -350,11 +381,30 @@ class Flows:
                 self._tell(s, block, "note", "Waiting for the large models. Another mission is using them.")
                 told = True
         self.lease_by = s["id"]
+        threading.Thread(target=self._hold_learner, args=(s["id"],), daemon=True).start()
 
     def _drop_lease(self, s):
         if self.lease_by == s["id"]:
             self.lease_by = ""
             self.lease.release()
+
+    def _hold_learner(self, fid: str) -> None:
+        """One queue for the models: while a mission has them, the learner gets the sign it already obeys for live requests
+        (nightly/scheduler.py: BUSY). The sign is renewed, so after a crash it lapses by itself in five minutes."""
+        d = Path(os.environ.get("AGENT_SENTINEL_DIR", "/tmp/llmpowerhouse"))
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            while self.lease_by == fid:
+                (d / "BUSY").touch()
+                for _ in range(20):
+                    if self.lease_by != fid:
+                        break
+                    time.sleep(1)
+            if not self.lease_by:
+                (d / "LAST_DONE").write_text(str(time.time()))
+                (d / "BUSY").unlink(missing_ok=True)
+        except OSError:
+            pass
 
     # ---- helpers for steps
     def _job(self, s, block, action, params, watch=None) -> dict:
@@ -389,8 +439,12 @@ class Flows:
         rs = self.rules(s["plan"][min(s["i"], len(s["plan"]) - 1)].partition(":")[0]) if rules is None else rules
         if rs:
             system += "\n\nRules learned on this Mac:\n" + "\n".join(f"- {x}" for x in rs)
+        own = kh_owner.rules(s["plan"][min(s["i"], len(s["plan"]) - 1)].partition(":")[0])
+        if own:                                              # the owner's own rules need no trial: they are part of what is asked
+            system += "\n\nThe owner's standing rules. They come first:\n" + "\n".join(f"- {x}" for x in own)
         s["calls"] = s.get("calls", 0) + 1
         r = self.model_fn(role, [{"role": "system", "content": system}, {"role": "user", "content": user}])
+        self._trace(s, block, role, system, user, r)
         self._check(s)
         if r.get("error") or not str(r.get("text", "")).strip():
             raise Fail(f"{role} model: {r.get('error') or 'empty reply'}")
@@ -399,6 +453,15 @@ class Flows:
             raise Cut(f"the {role} model's reply was cut off at the length limit")
         self._tell(s, block, "model", f"{r.get('model', role)} answered in {r.get('seconds', 0)} s.")
         return r["text"]
+
+    def _trace(self, s, block, role, system, user, r) -> None:
+        """What the model saw and what it said, one line per call, next to the mission. Without it nobody can learn from a failure."""
+        try:
+            with open(self.root / f"{s['id']}.calls.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": time.strftime("%Y-%m-%d %H:%M:%S"), "block": block, "round": s["round"], "role": role, "model": r.get("model"), "seconds": r.get("seconds"), "cut_off": r.get("cut_off"),
+                                    "system": system, "user": user, "reply": r.get("text", ""), "error": r.get("error", "")}, default=str) + "\n")
+        except (OSError, AttributeError):
+            pass
 
     def _ask_text(self, s, block, role, system, user, rules=None) -> str:
         try:
@@ -476,7 +539,8 @@ class Flows:
     def s_spec(self, s, b):
         c = s["ctx"]
         notes = c.get("notes") or []
-        ask = s["params"]["ask"] + "".join(f"\n\nOwner's note on the last specification: {n[:1500]}" for n in notes[-3:])
+        own = kh_owner.rules("script")
+        ask = s["params"]["ask"] + kh_owner.brief_text(s["params"].get("brief")) + ("\n\nThe owner's standing rules:\n" + "\n".join(f"- {x}" for x in own) if own else "") + "".join(f"\n\nOwner's note on the last specification: {n[:1500]}" for n in notes[-3:])
         v = self._job(s, b, "harness.ask", {"ask": ask})
         tail = "\n".join(v.get("tail") or [])
         run, st = re.findall(r'"run":\s*"([^"]+)"', tail), re.findall(r'"status":\s*"([^"]+)"', tail)
@@ -519,6 +583,12 @@ class Flows:
             if k == "send_back":
                 c["direction"] = note
                 return "lead", "sent_back", note
+            picks = c.pop("picks", None)
+            if picks is not None:                            # a fact joins only when the owner marked it right, also one that the checker disputed
+                for f in led:
+                    y = picks.get(f["id"])
+                    f.update(ok=y is True, by="owner", why="" if y else "the owner says it is wrong" if y is False else "the owner was not sure")
+                self._tell(s, b, "out", f"You marked {sum(1 for f in led if f['ok'])} of {len(led)} right.")
         return None
 
     def s_build(self, s, b):
@@ -594,7 +664,8 @@ class Flows:
             return
         if c.get("dry"):
             return self._tell(s, b, "out", "Nothing new to search for.")
-        qs = c.get("queries") or [s["params"]["ask"]]
+        where = (s["params"].get("brief") or {}).get("where")
+        qs = c.get("queries") or [s["params"]["ask"], *([f"{where}: {s['params']['ask']}"[:480]] if where else [])]
         n = self._passages(s, b, qs)
         c["new_passages"] = n
         self._tell(s, b, "out", f"{n} new passages from {len(qs)} searches.")
@@ -614,7 +685,7 @@ class Flows:
         c["answer"] = self._ask_text(s, b, "specialist",
             "You answer DoD financial management questions from the passages given. Use only what they say. Put the passage id in square brackets, "
             "like [P2], after every statement. If the passages do not answer it, say so plainly. Plain sentences, 250 words at most.",
-            f"Question: {s['params']['ask']}\n\nPassages:\n{self._show(s)}" + (f"\n\nYour last answer:\n{c.get('answer', '')}\n\nA checker objected:\n" + "\n".join(f"- {o}" for o in fix) + "\nFix each point or drop the statement." if fix else ""))
+            f"Question: {s['params']['ask']}{kh_owner.brief_text(s['params'].get('brief'))}\n\nPassages:\n{self._show(s)}" + (f"\n\nYour last answer:\n{c.get('answer', '')}\n\nA checker objected:\n" + "\n".join(f"- {o}" for o in fix) + "\nFix each point or drop the statement." if fix else ""))
         ids = {p["id"] for p in c["passages"]}
         c["cited"] = sorted({x for x in re.findall(r"P\d+", c["answer"]) if x in ids}, key=lambda x: int(x[1:]))
         c["fake"] = sorted({x for x in re.findall(r"\[(P\d+)\]", c["answer"])} - ids)
@@ -624,8 +695,8 @@ class Flows:
         c = s["ctx"]
         if s["mission"] == "answer":
             use = [p for p in c["passages"] if p["id"] in c["cited"]] or c["passages"][:6]
-            r = self._ask_json(s, b, role, 'You check an answer against its sources. List every statement the cited passages do not support. Reply with JSON only: {"objections": ["..."]}. An empty list means every statement is supported.',
-                               f"Question: {s['params']['ask']}\n\nAnswer:\n{c['answer']}\n\nCited passages:\n" + "\n".join(f"[{p['id']}] {p['text']}" for p in use))
+            r = self._ask_json(s, b, role, 'You check an answer against its sources. List every statement the cited passages do not support. Reply with JSON only: {"objections": ["..."]}. An empty list means every statement is supported.' + (" Also object when the answer misses a point the owner set." if s["params"].get("brief") else ""),
+                               f"Question: {s['params']['ask']}{kh_owner.brief_text(s['params'].get('brief'))}\n\nAnswer:\n{c['answer']}\n\nCited passages:\n" + "\n".join(f"[{p['id']}] {p['text']}" for p in use))
             obj = [str(o)[:300] for o in (r.get("objections") if isinstance(r, dict) else r) or []][:8]
             obj += [f"{f} is not one of the passages" for f in c.get("fake") or []]
             if not c["cited"]:
@@ -635,9 +706,22 @@ class Flows:
         led = c.get("ledger") or []
         if not led:
             return []
-        r = self._ask_json(s, b, role, 'You check facts against their quotes. Reply with JSON only: {"disputed": [{"id": "F1", "why": "..."}]}. List a fact only when its quote does not support it.',
-                           "\n".join(f"{f['id']}: {f['fact']}\n   quote: \"{f['quote']}\"" for f in led[-40:]))
-        bad = {str(x.get("id")): str(x.get("why", ""))[:200] for x in (r.get("disputed") if isinstance(r, dict) else r) or [] if isinstance(x, dict)}
+        # The quote is one sentence of its passage. A checker that sees the quote alone disputes facts whose other half stands in the next
+        # sentence (seen on 2026-12-22: the $12.936 billion cap and the 2015 awards), so it reads the passage. Facts of one passage go together.
+        text, by, bad = {p["ref"]: p["text"] for p in c.get("passages") or []}, {}, {}
+        for f in led[-40:]:
+            by.setdefault(f["ref"], []).append(f)
+        part, n = [], 0
+        def ask():
+            r = self._ask_json(s, b, role, 'You check facts against the passage they were taken from. Reply with JSON only: {"disputed": [{"id": "F1", "why": "..."}]}. List a fact only when its passage contradicts it or does not say it. The quote shows where to look; the rest of the passage counts too.', "\n\n".join(part))
+            bad.update({str(x.get("id")): str(x.get("why", ""))[:200] for x in (r.get("disputed") if isinstance(r, dict) else r) or [] if isinstance(x, dict)})
+        for ref, fs in by.items():
+            t = f"Passage {ref}:\n{text.get(ref) or '(not loaded in this run, use the quote)'}\n\n" + "\n".join(f"{f['id']}: {f['fact']}\n   quote: \"{f['quote']}\"" for f in fs)
+            if part and n + len(t) > 16000:
+                ask(); part, n = [], 0
+            part.append(t); n += len(t)
+        if part:
+            ask()
         for f in led:
             if f["id"] in bad:
                 f.update(ok=False, why=bad[f["id"]])
@@ -702,7 +786,22 @@ class Flows:
         self._report(s)
 
     def mission_text(self, s) -> str:
-        return s["params"]["ask"]
+        return s["params"]["ask"] + kh_owner.brief_text(s["params"].get("brief"))
+
+    def _own_checks(self, s, b) -> None:
+        """The points the owner set before the work began, answered one by one by the checker. The owner still decides."""
+        right = (s["params"].get("brief") or {}).get("right") or []
+        text = s["ctx"].get("answer") or "\n".join(f"- {f['fact']} ({f['ref']})" for f in s["ctx"].get("ledger") or [] if f.get("round") and f.get("ok", True))
+        if not right or not text:
+            return
+        try:
+            r = self._ask_json(s, b, "checker", 'You hold a result against the points its owner set. Reply with JSON only: {"points": [{"n": 1, "met": true, "why": "one short sentence"}]}. Say false when the result does not show it.',
+                               "Points:\n" + "\n".join(f"{i + 1}. {x}" for i, x in enumerate(right)) + f"\n\nResult:\n{text[:12000]}")
+            got = {int(x["n"]): x for x in r.get("points") or [] if isinstance(x, dict) and str(x.get("n", "")).isdigit()}
+        except (Fail, AttributeError, TypeError):
+            got = {}
+        s["own"] = [{"text": x, "met": got[i + 1].get("met") if i + 1 in got and isinstance(got[i + 1].get("met"), bool) else None, "why": str(got.get(i + 1, {}).get("why") or "")[:240]} for i, x in enumerate(right)]
+        self._tell(s, b, "out", f"The checker says {sum(1 for x in s['own'] if x['met'])} of your {len(right)} points are met.")
 
     # ---- evidence mission: lead, search, extract, reconcile, repeat
     def s_lead(self, s, b):
@@ -794,7 +893,14 @@ class Flows:
         s["result"] = text[:40000]
 
     def s_report(self, s, b):
+        if s["mission"] in ("answer", "solve"):
+            self._own_checks(s, b)
         self._report(s)
+        if s["params"].get("solution") == kh_key.SOLUTION:   # the answer key a person read from the page. No model saw it
+            k = kh_key.score([f for f in s["ctx"].get("ledger") or [] if f.get("ok", True)], s["id"])
+            if k:
+                s["key"] = {x: k[x] for x in ("n", "right", "wrong_accepted", "missing")}
+                self._tell(s, b, "out", f"Against your answer key: {k['right']} of {k['n']} right, {k['wrong_accepted']} wrong, {k['missing']} not found.")
         self._tell(s, b, "out", "Report written.")
 
     # ---- reads for the approval inbox and the scoreboard
