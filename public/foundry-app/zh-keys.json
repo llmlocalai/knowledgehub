@@ -5722,4 +5722,6 @@
 "{0} of {1} scans",
 "at this address",
 "It goes on longer while the list of the brief is not done.",
-"It stops only for facts a model read, so you can accept them or send the lead back."]
+"It stops only for facts a model read, so you can accept them or send the lead back.",
+"{0} more come from tables that prove themselves and have joined already.",
+"{0} facts from tables that prove themselves joined the ledger."]

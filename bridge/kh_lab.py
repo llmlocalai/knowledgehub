@@ -167,15 +167,30 @@ class Lab(Flows):
             self._tell(s, b, "out", f"{len(more)} searches from the list of the brief, {sum(q not in c['asked'] for q in grid(c['brief']))} still to come.")
         return None
 
-    def solve_ledger(self, s, b):
-        """Accepted facts join the solution's own ledger, so the next run starts ahead."""
-        sid, new = s["params"]["solution"], [f for f in s["ctx"].get("ledger") or [] if f.get("round") and f.get("ok", True)]
+    def _join(self, s, new: list[dict]) -> tuple[int, int]:
+        """Facts into the solution's own ledger, each one once. (joined, in the ledger now)"""
+        sid = s["params"]["solution"]
         with self.lk:
             led = self._get(f"ledgers/{sid}.json", [])
             have = {_norm(f["fact"]) for f in led}
             add = [{**f, "flow": s["id"], "at": time.strftime("%Y-%m-%d")} for f in new if _norm(f["fact"]) not in have]
             self._put(f"ledgers/{sid}.json", led + add)
-        self._tell(s, b, "out", f"{len(add)} facts joined the ledger. It now holds {len(led) + len(add)}.")
+        return len(add), len(led) + len(add)
+
+    def tables_join(self, s, b):
+        """Facts from tables that prove themselves do not wait for the owner's answer about the others. The answer key is held against what is accepted so far."""
+        led = s["ctx"].get("ledger") or []
+        new = [f for f in led if f.get("by") == "table" and f.get("round") and f.get("ok", True)]
+        if not new:
+            return
+        n, _ = self._join(s, new)
+        self._tell(s, b, "out", f"{n} facts from tables that prove themselves joined the ledger.")
+        self._key(s, b, new + [f for f in led if not f.get("round") and f.get("ok", True)])
+
+    def solve_ledger(self, s, b):
+        """Accepted facts join the solution's own ledger, so the next run starts ahead."""
+        n, total = self._join(s, [f for f in s["ctx"].get("ledger") or [] if f.get("round") and f.get("ok", True)])
+        self._tell(s, b, "out", f"{n} facts joined the ledger. It now holds {total}.")
 
     # ---- design: words in, a solution brief out
     def design_brief(self, s, b):

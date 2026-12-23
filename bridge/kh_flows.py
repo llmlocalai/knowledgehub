@@ -584,11 +584,13 @@ class Flows:
         else:
             fresh = [f for f in c.get("ledger") or [] if f.get("round")]
             led = [f for f in fresh if f.get("by") != "table"]      # a person judges what a model read. A table that adds up needs nobody
+            if m == "solve":
+                self.tables_join(s, b)
             if m == "solve" and fresh and not led:
                 self._tell(s, b, "out", f"{len(fresh)} new facts, all from tables that prove themselves. Nothing to judge.")
                 return None
             body = "\n".join(f"- {f['fact']} ({f['ref']})" + ("" if f.get("ok", True) else "  DISPUTED: " + f.get("why", "")) for f in led)
-            k, note = self._wait_owner(s, b, f"{len(led)} new facts in {s['round']} rounds. Accept them, or send the lead back with a direction." + (f" {len(fresh) - len(led)} more come from tables that prove themselves and join without you." if len(fresh) > len(led) else ""), body)
+            k, note = self._wait_owner(s, b, f"{len(led)} new facts in {s['round']} rounds. Accept them, or send the lead back with a direction." + (f" {len(fresh) - len(led)} more come from tables that prove themselves and have joined already." if len(fresh) > len(led) else ""), body)
             if k == "send_back":
                 c["direction"] = note
                 return "lead", "sent_back", note
@@ -932,15 +934,18 @@ class Flows:
         (self.root / f"{s['id']}.md").write_text(text, encoding="utf-8")
         s["result"] = text[:40000]
 
+    def _key(self, s, b, facts):
+        """The answer key: values plain code or a person read from the page. No model saw it."""
+        k = kh_key.score(facts, s["id"]) if s["params"].get("solution") == kh_key.SOLUTION else None
+        if k:
+            s["key"] = {x: k[x] for x in ("n", "right", "wrong_accepted", "missing")}
+            self._tell(s, b, "out", f"Against your answer key: {k['right']} of {k['n']} right, {k['wrong_accepted']} wrong, {k['missing']} not found.")
+
     def s_report(self, s, b):
         if s["mission"] in ("answer", "solve"):
             self._own_checks(s, b)
         self._report(s)
-        if s["params"].get("solution") == kh_key.SOLUTION:   # the answer key a person read from the page. No model saw it
-            k = kh_key.score([f for f in s["ctx"].get("ledger") or [] if f.get("ok", True)], s["id"])
-            if k:
-                s["key"] = {x: k[x] for x in ("n", "right", "wrong_accepted", "missing")}
-                self._tell(s, b, "out", f"Against your answer key: {k['right']} of {k['n']} right, {k['wrong_accepted']} wrong, {k['missing']} not found.")
+        self._key(s, b, [f for f in s["ctx"].get("ledger") or [] if f.get("ok", True)])
         self._tell(s, b, "out", "Report written.")
 
     # ---- reads for the approval inbox and the scoreboard

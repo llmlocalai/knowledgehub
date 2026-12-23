@@ -45,6 +45,19 @@ J = [{"id": "P1", "ref": "x/FY2027.cards.md::3", "text": c.read_text().replace("
 ok("the library joins the lines of a card, and each number is still a fact of its own", [x["value"] for x in j] == [x["value"] for x in g] and all(x["fact"].count("$") == 1 for x in j), [x["fact"][:200] for x in j])
 ok("a table fact has its place", K.slot({**g[2], "ref": "x"}) == ("CVN 79", "total estimate", "", "budget 2027") and K.slot({**g[3], "ref": "x"})[1:3] == ("advance procurement", "2007"), [K.slot({**x, "ref": "x"}) for x in g])
 
+# ---- proven facts do not wait for the owner
+import threading, kh_key as Y, kh_lab as L  # noqa: E402
+Y.KEY.parent.mkdir(parents=True, exist_ok=True); Y.KEY.write_text(json.dumps({"rows": [{"id": "total-2027", "kind": "total", "book": 2027, "n": None, "value": 908.865}]}))
+class Z(L.Lab):
+    def __init__(self): self.lk, self.said, self.d = threading.RLock(), [], {}
+    def _get(self, k, o): return self.d.get(k, o)
+    def _put(self, k, v): self.d[k] = v
+    def _tell(self, s, b, kind, text): self.said.append(text)
+z = Z(); fs = [{**x, "ref": "FY2027_PB_NAVY_PROC_Shipbuilding.cards.md::3", "id": f"F{i}", "round": 1, "ok": True} for i, x in enumerate(j)] + [F("F99", "A model read that CVN 79 costs $1.0 million.", "$1.0 million")]
+S = {"id": "f", "params": {"solution": Y.SOLUTION}, "ctx": {"ledger": fs}}; z.tables_join(S, "approve"); z.tables_join(S, "approve"); got = z.d[f"ledgers/{Y.SOLUTION}.json"]
+ok("facts of a proven table join once, before the owner answers, and what a model read waits", len(got) == len(j) and all(x["by"] == "table" for x in got), z.said)
+ok("and the answer key is held against them", S["key"]["right"] == 1 and S["key"]["wrong_accepted"] == 0, z.said)
+
 # ---- scans
 O.LIST.mkdir(parents=True, exist_ok=True); shots = []
 for n in ("a", "b"): d = pymupdf.open(); d.new_page().insert_text((40, 40), n); (O.RAW / "11-X").mkdir(parents=True, exist_ok=True); d.save(O.RAW / f"11-X/{n}.pdf")
