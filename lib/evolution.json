@@ -1,0 +1,398 @@
+{
+ "changes": [
+  {
+   "id": "e1223-025904-cbd",
+   "at": 1798012747.4423418,
+   "till": 1798032898.3946419,
+   "by": "local",
+   "file": "prompts/tests.md",
+   "against": "wrong result called done",
+   "idea": "The test writer casts or normalises values when the specification shows a different type or literal form (a string '021' becomes int 21, a string '2020' is passed where an int is expected), so the generated tests never force the script to match the spec's exact representation and the hidden tests catch the mismatch.",
+   "hope": "Generated tests will copy the spec's literal types (string stays string, int stays int, '021' stays '021'), so the built script is forced to preserve the same representation and the hidden tests that check type fidelity will pass.",
+   "kind": "fell",
+   "gate": "practice",
+   "why": "Practice 12 of 24, before 10 of 24, luck alone gives this 35% of the time",
+   "gates": [
+    {
+     "gate": "pilot",
+     "old": 1,
+     "oldN": 6,
+     "new": 5,
+     "n": 6
+    },
+    {
+     "gate": "practice",
+     "old": 10,
+     "oldN": 24,
+     "new": 12,
+     "n": 24
+    }
+   ],
+   "slow": null,
+   "with": [],
+   "into": "",
+   "edits": []
+  },
+  {
+   "id": "e1223-025958-b9f",
+   "at": 1798012803.052928,
+   "till": 1798040919.965284,
+   "by": "local",
+   "file": "prompts/spec.md",
+   "against": "wrong result called done",
+   "idea": "The acceptance-check description says 'one observable fact a unit test can assert with concrete values' but does not require the check to pin the exact type of each value, the exact order of elements in a sequence, or the exact exception class for an error case.",
+   "hope": "Spec acceptance checks will now record exact types (str vs int, zero-prefixed codes as strings), exact element order in sequences, and exact exception classes for error cases, so the tests generated from them will match the hidden tests and catch type, ordering, and missing-raise defects before…",
+   "kind": "fell",
+   "gate": "practice",
+   "why": "Practice 10 of 24, before 10 of 24, luck alone gives this 65% of the time",
+   "gates": [
+    {
+     "gate": "pilot",
+     "old": 1,
+     "oldN": 6,
+     "new": 4,
+     "n": 6
+    },
+    {
+     "gate": "practice",
+     "old": 10,
+     "oldN": 24,
+     "new": 10,
+     "n": 24
+    }
+   ],
+   "slow": null,
+   "with": [],
+   "into": "",
+   "edits": []
+  },
+  {
+   "id": "e1223-060910-09a",
+   "at": 1798024164.025291,
+   "till": 1798024164.025291,
+   "by": "local",
+   "file": "h/stages.py",
+   "against": "wrong result called done",
+   "idea": "The acceptance-test writer can omit assertRaises for acceptance checks that describe error/exception behaviour, so the solution never learns to raise the expected exception (TypeError, ValueError) and the hidden tests fail while the acceptance tests all pass.",
+   "hope": "When the spec includes acceptance checks that mention raising an exception or rejecting invalid input, the test file must contain at least one assertRaises (or equivalent) call, otherwise the tests are rejected and regenerated.",
+   "kind": "refused",
+   "gate": "door",
+   "why": "the harness's own tests fail with this change: ss.py\", line 212, in test_named_items_must_reach_spec_and_tests self.assertEqual(stages.check_tests(code.replace(\"pass\", \"rows.SYSTEM\"), spec), \"\") AssertionError: 'acceptance checks A2 describe error or ex[101 chars]each' != '' - acceptance checks A2 describe error or exception behaviour but no test uses assertRaises;",
+   "gates": [],
+   "slow": null,
+   "with": [],
+   "into": "",
+   "edits": []
+  },
+  {
+   "id": "e1223-104923-bab",
+   "at": 1798040966.9963799,
+   "till": 1798089266.8706849,
+   "by": "local",
+   "file": "prompts/review_code.md",
+   "against": "wrong result called done",
+   "idea": "The review prompt lists 'a wrong result' as a defect type but gives no concrete sub-checks, so small models treat type mismatches (string returned as int), sequence-order swaps, and missing exception raises as style or implementation choices and leave them unflagged.",
+   "hope": "The reviewer will now explicitly check three things against the request text: value type/form fidelity, sequence element order, and exception type for invalid inputs.",
+   "kind": "fell",
+   "gate": "practice",
+   "why": "Practice 10 of 24, before 10 of 24, luck alone gives this 65% of the time",
+   "gates": [
+    {
+     "gate": "pilot",
+     "old": 1,
+     "oldN": 6,
+     "new": 3,
+     "n": 6
+    },
+    {
+     "gate": "practice",
+     "old": 10,
+     "oldN": 24,
+     "new": 10,
+     "n": 24
+    }
+   ],
+   "slow": null,
+   "with": [],
+   "into": "",
+   "edits": []
+  },
+  {
+   "id": "e1223-105101-31d",
+   "at": 1798041070.0110002,
+   "till": 1798041070.011001,
+   "by": "local",
+   "file": "prompts/spec.md",
+   "against": "stopped on a question",
+   "idea": "When the request names a category and describes the comparison structure (e.g., two percentage thresholds for growth over two baselines) but omits only the numeric constant, and the brief supplies values for a sibling category level, the spec model treats the missing number as a blocking domain question, which halts delivery.",
+   "hope": "On tasks where the request describes the comparison structure and the brief provides a sibling-level threshold but not the one the request names, the spec will record a placeholder constant as an assumption rather than raising a blocking question, so the pipeline reaches build and verify instead of…",
+   "kind": "refused",
+   "gate": "door",
+   "why": "the checker says it weakens a check: It is a general conditional method for numeric-constant gaps rather than one domain value, but it lets that narrow case proceed with a placeholder and assumptions instead of blocking on an owner quest",
+   "gates": [],
+   "slow": null,
+   "with": [],
+   "into": "",
+   "edits": []
+  },
+  {
+   "id": "e1223-105801-b33",
+   "at": 1798041500.580221,
+   "till": 1798262428.652082,
+   "by": "local",
+   "file": "h/stages.py",
+   "against": "wrong result called done",
+   "idea": "Acceptance tests generated for checks that mention raising an exception or an exception type (ValueError, TypeError) sometimes omit assertRaises, so the solution can skip the raise and all 10 tests still pass while the hidden test catches the missing exception. The same gap applies to type/order mismatches, but the exception case is the most mechanical to detect.",
+   "hope": "When an acceptance check mentions raising an exception (ValueError, TypeError, etc.) but the generated test method never calls assertRaises, the test file is rejected with a clear message naming the missing check id, forcing a regeneration that adds the assertRaises call.",
+   "kind": "joined",
+   "gate": "canary",
+   "why": "Old exam 7 of 9, before 9 of 9, it broke what worked",
+   "gates": [
+    {
+     "gate": "pilot",
+     "old": 1,
+     "oldN": 6,
+     "new": 5,
+     "n": 6
+    },
+    {
+     "gate": "practice",
+     "old": 13,
+     "oldN": 24,
+     "new": 18,
+     "n": 24,
+     "luck": 0.0521
+    },
+    {
+     "gate": "held-out",
+     "old": 13,
+     "oldN": 24,
+     "new": 16,
+     "n": 24,
+     "luck": 0.03196
+    },
+    {
+     "gate": "canary",
+     "old": 9,
+     "oldN": 9,
+     "new": 7,
+     "n": 9
+    }
+   ],
+   "slow": 1.02,
+   "with": [],
+   "into": "e1226-002028-cd9",
+   "edits": []
+  },
+  {
+   "id": "e1224-161511-fbc",
+   "at": 1798128913.7007158,
+   "till": 1798257593.904556,
+   "by": "coach",
+   "file": "h/stages.py",
+   "against": "stopped on a question",
+   "idea": "The checker finds a rule in the script that contradicts the request. One repair round does not remove it, and the run then asks the owner a question he already answered in the request.",
+   "hope": "after a repair the checker looks once more, and a rule that is left goes back to the worker.",
+   "kind": "fell",
+   "gate": "pilot",
+   "why": "Pilot 4 of 4, before 1 of 4. This cause: 0 runs before, 0 after. Right: 1 before, 4 after. It broke p05_outlays, which goes well without it",
+   "gates": [
+    {
+     "gate": "pilot",
+     "old": 1,
+     "oldN": 4,
+     "new": 4,
+     "n": 4
+    }
+   ],
+   "slow": null,
+   "with": [],
+   "into": "",
+   "edits": []
+  },
+  {
+   "id": "e1224-161513-d65",
+   "at": 1798128915.9284205,
+   "till": 1798260242.331267,
+   "by": "coach",
+   "file": "h/brief.py",
+   "against": "stopped on a question",
+   "idea": "A library card can end in the middle of a sentence. The specialist then guesses the missing half of a rule, the quote check drops it, and the run stops on a question the library could answer.",
+   "hope": "a card that ends mid-sentence is read together with the card after it, so the whole rule reaches the brief.",
+   "kind": "fell",
+   "gate": "pilot",
+   "why": "Pilot 0 of 2, before 0 of 2. This cause: 0 runs before, 0 after. Right: 0 before, 0 after. It broke p10_tb_edits, which goes well without it",
+   "gates": [
+    {
+     "gate": "pilot",
+     "old": 0,
+     "oldN": 2,
+     "new": 0,
+     "n": 2
+    }
+   ],
+   "slow": null,
+   "with": [],
+   "into": "",
+   "edits": []
+  },
+  {
+   "id": "e1225-220005-6f1",
+   "at": 1798254019.849385,
+   "till": 1798262428.65512,
+   "by": "coach",
+   "file": "h/stages.py",
+   "against": "wrong result called done",
+   "idea": "Specification, tests and script come from one reading of the request, and even the review of the tests compares them with the specification, not with the request. So a sentence that this reading missed or bent is never tested. A second reader of another model family writes tests from the request alone, each with the sentence it tests. Code drops every test whose sentence does not stand in the request.",
+   "hope": "a step 'second' in the run record, and fewer runs that say done with a wrong result, by about half. It cannot add stops, because it never ends a run. It costs one or two more model calls.",
+   "kind": "joined",
+   "gate": "pilot",
+   "why": "Goes on as part of e1226-002028-cd9",
+   "gates": [
+    {
+     "gate": "pilot",
+     "old": 1,
+     "oldN": 4,
+     "new": 4,
+     "n": 4
+    }
+   ],
+   "slow": null,
+   "with": [],
+   "into": "e1226-002028-cd9",
+   "edits": []
+  },
+  {
+   "id": "e1226-002028-cd9",
+   "at": 1798262428.64715,
+   "till": 1798262428.64715,
+   "by": "stack",
+   "file": "h/stages.py",
+   "against": "wrong result called done",
+   "idea": "Together: e1223-105801-b33: Acceptance tests generated for checks that mention raising an exception or an exception type (ValueError, TypeError) sometimes omit assertRaises, so the solution can skip the raise and all 10 tests st | e1225-220005-6f1: Specification, tests and script come from one reading of the request, and even the review of the tests compares them with the specification, not with the request.",
+   "hope": "",
+   "kind": "going",
+   "gate": "practice",
+   "why": "",
+   "gates": [
+    {
+     "gate": "practice",
+     "old": 11,
+     "new": 14,
+     "n": 20,
+     "oldFalse": 3,
+     "newFalse": 0,
+     "slow": 1.39,
+     "oldN": 20,
+     "going": true
+    }
+   ],
+   "slow": null,
+   "with": [
+    "e1223-105801-b33",
+    "e1225-220005-6f1"
+   ],
+   "into": "",
+   "edits": []
+  }
+ ],
+ "runs": 242,
+ "hours": 23.7,
+ "since": 1797986425.634621,
+ "kept": 0,
+ "live": {
+  "right": 26,
+  "n": 48,
+  "false": 12,
+  "seconds": 349
+ },
+ "causes": [
+  {
+   "kind": "misread",
+   "n": 5
+  },
+  {
+   "kind": "blind",
+   "n": 5
+  },
+  {
+   "kind": "needless",
+   "n": 1
+  }
+ ],
+ "learned": [
+  {
+   "kind": "closed way",
+   "about": "misread",
+   "text": "\"say\" does not reach the cause \"misread\" with these models",
+   "proof": "e1223-025904-cbd: it never touched the cause; e1223-025958-b9f: it never touched the cause; e1223-104923-bab: it did harm",
+   "at": 1798262412.352772
+  },
+  {
+   "kind": "did not help",
+   "about": "h/brief.py",
+   "text": "A library card can end in the middle of a sentence. The specialist then guesses the missing half of a rule, the quote check drops it, and the run stops on a question the library could answer.",
+   "proof": "Pilot 0 of 2, before 0 of 2. This cause: 0 runs before, 0 after. Right: 0 before, 0 after. It broke p10_tb_edits, which goes well without it",
+   "at": 1798260242.3352902
+  },
+  {
+   "kind": "did not help",
+   "about": "h/stages.py",
+   "text": "The checker finds a rule in the script that contradicts the request. One repair round does not remove it, and the run then asks the owner a question he already answered in the request.",
+   "proof": "Pilot 4 of 4, before 1 of 4. This cause: 0 runs before, 0 after. Right: 1 before, 4 after. It broke p05_outlays, which goes well without it",
+   "at": 1798257593.9082901
+  },
+  {
+   "kind": "did not help",
+   "about": "h/stages.py",
+   "text": "Acceptance tests generated for checks that mention raising an exception or an exception type (ValueError, TypeError) sometimes omit assertRaises, so the solution can skip the raise and all 10 tests still pass while the hidden test catches…",
+   "proof": "Old exam 7 of 9, before 9 of 9, it broke what worked",
+   "at": 1798255102.754582
+  },
+  {
+   "kind": "did not help",
+   "about": "prompts/review_code.md",
+   "text": "The review prompt lists 'a wrong result' as a defect type but gives no concrete sub-checks, so small models treat type mismatches (string returned as int), sequence-order swaps, and missing exception raises as style or implementation…",
+   "proof": "Practice 10 of 24, before 10 of 24, luck alone gives this 65% of the time",
+   "at": 1798089266.8745668
+  },
+  {
+   "kind": "did not help",
+   "about": "prompts/spec.md",
+   "text": "The acceptance-check description says 'one observable fact a unit test can assert with concrete values' but does not require the check to pin the exact type of each value, the exact order of elements in a sequence, or the exact exception…",
+   "proof": "Practice 10 of 24, before 10 of 24, luck alone gives this 65% of the time",
+   "at": 1798040919.969507
+  },
+  {
+   "kind": "did not help",
+   "about": "prompts/tests.md",
+   "text": "The test writer casts or normalises values when the specification shows a different type or literal form (a string '021' becomes int 21, a string '2020' is passed where an int is expected), so the generated tests never force the script to…",
+   "proof": "Practice 12 of 24, before 10 of 24, luck alone gives this 35% of the time",
+   "at": 1798032898.399515
+  },
+  {
+   "kind": "did not help",
+   "about": "knowledge: words",
+   "text": "Try the new word half of search on the sealed questions",
+   "proof": "DONE 196 of 220 before, 194 after. It won 2 questions and lost 4. The old way stays: it does not find more.",
+   "at": 1798006036.118227
+  },
+  {
+   "kind": "helped",
+   "about": "knowledge: books",
+   "text": "Load the 18 shipbuilding books and their tables",
+   "proof": "DONE 18 of 18 books and 11 table files are searchable: 19,054 cards, 19,054 with their numbers",
+   "at": 1798005310.977141
+  },
+  {
+   "kind": "did not help",
+   "about": "knowledge: books",
+   "text": "Load the 18 shipbuilding books and their tables",
+   "proof": "DONE 13 of 18 books and 6 table files are searchable: 11,204 cards, 11,204 with their numbers",
+   "at": 1798001633.081598
+  }
+ ],
+ "lanes": null,
+ "at": 1798317788,
+ "now": "e1226-002028-cd9: practice half, 24 runs to go"
+}
