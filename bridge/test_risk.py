@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""test_risk.py - risks against faults made on purpose. No model, no network, a clock that can be moved.  python3 test_risk.py"""
+import json, os, subprocess, sys, tarfile, tempfile, time
+from pathlib import Path
+HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); T = Path(tempfile.mkdtemp(prefix="khrisk-")); os.environ["KH_AI_DATA"] = str(T); os.environ["AGENT_SENTINEL_DIR"] = str(T / "s")
+import kh_lab, kh_risk as K
+N = F = 0
+def ok(what, v, more=""):
+    global N, F; N += 1; F += not v; print(f"{'ok  ' if v else 'FAIL'} {what} {'' if v else more}")
+GOOD = {"tables": {"awards": {"x": 1}, "file C": {"x": 1}}, "proof": {"state": "proven", "text": "10 of 10 known totals come out right."}, "quarters": [{"fy": 2025, "how": "copies", "use": ["FY2025P09"]}], "learned": [], "unsure": [], "notes": [], "sf133": 3.0}
+class World:
+    def __init__(self, name, look=None, model=None):
+        self.t, self.x, self.tick, self.said = time.time(), look if look is not None else dict(GOOD), [], []
+        self.ai = T / name; (self.ai / "logs/hub-flows").mkdir(parents=True); (self.ai / "live").mkdir(); (self.ai / "git").mkdir(); self.m = model or (lambda r, m: {"text": ""})
+        self.L = kh_lab.Lab(self.ai / "logs/hub-flows", self.ai / "ws", self.ai / "r", None, None, None, lambda b: {"results": [{"source": "a.pdf", "chunk": 1, "text": "The F-35 cost was $900 million in 2025. " * 3}]} if b["mode"] == "kb" else {"claims": []}, self.fm, lambda: [], lambda: {"raw": [], "live": []}, home=self.ai / "lab", builtin=HERE / "solutions.json")
+        self.R = self.new()
+    def new(self): return K.Risks(self.ai, self.L, lambda: self.x, self.model, lambda *a: self.tick.append(a) or "t1", lambda: {}, repo=self.ai / "git", live=self.ai / "live", now=lambda: self.t, quick=True)
+    def fm(self, role, m, effort=None): s = m[0]["content"]; return {"model": role, "seconds": 1, "text": '{"objections": []}' if "JSON" in s else "The F-35 cost was $900 million in 2025 [P1]."}
+    def model(self, r, m): self.said.append(m); return self.m(r, m)
+    def go(self, n=1, sec=61):
+        for _ in range(n):
+            self.t += sec; self.R.step()
+        return self
+    def r(self, w): return next((r for r in self.R.s["risks"].values() if w in r["check"] or w in r["what"]), None)
+    def ask(self, q="What did the F-35 cost?"):
+        s = self.L.mem[self.L.start({"mission": "answer", "params": {"ask": q}})["id"]]
+        for _ in range(200):
+            if s["status"] not in ("running", "queued"): break
+            time.sleep(.02)
+        return s
+
+W = World("a"); ok("the gaps the build left open are known from the first minute", len(W.R.s["risks"]) == len(K.KNOWN)); W.go(14)
+ok("tables that prove themselves clear the risk", all(W.r(c)["state"] == "cleared" for c in ("tables.shape", "tables.proof", "tables.quarters")), W.r("tables.shape"))
+ok("what can not be judged yet stays open and has a day", W.r("models.room")["state"] == "open" and W.r("models.room")["due"] > W.t); ok("nothing is without a plan, a check or a day", W.R.view()["bare"] == 0)
+
+# the risk of 12-26: the columns have other names
+W = World("b", {**GOOD, "tables": {"awards": None, "file C": {"x": 1}}, "unsure": ["contracts: federal_action_obligation could be a or b."], "proof": {"state": "none", "why": "no award table"}}); W.go(12); r = W.r("tables.shape")
+ok("unreadable tables: true, first it repairs itself, then the coach gets it with what was seen", r["state"] == "ticket" and [t["move"] for t in r["tries"]][:2] == ["heal", "ticket"] and "could be a or b" in W.tick[0][1], (r, W.tick))
+W.x = dict(GOOD); W.R.looked = None; W.t += 86400; W.go(14); ok("the check goes on after the ticket, and clears it when the cause is gone", W.r("tables.shape")["state"] == "cleared")
+
+W = World("c", {**GOOD, "proof": {"state": "failed", "text": "8 of 10 known totals come out right."}}); W.go(16); r = W.r("tables.proof"); ok("wrong totals: the source is on hold", W.R.held("tables") and "hold" in [t["move"] for t in r["tries"]] and r["state"] == "ticket", r)
+s = W.R.new() if False else W.new(); ok("a hold survives a restart", s.held("tables")); W.x = dict(GOOD); W.R.looked = None; W.t += 2 * 86400; W.go(14); ok("and ends by itself when the totals are right", not W.R.held("tables"))
+# what helped is used first
+W = World("d"); W.R.s["helps"]["tables.proof"] = {"hold": [3, 0], "heal": [0, 2]}; W.x = {**GOOD, "proof": {"state": "failed", "text": "x"}}; W.go(12); ok("what helped goes first, what failed twice is left out", [t["move"] for t in W.r("tables.proof")["tries"]][0] == "hold" and "heal" not in [t["move"] for t in W.r("tables.proof")["tries"]], W.r("tables.proof")["tries"])
+
+# a mission admits a gap
+W = World("e"); s = W.ask(); W.L._tell(s, "search", "note", "File D could not be opened, so its values are assumed."); W.go(1); r = W.r("File D"); ok("a gap that a mission admits becomes a risk with a plan and a day", r and r["plan"] and r["due"] > W.t and "mission" in r["by"][0], r)
+W.go(20); ok("with no check it does not lie around: the coach is asked for one", r["state"] == "ticket" and any("Write a check" in t[2] for t in W.tick), (r, W.tick)); n = len(W.R.s["risks"]); s2 = W.ask("What did the F-35 cost in all?"); W.L._tell(s2, "search", "note", "File D could not be opened, so its values are assumed."); W.go(2); ok("the same gap again is counted, not listed twice", len(W.R.s["risks"]) == n and r["seen"] == 2, (n, len(W.R.s["risks"]), r["seen"]))
+
+# the second look: suppose it is wrong
+A = json.dumps({"risks": [{"what": "The 900 million may be a sum over two years.", "quote": "The F-35 cost was $900 million in 2025"}, {"what": "Something that nobody wrote at all.", "quote": "the moon is made of cheese"}]})
+W = World("f", model=lambda r, m: {"text": A}); s = W.ask(); W.go(1); r = W.r("two years"); ok("a doubt counts only when it points at words of the result", r and not W.r("nobody wrote"), list(W.R.s["risks"])); W.go(14)
+ok("one source is not enough: a second look is started", any(t["move"] == "second" for t in r["tries"]) and r.get("run") in W.L.mem and "another source" in W.L.mem[r["run"]]["ask"], r)
+for _ in range(100):
+    if W.L.mem[r["run"]]["status"] in ("done", "waiting", "failed"): break
+    time.sleep(.02)
+W.go(14, 3700); ok("the same page again is no second source", "no other source" in r["proof"] and r["state"] == "ticket", r)
+ok("three second looks a day at most", sum("another source" in s["ask"] for s in W.L.mem.values()) <= 3)
+
+# any agent of the fleet
+W = World("g"); e = {**os.environ, "KH_AI_DATA": str(W.ai)}; o = subprocess.run([sys.executable, str(HERE / "kh_risk.py"), "add", "The harness assumed that the exam files never change.", "--by", "harness"], env=e, capture_output=True, text=True); W.go(2); r = W.r("exam files"); ok("any part of the fleet can file one", "filed" in o.stdout and r and r["by"] == ["harness"], (o, r))
+(W.ai / "logs/risks/inbox/x.json").write_text("not json"); W.go(1); ok("a broken note does no harm", not list((W.ai / "logs/risks/inbox").glob("*.json")))
+
+# files
+W = World("h"); (W.ai / "live/kh_a.py").write_text("import kh_tie\n"); (W.ai / "git/kh_a.py").write_text("import kh_tie, os\n"); W.go(14); ok("a missing part is found: the fault of the bridge installer", W.r("bridge.whole")["state"] != "cleared" and "kh_a.py needs kh_tie" in W.r("bridge.whole")["proof"], W.r("bridge.whole")); ok("a running file that is not the one in git is found", "kh_a.py" in W.r("bridge.same")["proof"] and W.r("bridge.same")["state"] == "ticket")
+W = World("i"); k = W.ai / "apps/kernel"; k.mkdir(parents=True); (k / "loop.py").write_text("x = 1"); (k / "my_token.json").write_text("secret"); (k / "bridge.env").write_text("secret"); W.go(14); r = W.r("code.copied"); f = list((W.ai / "backups/fleet-code").glob("*.tgz"))
+ok("code with no copy gets one by itself", r["state"] == "cleared" and r["tries"][0].get("result") == "helped" and f, r); ok("keys stay out of the copy", tarfile.open(f[0]).getnames() == ["apps/kernel/loop.py"], tarfile.open(f[0]).getnames()); ok("what helped is remembered", W.R.s["helps"]["code.copied"]["copy"] == [1, 0])
+W = World("m", {**GOOD, "sf133": False}); W.R.fetch = lambda: W.x.update(sf133=0.0) or {"ok": True}; W.go(14); r = W.r("tables.sf133"); ok("a missing report is fetched by itself", r["state"] == "cleared" and r["tries"][0]["move"] == "fetch" and r["tries"][0]["result"] == "helped", r)
+W = World("j"); b = K.CHECKS["tables.shape"]; K.CHECKS["tables.shape"] = lambda R, r=None: 1 / 0; W.go(12); ok("a check that breaks says nothing, and stops nothing", W.r("tables.shape")["state"] == "open" and "could not run" in W.r("tables.shape")["proof"] and W.r("tables.proof")["state"] == "cleared"); K.CHECKS["tables.shape"] = b
+W = World("k"); [W.R.add(f"Gap {'abcdefgh'[i] * 5} was assumed.") for i in range(8)]; W.go(40); ok("three tickets a day at most", len(W.tick) <= 3, len(W.tick))
+src = (HERE / "kh_risk.py").read_text(); ok("it can not delete, approve or change code", not any(x in src for x in ("rmtree", "os.remove", "approve", "git commit")))
+print(f"{N - F} of {N} pass"); sys.exit(bool(F))

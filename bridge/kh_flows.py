@@ -50,6 +50,10 @@ class Cut(Fail):
     """A model reply stopped at the length limit, so its end is missing."""
 
 
+# How long a model may think, from the first try to the last. The first is the role's own setting, so a call that fits is the same as ever.
+EFFORTS = {"worker": (None, "medium", "none"), "checker": (None, "medium", "none"), "specialist": (None, None)}
+
+
 class Halt(Exception):
     """The owner stopped the flow."""
 
@@ -88,6 +92,10 @@ class Flows:
         self.search_fn, self.model_fn, self.sources_fn, self.inventory_fn = search, model, sources, inventory
         self.names_fn = None                                 # the bridge gives the list of library files
         self.poll = 1.5
+        self.atlas = None                                    # the bridge gives it (kh_atlas.py)
+        self.tables_fn = None                                # the same (kh_tables.py)
+        self.raw_fn = None                                   # papers of the raw store that no search finds yet (kh_raw.py)
+        self.held_fn = None                                  # sources on hold until their check passes (kh_risk.py)
         self.mem: dict[str, dict] = {}
         self.sig: dict[str, list] = {}
         self.cv = threading.Condition(threading.RLock())
@@ -439,7 +447,7 @@ class Flows:
         """Lessons that passed a trial, for one kind of step."""
         return []
 
-    def _ask_model(self, s, block, role, system, user, rules=None) -> str:
+    def _ask_model(self, s, block, role, system, user, rules=None, effort=None) -> str:
         self._check(s)
         rs = self.rules(s["plan"][min(s["i"], len(s["plan"]) - 1)].partition(":")[0]) if rules is None else rules
         if rs:
@@ -448,14 +456,16 @@ class Flows:
         if own:                                              # the owner's own rules need no trial: they are part of what is asked
             system += "\n\nThe owner's standing rules. They come first:\n" + "\n".join(f"- {x}" for x in own)
         s["calls"] = s.get("calls", 0) + 1
-        r = self.model_fn(role, [{"role": "system", "content": system}, {"role": "user", "content": user}])
-        self._trace(s, block, role, system, user, r)
+        r = self.model_fn(role, [{"role": "system", "content": system}, {"role": "user", "content": user}], **({"effort": effort} if effort else {}))
+        self._trace(s, block, role, system, user, {**r, "effort": effort})
         self._check(s)
+        if r.get("cut_off"):                                 # first, because a model that spent all its room on thinking returns no text at all
+            s["cuts"] = s.get("cuts", 0) + 1
+            self._tell(s, block, "note", f"{r.get('model', role)} ran out of room while it was {'writing' if str(r.get('text', '')).strip() else 'thinking'}. That reply is not used. The same work is asked again.")
+            e = Cut(f"the {role} model's reply was cut off at the length limit"); e.thinking = not str(r.get("text", "")).strip()
+            raise e
         if r.get("error") or not str(r.get("text", "")).strip():
             raise Fail(f"{role} model: {r.get('error') or 'empty reply'}")
-        if r.get("cut_off"):
-            self._tell(s, block, "note", f"{r.get('model', role)} was cut off at the length limit. The reply is not used.")
-            raise Cut(f"the {role} model's reply was cut off at the length limit")
         self._tell(s, block, "model", f"{r.get('model', role)} answered in {r.get('seconds', 0)} s.")
         return r["text"]
 
@@ -463,27 +473,173 @@ class Flows:
         """What the model saw and what it said, one line per call, next to the mission. Without it nobody can learn from a failure."""
         try:
             with open(self.root / f"{s['id']}.calls.jsonl", "a", encoding="utf-8") as f:
-                f.write(json.dumps({"t": time.strftime("%Y-%m-%d %H:%M:%S"), "block": block, "round": s["round"], "role": role, "model": r.get("model"), "seconds": r.get("seconds"), "cut_off": r.get("cut_off"),
+                f.write(json.dumps({"t": time.strftime("%Y-%m-%d %H:%M:%S"), "block": block, "round": s["round"], "role": role, "model": r.get("model"), "seconds": r.get("seconds"), "cut_off": r.get("cut_off"), "effort": r.get("effort"), "limit": r.get("limit"), "window": r.get("window"),
                                     "system": system, "user": user, "reply": r.get("text", ""), "error": r.get("error", "")}, default=str) + "\n")
         except (OSError, AttributeError):
             pass
 
     def _ask_text(self, s, block, role, system, user, rules=None) -> str:
-        try:
-            return self._ask_model(s, block, role, system, user, rules)
-        except Cut:
-            return self._ask_model(s, block, role, system, user + "\n\nYour last reply was too long and was cut off. Use half as many words.", rules)
-
-    def _ask_json(self, s, block, role, system, user, rules=None):
-        err = ""
-        for _ in range(2):
+        for i, effort in enumerate(EFFORTS[role]):
+            if i < s["ctx"].get("calm", 0):
+                continue
             try:
-                return json_part(self._ask_model(s, block, role, system, user + (f"\n\nYour last reply was rejected: {err}. Reply with the JSON only." if err else ""), rules))
+                return self._ask_model(s, block, role, system, user + ("\n\nYour last reply was too long and was cut off. Use half as many words." if i and not effort else ""), rules, effort)
             except Cut:
-                err = "it was too long and was cut off, so give fewer items"
+                if i == len(EFFORTS[role]) - 1:
+                    raise
+
+    def _ask_json(self, s, block, role, system, user, rules=None, level=None):
+        """With a level the caller handles a cut itself, so it hears of one at once. Without one, the thinking is shortened step by step."""
+        err, bad, i = "", 0, s["ctx"].get("calm", 0) if level is None else level
+        while True:
+            try:
+                return json_part(self._ask_model(s, block, role, system, user + (f"\n\nYour last reply was rejected: {err}. Reply with the JSON only." if err else ""), rules, EFFORTS[role][i]))
+            except Cut:
+                i += 1
+                if level is not None or i == len(EFFORTS[role]):
+                    raise
+                err = "" if EFFORTS[role][i] else "it was too long and was cut off, so keep it short"      # only for a model that does not think: nothing else is left to shorten
             except ValueError as e:
-                err = str(e)[:160]
-        raise Fail(f"{role} model gave no usable JSON: {err}")
+                err, bad = str(e)[:160], bad + 1
+                if bad == 2:
+                    raise Fail(f"{role} model gave no usable JSON: {err}")
+
+    def _ask_parts(self, s, block, role, system, head, parts, sep="\n", rules=None, level=None) -> list:
+        """The replies for a group of parts. Nothing is ever left out to make a reply fit.
+        Cut while writing: the answer is too long, so the group is halved and the thinking stays as it was. Cut while thinking: halving would only start
+        the same long thinking twice, so the thinking is shortened. The old way told the model to give fewer items: facts were lost and nobody saw it."""
+        level = s["ctx"].get("calm", 0) if level is None else level
+        try:
+            return [self._ask_json(s, block, role, system, head + sep.join(parts), rules, level)]
+        except Cut as e:
+            more = level + 1 < len(EFFORTS[role])
+            if more and (e.thinking or level or len(parts) < 2):
+                return self._ask_parts(s, block, role, system, head, parts, sep, rules, level + 1)
+            if len(parts) < 2:
+                raise
+        h = (len(parts) + 1) // 2
+        s["ctx"]["fit"] = h                                  # the next groups of this step start at a size that works
+        self._tell(s, block, "note", f"The group of {len(parts)} is split in two, so nothing is left out.")
+        return self._ask_parts(s, block, role, system, head, parts[:h], sep, rules, level) + self._ask_parts(s, block, role, system, head, parts[h:], sep, rules, level)
+
+    # ---- awareness. It helps where it can and never stops the work
+    def _aware(self, s) -> dict | None:
+        """What an experienced person knows before starting: which records should exist, for whom, and which of them the library has."""
+        c = s["ctx"]
+        if not self.atlas or s["mission"] not in ("solve", "teach", "answer"):
+            return None
+        if "aware" not in c:
+            b = c.get("brief") or {}
+            try:
+                a = self.atlas.orient(" ".join([b.get("name", ""), b.get("goal", ""), *(b.get("measures") or []), s["params"].get("ask", "")]), b.get("entities") or [], self.names_fn() if self.names_fn else None)
+            except Exception as e:  # noqa: BLE001
+                c["aware"] = None
+                self._tell(s, s["at"], "note", f"The picture of this field could not be made: {e}")
+                return None
+            c["aware"] = a
+            if s["mission"] == "solve":
+                self.atlas.ask(a, lambda sy, u: self._ask_json(s, s["at"], "specialist", sy, u, rules=[]))
+            n = {k: sum(r["state"] == k for r in a["records"]) for k in ("here", "missing", "tables")}
+            if a["records"]:
+                self._tell(s, s["at"], "out", f"{len(a['records'])} kinds of record should exist for this. In the library: {n['here']}. Not there: {n['missing']}. Held as tables: {n['tables']}.")
+        return c["aware"]
+
+    def _owed(self, s) -> list[str]:
+        a = self._aware(s) if s["mission"] in ("solve", "teach") else None
+        old = s["ctx"].get("asked") or []
+        return self.atlas.open(a, old) + [q for q in s["ctx"].get("leads") or [] if q not in old] if a else []
+
+    def _subject(self, a) -> dict:
+        return next((x for x in self.atlas.worlds[a["world"]]["subjects"] if x["id"] == a["subject"]), {})
+
+    def _papers(self, s, b) -> int:
+        """Downloaded is not searchable. Once a mission: the budget lines from their workbooks, and the pages of raw papers that no search can find yet."""
+        c, a = s["ctx"], self._aware(s)
+        if not self.raw_fn or s["mission"] != "solve" or c.get("papers") or not a or not a["names"] or not a["records"]:
+            return 0
+        sub = self._subject(a); names = a["names"] if sub else a["names"][:1]
+        try:
+            r = self.raw_fn({"names": names, "short": sub.get("short") or [], "words": (c.get("brief") or {}).get("measures") or [], "kinds": sub.get("books") or {}})
+        except Exception as e:  # noqa: BLE001
+            r = {"error": str(e)[:200]}
+        c["papers"] = {"asked": r.get("asked") or {}, "proof": (r.get("lines_proof") or {}).get("text", ""), **(r.get("raw") or {})}
+        for x in [f"The raw store could not be read: {r['error']}"] if r.get("error") else r.get("notes") or []:
+            c.setdefault("holes", []).append(x); self._tell(s, b, "note", x)
+        seen, n = {p["ref"] for p in c.setdefault("passages", [])}, 0
+        for k in (r.get("cards") or []) + (r.get("pages") or []):
+            if k["ref"] in seen:
+                continue
+            seen.add(k["ref"]); n += 1; pid = f"P{len(seen)}"; done = "facts" in k
+            c["passages"].append({"id": pid, "ref": k["ref"], "text": k["text"], "kind": "table" if done else "raw", "round": s["round"], **({"read": True} if done else {})})
+            c.setdefault("found", []).extend({**f, "passage": pid} for f in k.get("facts") or [])
+            x = self.atlas.kind(self.atlas.worlds[a["world"]], k["ref"])
+            for y in a["records"]:
+                if x and y["id"] == x["id"] and y["state"] == "missing":
+                    y["state"] = "raw"
+        if n:
+            self._tell(s, b, "out", f"{len(r.get('cards') or [])} budget workbooks added up by plain code, {len(r.get('pages') or [])} pages taken from papers that are downloaded and not searchable yet.")
+        return n
+
+    def _tables(self, s, b) -> int:
+        """Budget, contract and ledger in one place. The first round asks by name. Later rounds ask for the contract numbers that pages gave since. What the tables find is looked for in the pages."""
+        c, a = s["ctx"], self._aware(s)
+        if not self.tables_fn or not a or not a["names"] or not any(r["state"] == "tables" for r in a["records"]):
+            return 0
+        if s["mission"] == "answer" and not re.search(r"contract|award|obligat|account|vendor|supplier|solicit|compan|paid|spen[dt]", s["params"].get("ask", ""), re.I):
+            return 0
+        known = any(x["id"] == a["subject"] for x in self.atlas.worlds[a["world"]]["subjects"])
+        names = a["names"] if known else a["names"][:1]       # names of a subject nobody described may be its neighbours
+        if self.held_fn and self.held_fn("tables"):
+            if not c.get("tables"):
+                c["tables"] = {"tie": [], "notes": []}; x = "The contract tables are on hold until they prove themselves."
+                c.setdefault("holes", []).append(x); self._tell(s, b, "note", x)
+            return 0
+        done, seen = c.setdefault("asked_tables", []), {p["ref"] for p in c.setdefault("passages", [])}
+        keys = (self.atlas.know(a["world"])["subjects"].get(a["subject"]) or {}).get("keys", {}).get("piid", {})
+        new = [k for k, ref in keys.items() if k not in done and not ref.startswith("USAspending/")][:60]
+        if c.get("tables") and not new:
+            return 0
+        try:
+            r = self.tables_fn({"names": names, "piids": new, "only": bool(c.get("tables")), "accounts": self._subject(a).get("accounts") or []})
+        except Exception as e:  # noqa: BLE001  (without the tables the work goes on)
+            r = {"error": str(e)[:200]}
+        first = not c.get("tables"); t = c.setdefault("tables", {"tie": [], "notes": []}); done += new + (r.get("piids") or [])
+        for x in [f"The tables could not be read: {r['error']}"] if r.get("error") else r.get("notes") or []:
+            t["notes"].append(x); c.setdefault("holes", []).append(x); self._tell(s, b, "note", x)
+        bad = (r.get("proof") or {}).get("state") == "failed"
+        if bad:                                              # sums of a table that gets known totals wrong are not facts
+            x = f"The contract tables get known totals wrong, so none of their sums is used. {r['proof'].get('text', '')}"
+            c.setdefault("holes", []).append(x); self._tell(s, b, "note", x)
+        for x in (r.get("learned") or []) + (r.get("unsure") or []):
+            self._tell(s, b, "note", x)
+        n = 0
+        for k in [] if bad else r.get("cards") or []:
+            if k["ref"] in seen:
+                continue
+            seen.add(k["ref"]); n += 1; pid = f"P{len(seen)}"
+            c["passages"].append({"id": pid, "ref": k["ref"], "text": k["text"], "kind": "table", "round": s["round"], "read": True})
+            c.setdefault("found", []).extend({**f, "passage": pid} for f in k["facts"])
+        t["proof"] = (r.get("proof") or {}).get("text", "") or t.get("proof", "")
+        for k in () if bad else ("signed", "ledger", "sf_tie"):
+            if r.get(k):
+                t[k] = r[k]
+        if r.get("tie") and not bad:
+            t["tie"].append(r["tie"])
+        if s["mission"] == "solve":
+            dash = lambda p: f"{p[:6]}-{p[6:8]}-{p[8]}-{p[9:]}"
+            c["leads"] = (c.get("leads") or []) + [f"contract {dash(p)} {p} {names[0]}" for p in (r.get("piids") or [])[:4 if first else 2]]
+        if n:
+            self._tell(s, b, "out", f"{n} cards from the tables of contracts and accounts, {len(r.get('piids') or [])} contracts named, in {r.get('seconds')} s. Plain code added them up." + (f" {r['tie']['agree']} of {r['tie']['compared']} contracts agree with the ledger." if r.get("tie") else ""))
+        return n
+
+    def _knows(self, s, who) -> str:
+        a = self._aware(s)
+        x = self.atlas.text(a, who) if a else ""
+        return f"\n\n{x}" if x else ""
+
+    def _kind(self, s, ref) -> str:
+        a = s["ctx"].get("aware")
+        return self.atlas.label(a["world"], ref) if self.atlas and a else ""
 
     def _passages(self, s, block, queries, mode="kb") -> int:
         """Add what the searches return. A claim is a paraphrase, so its source passage is what the models read."""
@@ -512,26 +668,27 @@ class Flows:
 
     def _batches(self, s, room):
         """Every passage no worker has read yet, in groups that fit one call. A group is marked read after its call returns."""
+        s["ctx"]["fit"] = s["ctx"].get("most", 999)          # "most" and "calm" are set by the conductor, for a mission that needs a gentler way
         while True:
             self._check(s)
             part, n = [], 0
             for p in s["ctx"].get("passages", []):
                 if p.get("read"):
                     continue
-                t = f"[{p['id']}] {p['ref']}\n{p['text']}\n"
-                if part and n + len(t) > room:
+                t = f"[{p['id']}] {p['ref']}{self._kind(s, p['ref'])}\n{p['text']}\n"
+                if part and (n + len(t) > room or len(part) >= s["ctx"].get("fit", 999)):
                     break
                 part.append((p, t)); n += len(t)
             if not part:
                 return
-            yield "\n".join(t for _, t in part)
+            yield [t for _, t in part]
             for p, _ in part:
                 p["read"] = True
 
     def _show(self, s, room=14000) -> str:
         out, n = [], 0
         for p in s["ctx"].get("passages", []):
-            t = f"[{p['id']}] {p['ref']}\n{p['text']}\n"
+            t = f"[{p['id']}] {p['ref']}{self._kind(s, p['ref'])}\n{p['text']}\n"
             if n + len(t) > room:
                 break
             out.append(t); n += len(t)
@@ -673,8 +830,14 @@ class Flows:
             c["hit"] = len(hit)
             self._tell(s, b, "out", f"\"{q}\" returned {len(rs)} passages, {len(hit)} from this source.")
             return
+        owed = self._owed(s)[:6]
+        if owed:                                             # a kind of record or a version nobody opened, and the guesses worth a look. The lead cannot forget them
+            c["queries"] = (c.get("queries") or []) + owed; c["asked"] = (c.get("asked") or []) + owed
+            c.pop("dry", None)
+            self._tell(s, b, "out", f"{len(owed)} searches for what should exist and was not opened yet.")
+        tab = self._papers(s, b) + self._tables(s, b)
         if c.get("dry"):
-            return self._tell(s, b, "out", "Nothing new to search for.")
+            return self._tell(s, b, "out", "Nothing new to search for in the pages.") if tab else self._tell(s, b, "out", "Nothing new to search for.")
         where = (s["params"].get("brief") or {}).get("where")
         qs = c.get("queries") or [s["params"]["ask"], *([f"{where}: {s['params']['ask']}"[:480]] if where else [])]
         n = self._passages(s, b, qs)
@@ -693,6 +856,7 @@ class Flows:
     def s_expert(self, s, b):
         c = s["ctx"]
         fix = c.get("objections") or []
+        self._aware(s)
         c["answer"] = self._ask_text(s, b, "specialist",
             "You answer DoD financial management questions from the passages given. Use only what they say. Put the passage id in square brackets, "
             "like [P2], after every statement. If the passages do not answer it, say so plainly. Plain sentences, 250 words at most.",
@@ -724,10 +888,10 @@ class Flows:
             by.setdefault(f["ref"], []).append(f)
         part, n = [], 0
         def ask():
-            r = self._ask_json(s, b, role, 'You check facts against the passage they were taken from. Reply with JSON only: {"disputed": [{"id": "F1", "why": "..."}]}. List a fact only when its passage contradicts it or does not say it. The quote shows where to look; the rest of the passage counts too.', "\n\n".join(part))
+          for r in self._ask_parts(s, b, role, 'You check facts against the passage they were taken from. Reply with JSON only: {"disputed": [{"id": "F1", "why": "..."}]}. List a fact only when its passage contradicts it or does not say it. The quote shows where to look; the rest of the passage counts too.', "", part, "\n\n"):
             bad.update({str(x.get("id")): str(x.get("why", ""))[:200] for x in (r.get("disputed") if isinstance(r, dict) else r) or [] if isinstance(x, dict)})
         for ref, fs in by.items():
-            t = f"Passage {ref}:\n{text.get(ref) or '(not loaded in this run, use the quote)'}\n\n" + "\n".join(f"{f['id']}: {f['fact']}\n   quote: \"{f['quote']}\"" for f in fs)
+            t = f"Passage {ref}{self._kind(s, ref)}:\n{text.get(ref) or '(not loaded in this run, use the quote)'}\n\n" + "\n".join(f"{f['id']}: {f['fact']}\n   quote: \"{f['quote']}\"" for f in fs)
             if part and n + len(t) > 16000:
                 ask(); part, n = [], 0
             part.append(t); n += len(t)
@@ -833,7 +997,7 @@ class Flows:
         led = "\n".join(f"- {f['fact']}" for f in [f for f in c.get("ledger") or [] if f.get("by") != "table"][-40:]) or "none yet"
         old = c.setdefault("asked", [])
         r = self._ask_json(s, b, "specialist", 'You lead a search for evidence in a DoD financial library. Plan the next searches. Use the exact names, line items, appropriations and fiscal years a document would print. Never repeat a search. Reply with JSON only: {"queries": ["...", "..."], "why": "one sentence"}. Four queries at most.',
-                           f"Mission: {self.mission_text(s)}\n\nRound {s['round']} of {s['rounds']}.\nFacts so far:\n{led}\n\nSearches already made:\n" + ("\n".join(f"- {q}" for q in old) or "none")
+                           f"Mission: {self.mission_text(s)}{self._knows(s, 'lead')}\n\nRound {s['round']} of {s['rounds']}.\nFacts so far:\n{led}\n\nSearches already made:\n" + ("\n".join(f"- {q}" for q in old) or "none")
                            + (f"\n\nThe owner says: {c['direction']}" if c.get("direction") else ""))
         qs = [str(q).strip()[:300] for q in (r.get("queries") if isinstance(r, dict) else r) or [] if len(str(q).strip()) >= 3]
         c["queries"] = [q for q in dict.fromkeys(qs) if _norm(q) not in {_norm(o) for o in old}][:4] or ([s["params"]["ask"] or s["title"]] if not old else [])
@@ -859,9 +1023,10 @@ class Flows:
             self._tell(s, b, "out", f"{len(got)} values read by plain code from {len(tab)} table cards. Their sheets add up, so no model reads them.")
         for fresh in self._batches(s, 16000):
             calls += 1
-            r = self._ask_json(s, b, "worker", 'You read passages and pull out the facts that serve the mission. Every fact needs a quote copied exactly from one passage, with no "..." and no joining of sentences. One fact holds one amount: make two facts of a sentence with two. Name in every fact the budget year, law or date it comes from. Reply with JSON only: {"facts": [{"passage": "P1", "fact": "one plain sentence", "subject": "what it measures", "period": "fiscal year or date", "value": "the number with its unit, or empty", "quote": "..."}]}. An empty list is a good answer when nothing fits.',
-                               f"Mission: {self.mission_text(s)}\n\nPassages:\n{fresh}")
-            c["found"] += [f for f in (r.get("facts") if isinstance(r, dict) else r) or [] if isinstance(f, dict)][:40]
+            for r in self._ask_parts(s, b, "worker", 'You read passages and pull out the facts that serve the mission. Behind each passage stands what kind of record it is: say in the fact whether an amount was requested, enacted, obligated or estimated, for which version and service, and in which dollars, when the passage tells it. Every fact needs a quote copied exactly from one passage, with no "..." and no joining of sentences. One fact holds one amount: make two facts of a sentence with two. Name in every fact the budget year, law or date it comes from. Reply with JSON only: {"facts": [{"passage": "P1", "fact": "one plain sentence", "subject": "what it measures", "period": "fiscal year or date", "value": "the number with its unit, or empty", "quote": "..."}]}. An empty list is a good answer when nothing fits.',
+                                     f"Mission: {self.mission_text(s)}{self._knows(s, 'worker')}\n\nPassages:\n", fresh):
+                got = [f for f in (r.get("facts") if isinstance(r, dict) else r) or [] if isinstance(f, dict)][:40]
+                c["found"] += got
         self._tell(s, b, "out", f"{len(c['found'])} facts proposed from {calls} readings. Every passage found so far has been read." if calls else "No new passages to read this round.")
 
     def s_reconcile(self, s, b):
@@ -892,10 +1057,19 @@ class Flows:
         new -= sum(f["round"] == s["round"] for f in gone)
         c["breaks"], c["history"] = t["breaks"], t["history"]
         c["found"] = []
+        a = self._aware(s)
+        if a:
+            got = self.atlas.absorb(a, c["passages"])
+            for f in led:
+                if "rec" not in f and f.get("round"):
+                    self.atlas.place(a, f, text.get(next((p["id"] for p in c["passages"] if p["ref"] == f["ref"]), "")))
+            if got["terms"] or got["keys"]:
+                self._tell(s, b, "out", f"Learned about the field: {got['terms']} short forms and {got['keys']} keys, each with its page." + (f" {len(a['surprises'])} facts do not fit the picture." if a["surprises"] else ""))
         s["score"] = {"facts": len(led), "new": new, "dropped": dropped, "breaks": len(c["breaks"])}
         self._tell(s, b, "out", f"{new} new facts, {dropped} dropped for a bad quote. {t['placed']} of {len(led) + len(gone)} name a measure and a source, so they can be compared: {t['agree']} say the same as another source, {len(c['breaks'])} disagree.", score=s["score"])
         todo = self.still_listed(s)
-        if (c.pop("dry", False) or not new) and not todo:
+        owed = len(self._owed(s))
+        if (c.pop("dry", False) or not new) and not todo and not owed:
             self._tell(s, b, "note", "This round found nothing new, so the loop ends.")
         elif s["round"] < s["rounds"]:
             return "lead", "breaks", f"Round {s['round']} added {new} facts. The lead looks again."
@@ -919,17 +1093,31 @@ class Flows:
                 L += ["", "## Still unsupported", ""] + [f"- {o}" for o in c["objections"]]
         elif s["mission"] == "solve":
             led = [f for f in c.get("ledger") or [] if f.get("round")]
-            L += ["## New facts", "", "| Id | Fact | Value | Period | Source | Check |", "|---|---|---|---|---|---|"]
-            L += [f"| {f['id']} | {f['fact']} | {f['value']} | {f['period']} | {f['ref']} | {'ok' if f['ok'] else 'disputed: ' + f.get('why', '')} |".replace("\n", " ") for f in led]
+            L += ["## New facts", "", "| Id | Fact | Value | Period | What it is | Source | Check |", "|---|---|---|---|---|---|---|"]
+            L += [f"| {f['id']} | {f['fact']} | {f['value']} | {f['period']} | {', '.join(str(f[k]) for k in ('stage', 'part', 'who', 'dollars') if f.get(k))} | {f['ref']} | {'ok' if f['ok'] else 'disputed: ' + f.get('why', '')} |".replace("\n", " ") for f in led]
             if c.get("breaks"):
                 L += ["", "## Values that disagree", ""] + [f"- {x['subject']} {x['period']}: " + "; ".join(f"{v} ({', '.join(i)})" for v, i in x["values"].items()) for x in c["breaks"]]
             if c.get("history"):
                 L += ["", "## The same measure over time", ""] + [f"- {x['what']}: " + ", then ".join(f"${v:,.3f} million ({t})" for t, v in x["steps"]) for x in c["history"]]
+            asked, tb = (c.get("papers") or {}).get("asked") or {}, c.get("tables") or {}
+            ys = sorted({int(y) for y in [*asked, *(tb.get("signed") or {}), *(tb.get("ledger") or {})]})
+            if ys:                                           # one line a year: asked for, signed, in the ledger
+                m = lambda v: f"${v / 1e6:,.1f} million" if v else "none found"; g = lambda d, y: d.get(str(y), d.get(y))
+                L += ["", "## From budget to contract to ledger", "", "| FY | Procurement in the budget | Development in the budget | Signed contracts that carry the program | The same contracts in File C |", "|---|---|---|---|---|"]
+                L += [f"| FY{y} | {m((g(asked, y) or {}).get('p1'))} | {m((g(asked, y) or {}).get('r1'))} | {m(g(tb.get('signed') or {}, y))} | {m(g(tb.get('ledger') or {}, y))} |" for y in ys]
+                L += ["", "The columns do not have to be equal. Money of one year is signed over several years, contracts also carry operation money and money of other countries, and File C leaves out most large contracts. " + (c.get("papers") or {}).get("proof", "")]
+            if tb.get("sf_tie"):
+                L += ["", "## SF 133 against File A", "", f"{tb['sf_tie']['agree']} of {tb['sf_tie']['compared']} account years agree within 1 percent."] + [f"- {y}" for y in tb["sf_tie"]["open"]]
+            for x in (c.get("tables") or {}).get("tie") or []:
+                L += ["", "## Contract file against ledger", "", f"{x['agree']} of {x['compared']} contracts agree within 1 percent in every year both files have. {x.get('share', '')} {c['tables'].get('proof', '')}"] + ([""] + [f"- {y}" for y in x["open"]] if x["open"] else [])
             if c.get("holes"):
                 L += ["", "## Not in the library", ""] + [f"- {x}" for x in c["holes"]]
             L += ["", "## Searches made", ""] + [f"- {q}" for q in c.get("asked") or []]
         else:
             L += [f"- {e['block']}: {e['text']}" for e in s["events"] if e["kind"] == "out"]
+        if c.get("aware") and s["mission"] in ("solve", "teach"):
+            L += self.atlas.report(c["aware"])
+            self.atlas.close(c["aware"])
         text = "\n".join(L) + "\n"
         (self.root / f"{s['id']}.md").write_text(text, encoding="utf-8")
         s["result"] = text[:40000]

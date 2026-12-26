@@ -34,7 +34,10 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kh_atlas  # noqa: E402
+import kh_conductor  # noqa: E402
 import kh_flows  # noqa: E402
+import kh_risk  # noqa: E402
 import kh_lab  # noqa: E402
 import kh_fact  # noqa: E402
 import kh_guide  # noqa: E402
@@ -594,11 +597,29 @@ def search(body: dict) -> dict:
     return out
 
 
-def model(role: str, messages: list, quick=False) -> dict:
+def risk_ticket(where: str, why: str, note: str) -> str:
+    """A risk whose plan needs a change of code goes to the coach's desk, with what the check saw."""
+    tid = "r" + time.strftime("%Y%m%d-%H%M%S-") + os.urandom(2).hex()
+    FLOWS._put(f"coach/{tid}.json", {"id": tid, "at": time.strftime("%Y-%m-%d %H:%M"), "status": "open", "flow": "", "mission": "risk", "ask": f"Remove a risk: {where}", "note": note[:1500], "stopped_at": where, "why": why[:600],
+                                     "events": [], "signals": [], "rules_in_force": [], "rules_that_failed": [], "reply": None})
+    return tid
+
+
+def tables(body: dict, *how, tool="kh_tables.py") -> dict:
+    """The big tables, read only. The agent's python has the engine that reads them (kh_tables.py)."""
+    try:
+        r = subprocess.run([PY, str(Path(__file__).resolve().parent / tool), *how], input=json.dumps(body), cwd=AGENT, capture_output=True, text=True, timeout=600, env={**os.environ, "KH_AI_DATA": str(AI)})
+    except subprocess.TimeoutExpired:
+        return {"error": "the tables gave no answer in ten minutes"}
+    x = r.stdout.rsplit("@@KH@@", 1)
+    return json.loads(x[1]) if len(x) == 2 else {"error": (r.stderr or r.stdout)[-400:] or "no reply"}
+
+
+def model(role: str, messages: list, quick=False, effort=None) -> dict:
     """One model call by role, through the harness (kh_model.py), with the harness's own memory rule."""
     helper = Path(__file__).resolve().parent / "kh_model.py"
     try:
-        r = subprocess.run([PY, str(helper), role, *(["quick"] if quick else [])], cwd=HARNESS, input=json.dumps(messages), capture_output=True, text=True, timeout=1000,
+        r = subprocess.run([PY, str(helper), role, *(["quick"] if quick else [effort] if effort else [])], cwd=HARNESS, input=json.dumps(messages), capture_output=True, text=True, timeout=1000,
                            env={**os.environ, "KH_HARNESS": str(HARNESS)})
         return json.loads(next(l for l in reversed(r.stdout.splitlines()) if l.startswith("@@KH@@"))[6:])
     except subprocess.TimeoutExpired:
@@ -608,6 +629,7 @@ def model(role: str, messages: list, quick=False) -> dict:
 
 
 FLOWS: "kh_lab.Lab" = None  # type: ignore[assignment]
+CONDUCTOR = None
 
 
 def health() -> dict:
@@ -631,7 +653,7 @@ PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists
 
 def desk() -> dict:
     """The owner's part: what waits for a person, the goals, the limits and the answer key."""
-    return kh_owner.desk(FLOWS, PY)
+    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
 
 
 def told(kind: str, b: dict) -> None:
@@ -750,6 +772,10 @@ def _act(kind: str, b: dict):
         f = WORK / run / "state.json"
         f.write_text(json.dumps({**json.loads(f.read_text()), "status": "replaced", "replaced_by": v["id"]}))
         return {"id": v["id"], "status": v["status"]}
+    if kind == "owner" and b.get("op") == "watch":
+        if not CONDUCTOR:
+            raise Bad("the conductor does not run")
+        return CONDUCTOR.switch(b.get("on") is True)
     if kind == "owner":
         try:
             return kh_owner.act(b, PY)
@@ -875,6 +901,9 @@ def load_flows() -> None:
                            start_job, job_view, cancel_job, search, model, sources, inventory,
                        home=LAB, builtin=Path(__file__).resolve().parent / "solutions.json", base_model=_base_model())
     FLOWS.names_fn = library_names
+    FLOWS.tables_fn = tables
+    FLOWS.raw_fn = lambda b: tables(b, tool="kh_raw.py")
+    FLOWS.atlas = kh_atlas.Atlas(LAB)                      # what the framework knows about its field, and what it knows it does not know
 
 
 class H(BaseHTTPRequestHandler):
@@ -986,6 +1015,11 @@ if __name__ == "__main__":
         sys.exit("KH_BRIDGE_TOKEN missing or shorter than 24 characters")
     load_flows()
     AWAKE = stay_awake()
+    if os.environ.get("KH_CONDUCTOR") != "off":              # the orchestrator: sees what goes wrong, acts, checks, learns
+        CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
+        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"))
+        FLOWS.held_fn = RISKS.held
+        CONDUCTOR.start()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         FLOWS.closing = True

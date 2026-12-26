@@ -199,7 +199,7 @@ class Lab(Flows):
         r = self._ask_json(s, b, "worker", "You turn a request into a brief for an evidence search over a library of DoD financial documents: regulations, statutes, OMB and Treasury guidance, "
                            "budget justification books, acquisition reports, GAO, CRS and audit reports. The fleet that runs it can only search the library, copy exact quotes and compare values. "
                            "Reply with JSON only, with the same fields as this example:\n" + json.dumps(ex),
-                           f"Request: {s['params']['ask']}{kh_owner.brief_text(s['params'].get('brief'))}" + "".join(f"\n\nThe owner sent the last brief back: {n}" for n in c.get("notes") or []))
+                           f"Request: {s['params']['ask']}{kh_owner.brief_text(s['params'].get('brief'))}" + (("\n\n" + self.atlas.text(self.atlas.orient(s["params"]["ask"], (), self.names_fn() if self.names_fn else None))) if self.atlas else "") + "".join(f"\n\nThe owner sent the last brief back: {n}" for n in c.get("notes") or []))
         try:
             x = clean_solution({**(r if isinstance(r, dict) else {}), "id": None})
         except Bad as e:
@@ -245,11 +245,11 @@ class Lab(Flows):
         s["ctx"].setdefault("found", [])
         for fresh in self._batches(s, 14000):
             calls += 1
-            r = self._ask_json(s, b, "worker", 'You write study questions from passages. Each question must stand alone, name the law, form, account or program it asks about, and have one right answer in the passage. '
+            for r in self._ask_parts(s, b, "worker", 'You write study questions from passages. Each question must stand alone, name the law, form, account or program it asks about, and have one right answer in the passage. '
                            'Never write "the passage" or "the text". The key is the shortest part of the answer that proves it right: a number, a section, an account or a term, copied from the quote. '
                            'Reply with JSON only: {"rows": [{"passage": "P1", "question": "...", "answer": "one or two sentences", "quote": "copied exactly from the passage", "key": "..."}]}. Two rows per passage at most. Skip a passage that states no clear fact.',
-                           f"Topic: {s['params']['ask']}\n\nPassages:\n{fresh}")
-            s["ctx"]["found"] += [x for x in (r.get("rows") if isinstance(r, dict) else r) or [] if isinstance(x, dict)][:40]
+                           f"Topic: {s['params']['ask']}\n\nPassages:\n", fresh):
+                s["ctx"]["found"] += [x for x in (r.get("rows") if isinstance(r, dict) else r) or [] if isinstance(x, dict)][:40]
         self._tell(s, b, "out", f"{len(s['ctx']['found'])} questions proposed from {calls} readings." if calls else "No new passages to write from.")
         return None
 

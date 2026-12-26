@@ -41,6 +41,8 @@ def same(a: tuple, b: tuple) -> bool:
 
 def slot(f: dict) -> tuple | None:
     """(who, what, year, told by), or None when the fact holds no single amount."""
+    if str(f.get("ref", "")).startswith(("USAspending/", "SAM-gov/", "SF-133/")) or ".xlsx::" in str(f.get("ref", "")):
+        return None                                          # a sum over a table and a price on a page are two things: neither repeats nor contradicts the other
     t = f"{f.get('subject', '')} . {f.get('fact', '')}"
     am = amounts(f.get("value") or "") or amounts(f.get("fact", ""))
     if not am or any(not same(am[0], x) for x in am[1:]):
