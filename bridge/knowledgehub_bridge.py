@@ -36,6 +36,7 @@ from urllib.parse import parse_qs
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_atlas  # noqa: E402
 import kh_case  # noqa: E402
+import kh_self  # noqa: E402
 import kh_conductor  # noqa: E402
 import kh_flows  # noqa: E402
 import kh_risk  # noqa: E402
@@ -623,6 +624,31 @@ def patrol() -> dict:
     return {**r, "ok": not r.get("error")}
 
 
+def waiting_for_owner() -> tuple[dict, int]:
+    with FLOWS.cv:
+        ws = [s["params"].get("solution", "") for s in FLOWS.mem.values() if s["status"] == "waiting"]
+    return {i: ws.count(i) for i in ws if i}, len(ws)
+
+
+def pick_work(start=True) -> dict:
+    """The framework chooses its own next problem (kh_self.py) and starts it. Reading only: what it finds waits for the owner's yes, the next run goes on without it."""
+    S = kh_self.Self(LAB); sols = FLOWS.solutions(); w, n = waiting_for_owner(); led = {x["id"]: kh_case.kh_tie.tie(json.loads(json.dumps(FLOWS._get(f"ledgers/{x['id']}.json", []))))["breaks"][:3] for x in sols if x.get("breaks")}
+    names, hold = FLOWS.names_fn() if FLOWS.names_fn else [], []
+    for W in FLOWS.atlas.worlds.values() if FLOWS.atlas and names else []:
+        c = {}
+        for f in names:
+            k = FLOWS.atlas.kind(W, f)
+            if k:
+                c[k["id"]] = c.get(k["id"], 0) + 1
+        hold += [{"name": r["name"], "paths": r["paths"], "n": c.get(r["id"], 0)} for r in W["records"]]
+    if sum(r["at"] > time.time() - 86400 for r in S.s["runs"]) >= 4:      # four of its own runs a day: the engine and the learner need the models too
+        return {"do": "follow", "id": "", "why": "four runs of its own today are enough"}
+    x = S.choose(sols, w, n, make=lambda p: FLOWS._put(f"solutions/{p['id']}.json", kh_lab.clean_solution(p)), ledgers=led, holdings=hold)
+    if start and x["do"] == "solve":
+        FLOWS.start({"mission": "solve", "line": True, "auto": True, "rounds": 4, "params": {"solution": x["id"]}})
+    return x
+
+
 def patrols():
     """Every two hours while no mission runs. When all programs rest, twice a day: a new file or paper wakes them. logs/conductor/OFF stops this too."""
     rest = 0
@@ -633,10 +659,9 @@ def patrols():
                 busy = any(s["status"] in ("running", "queued") for s in FLOWS.mem.values())
             if busy or (AI / "logs/conductor/OFF").exists() or RISKS and RISKS.held("tables") or time.time() - TRACED["at"] < (43200 if rest else 7200):
                 continue
-            sols = FLOWS.solutions(); mine = {s["params"].get("solution") for s in FLOWS.mem.values() if s["status"] in ("waiting", "paused")}
-            sid = kh_case.turn(LAB / "case", sols, mine)     # a case that is not at its goal goes first. The rest of the time programs are followed through the files
-            if sid:
-                TRACED["at"] = time.time(); FLOWS.start({"mission": "solve", "line": True, "rounds": 4, "params": {"solution": sid}}); continue
+            x = pick_work()                                  # it knows its problems and chooses. What is left of the time goes to following programs through the files
+            if x["do"] == "solve":
+                TRACED["at"] = time.time(); continue
             rest = bool(patrol().get("rest"))
         except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
             TRACED["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
@@ -707,7 +732,7 @@ PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists
 
 def desk() -> dict:
     """The owner's part: what waits for a person, the goals, the limits and the answer key."""
-    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "chains": chains(), "cases": kh_case.view(LAB / "case"), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
+    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "chains": chains(), "cases": kh_case.view(LAB / "case"), "self": kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
 
 
 def told(kind: str, b: dict) -> None:
@@ -1074,7 +1099,7 @@ if __name__ == "__main__":
     AWAKE = stay_awake()
     if os.environ.get("KH_CONDUCTOR") != "off":              # the orchestrator: sees what goes wrong, acts, checks, learns
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
-        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol)
+        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]))
         FLOWS.held_fn = RISKS.held
         CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start()
 

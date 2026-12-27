@@ -282,7 +282,7 @@ class Conductor:
             s = self._flow(c)
             if not s or s["status"] not in ("failed", "interrupted"):
                 return "it is not stopped any more"
-            if sum(1 for o in self.flows.mem.values() if o["status"] in LIVE) >= 4:
+            if self.flows._open() >= 4:
                 return "later: four missions are open"
             if small:
                 s["ctx"].update(most=3, calm=1)

@@ -18,6 +18,7 @@ class World:
     def fm(self, role, m, effort=None): s = m[0]["content"]; return {"model": role, "seconds": 1, "text": '{"objections": []}' if "JSON" in s else "The F-35 cost was $900 million in 2025 [P1]."}
     def model(self, r, m): self.said.append(m); return self.m(r, m)
     def go(self, n=1, sec=61):
+        n = max(n, len(K.KNOWN) + 3) if n >= 12 else n        # every known risk gets its turn
         for _ in range(n):
             self.t += sec; self.R.step()
         return self

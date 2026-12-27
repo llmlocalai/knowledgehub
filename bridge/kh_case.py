@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """kh_case.py - a case: one goal that the machine keeps by itself, from run to run, until every reader's question is answered or it can say why not.
+Any problem can be a case. Who reads it and what they ask is a plan. For weapon cost the plan is a file (views-dod-fm.json). For every other problem the machine
+writes its own (draft, check_plan), and rewrites the questions that two runs could not answer.
 
-  goal      a cost position that holds, for everyone who has to decide with it: Congress, leaders, budget, CAPE, program office, accounting, audit
+  goal      a position that holds, for everyone who has to decide with it
   study     finds relations between tables that nobody told it about: a row that is the sum of two rows of other exhibits, a program's own share inside a class total.
             A relation counts only when it fits to the last printed digit in three columns or more, so chance does not make one
   answer    each reader's questions (views-dod-fm.json) are answered by plain code from facts with a source. A model may word an answer, it can not bring a number
@@ -23,6 +25,7 @@ LAB = Path(os.environ.get("KH_LAB", AI / "logs/hub-lab"))
 VIEWS = json.loads((Path(__file__).resolve().parent / "views-dod-fm.json").read_text(encoding="utf-8"))
 CELL = re.compile(r"-?\(?[\d,]*\d\.\d{1,3}\)?|-(?=\s|$)")
 HEAD = re.compile(r"Prior\s*Years?|FY ?\d{4}|To\s*Complete|Total", re.I)
+DO = {"words": "facts that speak of it, from two documents or more", "latest": "the newest amount", "growth": "how an amount moved over the years", "headroom": "a limit against an estimate: give two sets of words, the limit first", "each": "every fact of two kinds side by side"}
 money = lambda v: f"${v:,.3f} million".replace(".000 million", ".0 million")
 
 
@@ -160,11 +163,58 @@ def when(f) -> int:
     return int(pb[1]) if pb else max([int(x) for x in re.findall(r"\b(20[0-4]\d)\b", t)] or [0])
 
 
+# ---- the plan: who reads it, what they ask, which words answer it
+def check_plan(p) -> dict:
+    """A plan of a model is data. Code makes the patterns from plain words, and refuses a plan that asks nobody, asks the same twice, or leaves no room to be wrong."""
+    if not isinstance(p, dict):
+        raise ValueError("the plan is not one record")
+    sl = lambda t: re.sub(r"[^a-z0-9]+", "-", str(t).lower()).strip("-")[:30]; txt = lambda t, n: " ".join(str(t or "").split())[:n]
+    roles = [{"id": sl(r.get("name")), "name": txt(r.get("name"), 60), "decides": txt(r.get("decides"), 140)} for r in p.get("readers") or [] if isinstance(r, dict) and r.get("name") and r.get("decides")][:7]; ids = {r["id"] for r in roles}
+    Q, qs, seen = {}, [], set()
+    for q in p.get("questions") or []:
+        ask = txt((q or {}).get("ask"), 160) if isinstance(q, dict) else ""; do = str((q or {}).get("do", "words")) if ask else ""; who = [sl(w) for w in (q.get("for") or [])] if ask else []; who = [w for w in who if w in ids]
+        sets = [w if isinstance(w, list) else [w] for w in (q.get("words") if isinstance(q.get("words"), list) and any(isinstance(w, list) for w in q.get("words")) else [q.get("words")])] if ask else []
+        sets = [[txt(w, 40).lower() for w in s if isinstance(w, str) and len(w.strip()) > 2 and re.search(r"[a-z]{3}", w, re.I)][:8] for s in sets if s]; sets = [s for s in sets if s]
+        if not ask or do not in DO or not who or not sets or do in ("headroom", "each") and len(sets) < 2 or sl(ask) in seen:
+            continue
+        seen.add(sl(ask)); i = f"q{len(qs) + 1}"; of = []
+        for j, s in enumerate(sets[:2]):
+            Q[f"{i}{'ab'[j]}"] = "|".join(re.escape(w).replace(r"\ ", r"[\s-]+") for w in s); of.append(f"{i}{'ab'[j]}")
+        qs.append({"id": i, "for": who, "ask": ask, "do": do, "of": of, "find": txt(q.get("find"), 160) or f"{{s}} {' '.join(sets[0][:4])}", "words": sets[:2]})
+    asked = {w for q in qs for w in q["for"]}; roles = [r for r in roles if r["id"] in asked]
+    if len(roles) < 2 or len(qs) < 4:
+        raise ValueError(f"the plan has {len(roles)} readers and {len(qs)} usable questions. Two and four are the least")
+    return {"own": True, "quantities": Q, "roles": roles, "questions": qs[:14] + [{"id": "doubt", "for": [r["id"] for r in roles][:2], "ask": "Which numbers should not be used before they are confirmed?", "do": "doubts", "of": [], "find": ""}]}
+
+
+def draft(sol) -> tuple[str, str]:
+    """What a model is asked when a new problem has no plan yet."""
+    return ("You plan how to know that a problem is solved, before any work is done. Name the people who will decide with the result, three to six different ones, and what each decides. Then six to twelve questions they need answered. "
+            "At least one question looks for evidence against the expected answer, and one asks what somebody outside says. For each question give plain words that a sentence with the answer would contain, two to eight, common words of that field, never the name of the subject. "
+            "Kinds of question: " + "; ".join(f"{k}: {v}" for k, v in DO.items()) + '. Reply with JSON only: {"readers": [{"name": "...", "decides": "..."}], "questions": [{"ask": "...", "for": ["reader name"], "do": "words", "words": ["..."], "find": "search words"}]}',
+            f"Problem: {sol['name']}\nGoal: {sol['goal']}\nNames: {', '.join(sol.get('entities') or [])}\nFacts to find: {', '.join(sol.get('measures') or [])}\nDocuments: {', '.join(sol.get('sources') or [])}")
+
+
+def plan_of(home, sol) -> dict | None:
+    f = Path(home) / "plans" / f"{re.sub(r'[^a-z0-9-]', '', sol['id'])}.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return VIEWS if re.search(r"weapon.*cost|cost.*weapon", f"{sol.get('family', '')} {sol['id']}", re.I) else None
+
+
+def keep_plan(home, sid, p):
+    f = Path(home) / "plans" / f"{re.sub(r'[^a-z0-9-]', '', sid)}.json"; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(p, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
 class Case:
-    def __init__(self, home, sid, names, goal=""):
+    def __init__(self, home, sid, names, goal="", plan=None):
+        self.V = plan or plan_of(home, {"id": sid}) or VIEWS
         self.f = Path(home) / f"{re.sub(r'[^a-z0-9-]', '', sid)}.json"; self.names, self.sid, self.P = [n for n in names if n], sid, rx_of(names)
         try:
             self.s = json.loads(self.f.read_text(encoding="utf-8"))
+            if self.s["names"]:
+                self.names, self.P = self.s["names"], rx_of(self.s["names"])
         except (OSError, ValueError):
             self.s = {"id": sid, "names": self.names, "goal": goal, "facts": [], "study": {"finds": [], "doubts": []}, "runs": [], "asked": [], "wonder": [], "dry": 0}
 
@@ -175,15 +225,18 @@ class Case:
         have = {(f["fact"], f["ref"]) for f in self.s["facts"]}
         for f in facts:
             if f.get("ok", True) and (f["fact"], f["ref"]) not in have:
-                have.add((f["fact"], f["ref"])); self.s["facts"].append({k: f.get(k, "") for k in ("fact", "subject", "period", "value", "ref", "by")})
+                have.add((f["fact"], f["ref"])); self.s["facts"].append({k: f.get(k, "") for k in ("fact", "subject", "period", "value", "ref", "by")} | {"quote": str(f.get("quote") or "")[:300]})
         self.s["facts"] = self.s["facts"][-600:]
         if study and not study.get("error"):
             for k in ("finds", "doubts"):
                 self.s["study"][k] = study.get(k) or self.s["study"].get(k) or []
 
+    def drop(self, facts):
+        no = {(f["fact"], f["ref"]) for f in facts}; self.s["facts"] = [f for f in self.s["facts"] if (f["fact"], f["ref"]) not in no]
+
     def get(self, q, need_name=True) -> list[dict]:
         """Facts that carry a quantity for this program, the newest first. A fact about a neighbour is not one."""
-        rx, out = re.compile(VIEWS["quantities"][q], re.I), []
+        rx, out = re.compile(self.V["quantities"][q], re.I), []; need_name = need_name and not self.V.get("own")      # an answer about a rule or an audit need not repeat the name
         for f in self.s["facts"]:
             t = f"{f['subject']}. {f['fact']}"
             if rx.search(t) and (self.P.search(t) or not need_name):
@@ -250,7 +303,7 @@ class Case:
         elif do == "words":
             for x in g[q["of"][0]][:4]:
                 say(x["fact"], x)
-            why = "" if L else "nothing was found yet"
+            why = "nothing was found yet" if not L else "only one document says it" if self.V.get("own") and len({f["ref"].split("::")[0] for f in g[q["of"][0]]}) < 2 else ""
         elif do == "traced":
             t = self.traced()
             if t.get("year"):
@@ -261,11 +314,15 @@ class Case:
         elif do == "doubts":
             for d in self.s["study"]["doubts"][:6]:
                 say(d["text"], {"ref": d["refs"][0]})
-            one = [f for k in ("limit", "total") for f in self.get(k)[:1] if f["usd"] and not any(o["ref"].split("::")[0] != f["ref"].split("::")[0] and o["usd"] and abs(o["usd"] - f["usd"]) < .6 for o in self.get(k))]
+            one = [f for k in [k for k in ("limit", "total") if k in self.V["quantities"]] or [k for x in self.V["questions"] if x["do"] in ("latest", "headroom") for k in x["of"]] for f in self.get(k)[:1] if f["usd"] and not any(o["ref"].split("::")[0] != f["ref"].split("::")[0] and o["usd"] and abs(o["usd"] - f["usd"]) < .6 for o in self.get(k))]
             for f in one:
                 say(f"Only one source carries this: {f['fact']}", f)
             L or say("Nothing found so far that forbids the use of these numbers. That is not a proof that they are right.")
         return {"id": q["id"], "ask": q["ask"], "for": q["for"], "state": "answered" if L and not why else "partly" if L else "open", "lines": L, "refs": list(dict.fromkeys(refs))[:8], "why": why}
+
+    def stuck(self) -> list[dict]:
+        """Questions that two runs could not answer. The words may be wrong, not the world."""
+        return [q for q in self.V["questions"] if self.V.get("own") and q["of"] and self.s.get("blank", {}).get(q["id"], 0) >= 2]
 
     def traced(self) -> dict:
         try:
@@ -275,10 +332,10 @@ class Case:
 
     def round(self, facts=(), study=None, run="", go=True) -> dict:
         """One look at the whole: what is answered now, what moved since the last look, what to do next."""
-        self.learn(facts, study); A = [self.answer(q) for q in VIEWS["questions"]]; Q = {q["id"]: q for q in VIEWS["questions"]}; was = {a["id"]: a for a in self.s.get("answers") or []}
+        self.learn(facts, study); A = [self.answer(q) for q in self.V["questions"]]; Q = {q["id"]: q for q in self.V["questions"]}; was = {a["id"]: a for a in self.s.get("answers") or []}
         rank = {"open": 0, "partly": 1, "answered": 2}; better = [a["id"] for a in A if rank[a["state"]] > rank[(was.get(a["id"]) or {"state": "open"})["state"]]]; moved = [a["id"] for a in A if a["id"] in was and a["state"] == was[a["id"]]["state"] and a["lines"] != was[a["id"]]["lines"]]
         need = sorted((a for a in A if a["state"] != "answered" and Q[a["id"]]["find"]), key=lambda a: (-len(a["for"]) * (2 if a["state"] == "open" else 1)))
-        ask = [Q[a["id"]]["find"].format(s=self.names[0]) for a in need] + [w["find"] for w in self.s["wonder"] if not w.get("hit")] + [f"{self.names[0]} {money(d['value'])} notification to Congress letter" for d in self.s["study"]["doubts"][:2]]
+        ask = [Q[a["id"]]["find"].replace("{s}", self.names[0]) for a in need] + [w["find"] for w in self.s["wonder"] if not w.get("hit")] + [f"{self.names[0]} {money(d['value'])} notification to Congress letter" for d in self.s["study"]["doubts"][:2]]
         new = [a for a in dict.fromkeys(ask) if a not in self.s["asked"]][:4 if go else 0]; self.s["asked"] = (self.s["asked"] + new)[-200:]
         self.s.update(answers=A, at=time.time(), share=round(sum(rank[a["state"]] for a in A) / (2 * len(A)), 3), better=better, moved=moved)
         if run and (not self.s["runs"] or self.s["runs"][-1]["run"] != run):
@@ -291,14 +348,17 @@ class Case:
     def finish(self):
         """After a run: did it bring the goal nearer? Two that did not, and the case rests until something changes."""
         r = (self.s["runs"] or [{"from": 0, "to": 0}])[-1]; self.s["dry"] = 0 if r["to"] > r["from"] else self.s["dry"] + 1
+        b = self.s.setdefault("blank", {})
+        for a in self.s.get("answers") or []:
+            b[a["id"]] = b.get(a["id"], 0) + 1 if a["state"] == "open" else 0
         if self.s["dry"]:                                     # the old questions may be asked again in another run: the library grew
             self.s["asked"] = []
-        self.keep()
+        self.s["closed_at"] = time.time(); self.keep()
 
     def report(self, words=None) -> str:
         """For each reader: first what it means to that reader, then the lines it rests on."""
         A, out = {a["id"]: a for a in self.s.get("answers") or []}, []
-        for r in VIEWS["roles"]:
+        for r in self.V["roles"]:
             mine = [a for a in A.values() if r["id"] in a["for"]]; out += ["", f"### {r['name']}: {r['decides']}", ""]
             if (words or {}).get(r["id"]):
                 out += [words[r["id"]], ""]
@@ -328,22 +388,10 @@ def cases(home) -> list[dict]:
     return out
 
 
-def turn(home, sols, busy=(), now=None) -> str:
-    """Which case to work on next, with nobody asking. One run a day for each, the one furthest from its goal first. A case that made no step twice rests for a week."""
-    now, have = now or time.time(), {c["id"]: c for c in cases(home)}; best = []
-    for s in sols:
-        c = have.get(s["id"])
-        if s["id"] in busy or not re.search(r"cost", s.get("family", "") + s["name"], re.I) or not c or not c["runs"]:
-            continue                                          # the first run is the owner's word. After that it goes on by itself
-        rest = 7 * 86400 if c.get("dry", 0) >= 2 else 20 * 3600
-        if c.get("share", 0) < 1 and now - c["runs"][-1]["at"] > rest:
-            best.append((c.get("share", 0), s["id"]))
-    return min(best)[1] if best else ""
-
-
 def view(home) -> list[dict]:
+    plan = lambda c: plan_of(home, {"id": c["id"]}) or VIEWS
     return [{"id": c["id"], "name": c["names"][0] if c["names"] else c["id"], "share": c.get("share", 0), "runs": len(c["runs"]), "dry": c.get("dry", 0), "at": c.get("at"), "doubts": [d["text"] for d in c["study"]["doubts"]][:4], "finds": [{"value": f["value"], "row": f["row"], "n": f["n"]} for f in c["study"]["finds"]][:4],
-             "roles": [{"name": r["name"], "decides": r["decides"], "answers": [{k: a[k] for k in ("ask", "state", "lines", "why")} for a in c.get("answers") or [] if r["id"] in a["for"]]} for r in VIEWS["roles"]]} for c in cases(home)[:12]]
+             "own": bool(plan(c).get("own")), "roles": [{"name": r["name"], "decides": r["decides"], "answers": [{k: a[k] for k in ("ask", "state", "lines", "why")} for a in c.get("answers") or [] if r["id"] in a["for"]]} for r in plan(c)["roles"]]} for c in cases(home)[:12]]
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ from __future__ import annotations
 import json, os, re, threading, time, uuid
 from pathlib import Path
 
-import kh_case, kh_key, kh_owner, kh_tie
+import kh_case, kh_key, kh_owner, kh_self, kh_tie
 
 ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
 RUN = re.compile(r"\d{8}-\d{6}-[a-z0-9-]{1,80}")
@@ -209,7 +209,7 @@ class Flows:
             line = bool(body.get("line"))                    # part of a list: it takes its turn, so the open-mission limit does not refuse it
             if line and sum(1 for s in self.mem.values() if s["status"] == "queued") >= 20:
                 raise Bad("twenty missions wait in line already")
-            if not line and sum(1 for s in self.mem.values() if s["status"] in LIVE) >= 4:
+            if not line and self._open() >= 4:
                 raise Bad("four missions are open already. Finish or stop one first")
             fid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
             s = {"id": fid, "mission": m, "title": (params.get("title") or ask)[:120], "ask": ask, "params": params, "plan": plan, "i": 0,
@@ -217,7 +217,7 @@ class Flows:
                  "started": time.time(), "finished": None, "why": "", "result": None, "ctx": {}}
             self.mem[fid] = s
             if line:
-                s.update(line=True, status="queued")
+                s.update(line=True, status="queued", auto=bool(body.get("auto")))
             self._event(s, s["at"], "start", "Waiting in line." if line else "Mission started.")
             self._save(s)
         self._next() if line else self._go(fid)
@@ -278,10 +278,14 @@ class Flows:
             self._save(s)
         return {"id": s["id"], "status": "right" if good else "wrong"}
 
+    def _open(self) -> int:
+        """Missions that count against the limit of four. Work that the framework started by itself and that only waits for a person holds nobody up."""
+        return sum(1 for s in self.mem.values() if s["status"] in LIVE and not (s.get("auto") and s["mission"] == "solve" and s["status"] == "waiting"))
+
     def _next(self) -> None:
         """Start the next mission of the list: one at a time, and none while four missions are open."""
         with self.cv:
-            if any(s.get("line") and s["status"] in ("running", "paused") for s in self.mem.values()) or sum(1 for s in self.mem.values() if s["status"] in LIVE) >= 4:
+            if any(s.get("line") and s["status"] in ("running", "paused") for s in self.mem.values()) or self._open() >= 4:
                 return
             s = min((s for s in self.mem.values() if s["status"] == "queued"), key=lambda s: (s["started"], s["id"]), default=None)
             if not s:
@@ -369,7 +373,7 @@ class Flows:
                 self._event(s, s["at"], "done", "Mission finished.")
                 self._save(s)
         except Halt:
-            self._end(s, "stopped", "Stopped by you.")
+            self._end(s, "stopped", s["why"] or "Stopped by you.")
         except Fail as e:
             self._end(s, "failed", str(e))
         except Exception as e:  # noqa: BLE001
@@ -558,14 +562,18 @@ class Flows:
     def _case(self, s, b) -> None:
         """The goal behind the mission: a position every reader can decide with (kh_case.py). It is kept from run to run. What is still open becomes the next searches."""
         c, a = s["ctx"], self._aware(s); sol = s["params"].get("solution")
-        if s["mission"] != "solve" or not sol or not a or not a["names"] or not re.search(r"cost", str((s["params"].get("brief") or {}).get("family", "")) + sol, re.I):
+        br = c.get("brief") or {}; names = (a or {}).get("names") or br.get("entities") or [br.get("name", "")]; home = getattr(self, "home", None)
+        if s["mission"] != "solve" or not sol or not home or not names[0]:
             return
         try:
-            K = kh_case.Case(self.home / "case", sol, a["names"], (c.get("brief") or {}).get("goal", "")); st = None
+            plan = self._plan(s, b, {**br, "id": sol})
+            if not plan:
+                return
+            K = kh_case.Case(home / "case", sol, names, br.get("goal", ""), plan); st = None
             if self.study_fn and not c.get("studied"):
                 c["studied"] = True
                 try:
-                    st = self.study_fn({"names": a["names"]})
+                    st = self.study_fn({"names": names})
                     if st.get("error"):
                         raise RuntimeError(st["error"])
                     self._tell(s, b, "out", f"{len(st['finds'])} relations between tables found by arithmetic in {len(st['books'])} books, {len(st['doubts'])} numbers in doubt.")
@@ -580,20 +588,58 @@ class Flows:
         c["leads"] = r["asks"] + (c.get("leads") or [])
         self._tell(s, b, "out", r["text"] + (f" Next: {'; '.join(r['asks'])[:240]}" if r["asks"] else ""))
 
+    def _plan(self, s, b, sol) -> dict | None:
+        """Who will read it and what they ask. Written once for a new problem. Questions that two runs could not answer get other words, once each run."""
+        c, home = s["ctx"], self.home / "case"; p = kh_case.plan_of(home, sol)
+        if c.get("planned"):
+            return p
+        c["planned"] = True
+        try:
+            if not p:
+                sys_, user = kh_case.draft(sol)
+                for go in range(2):                          # a plan that code refuses goes back once, with the reason
+                    try:
+                        p = kh_case.check_plan(self._ask_json(s, b, "worker", sys_, user)); break
+                    except ValueError as e:
+                        user += f"\n\nYour last plan was refused: {e}"
+                if not p:
+                    self._tell(s, b, "note", "No usable plan for this problem yet. The next run tries again."); return None
+                kh_case.keep_plan(home, sol["id"], p); self._tell(s, b, "out", f"A plan for this problem: {len(p['roles'])} readers ({', '.join(r['name'] for r in p['roles'])}) and {len(p['questions'])} questions. It is done when they are answered.")
+                return p
+            K = kh_case.Case(home, sol["id"], sol.get("entities") or [sol.get("name", "")], plan=p); old = K.stuck()[:3]
+            if old:
+                r = self._ask_json(s, b, "worker", "These questions got no answer in two runs. Perhaps the words are wrong. Give other words that a sentence with the answer would contain in documents of this field, and another search. Reply with JSON only: " + '{"questions": [{"id": "q1", "words": ["..."], "find": "..."}]}', f"Problem: {sol.get('name')}\nGoal: {sol.get('goal')}\n\n" + "\n".join(f"{q['id']}: {q['ask']} Words so far: {q.get('words')}" for q in old))
+                n = 0
+                for x in (r.get("questions") if isinstance(r, dict) else r) or []:
+                    q = next((q for q in old if isinstance(x, dict) and q["id"] == x.get("id")), None); w = [str(v).lower()[:40] for v in (x or {}).get("words") or [] if isinstance(v, str) and len(v.strip()) > 2][:8] if q else []
+                    if q and w:                              # the old words stay, the new ones come on top
+                        p["quantities"][q["of"][0]] += "|" + "|".join(re.escape(v) for v in w); q["words"] = [*q.get("words", []), w][-4:]; q["find"] = str(x.get("find") or q["find"])[:160]; K.s["blank"][q["id"]] = 0; n += 1
+                if n:
+                    kh_case.keep_plan(home, sol["id"], p); K.keep(); self._tell(s, b, "out", f"{n} questions that nobody could answer are asked in other words.")
+        except Halt:                                         # the owner stopped the mission
+            raise
+        except Exception as e:  # noqa: BLE001  (without a plan the mission still collects facts)
+            self._tell(s, b, "note", f"The plan could not be written: {type(e).__name__}: {e}"[:200])
+        return p
+
     def _voices(self, s, b) -> str:
         """The position for each reader. A model words it and asks what a reader would also want to know. Code throws away a text with a number that is not in the lines."""
         c, a = s["ctx"], self._aware(s)
-        if not c.get("case") or not a:
+        br = c.get("brief") or {}; names = (a or {}).get("names") or br.get("entities") or [br.get("name", "")]
+        if not c.get("case"):
             return ""
         try:
-            K = kh_case.Case(self.home / "case", s["params"]["solution"], a["names"]); A = K.s.get("answers") or []; roles = kh_case.VIEWS["roles"]
+            K = kh_case.Case(self.home / "case", s["params"]["solution"], names); bad = [f for f in c.get("ledger") or [] if not f.get("ok", True)]
+            if bad:                                          # what the checker disputes answers nobody
+                K.drop(bad); c["case"].update(share=K.round([], None, s["id"], go=False)["share"])
+            A = K.s.get("answers") or []; roles = K.V["roles"]
             lines = "\n\n".join(f"{r['id']} ({r['name']}, decides {r['decides']}):\n" + ("\n".join(f"- {l}" for x in A if r["id"] in x["for"] for l in x["lines"][:4])[:2600] or "- nothing yet") for r in roles)
-            r = self._ask_json(s, b, "worker", "You write the position of a weapon program for every reader who has to decide with it. For each reader two or three plain sentences: what the lines mean for the decision of that reader, and what that reader should not rely on yet. "
-                               "Different readers get different conclusions. Use only numbers that stand in the lines, as they are printed. Say what is a doubt. Then name up to three questions a good reader would ask next that no line answers. Reply with JSON only: " + '{"' + '": "...", "'.join(r["id"] for r in roles) + '": "...", "wonder": ["..."]}', f"Program: {a['names'][0]}\n\n{lines}")
+            r = self._ask_json(s, b, "worker", "You write the position on a problem for every reader who has to decide with it. For each reader two or three plain sentences: what the lines mean for the decision of that reader, and what that reader should not rely on yet. "
+                               "Different readers get different conclusions. Use only numbers that stand in the lines, as they are printed. Say what is a doubt. Then name up to three questions a good reader would ask next that no line answers. Reply with JSON only: " + '{"' + '": "...", "'.join(r["id"] for r in roles) + '": "...", "wonder": ["..."]}', f"Problem: {br.get('name', names[0])}. {br.get('goal', '')}\n\n{lines}")
             r = r if isinstance(r, dict) else {}; words = {}
             for x in roles:
                 mine = [l for y in A if x["id"] in y["for"] for l in y["lines"]]; t = str(r.get(x["id"]) or "")[:900]
-                if t and mine and kh_case.fair(t, mine + [a["names"][0]]):
+                if t and mine and kh_case.fair(t, mine + [names[0], br.get("name", "")]):
                     words[x["id"]] = t
                 elif t:
                     self._tell(s, b, "note", f"The text for {x['name']} was not used: it holds a number that is not in the facts.")
@@ -606,7 +652,7 @@ class Flows:
         except Exception as e:  # noqa: BLE001
             K, words = None, {}; self._tell(s, b, "note", f"The texts for the readers could not be written: {str(e)[:160]}")
         try:
-            K = K or kh_case.Case(self.home / "case", s["params"]["solution"], a["names"])
+            K = K or kh_case.Case(self.home / "case", s["params"]["solution"], names)
             if not c["case"].get("closed"):
                 c["case"]["closed"] = True; K.finish()
             return K.report(words)
@@ -782,6 +828,11 @@ class Flows:
     def _knows(self, s, who) -> str:
         a = self._aware(s)
         x = self.atlas.text(a, who) if a else ""
+        if who == "lead" and s["mission"] == "solve" and getattr(self, "home", None):      # what earlier runs of this problem and of its kind have taught
+            try:
+                x += "\n\n" + kh_self.Self(self.home).advice({"id": s["params"].get("solution"), "family": (s["ctx"].get("brief") or {}).get("family", "")})
+            except Exception:  # noqa: BLE001
+                pass
         return f"\n\n{x}" if x else ""
 
     def _kind(self, s, ref) -> str:
@@ -886,7 +937,11 @@ class Flows:
             if k == "send_back":
                 raise Halt()
         else:
-            fresh = [f for f in c.get("ledger") or [] if f.get("round")]
+            fresh = [f for f in c.get("ledger") or [] if f.get("round") or f.get("pending")]      # with what earlier runs found and nobody judged yet
+            if m == "solve":                                 # one card for each problem: the newest run takes over what an older one of its own still asks
+                for o in [o for o in list(self.mem.values()) if o is not s and o.get("auto") and o["status"] == "waiting" and o["params"].get("solution") == s["params"].get("solution")]:
+                    with self.cv:
+                        o["why"] = f"Its questions moved to {s['id']}."; self.sig.setdefault(o["id"], []).append(("stop", "")); self.cv.notify_all()
             led = [f for f in fresh if f.get("by") != "table"]      # a person judges what a model read. A table that adds up needs nobody
             if m == "solve" and c.get("case"):               # the owner sees what it means before he judges the facts
                 c["case"]["report"] = self._voices(s, b)
@@ -906,6 +961,8 @@ class Flows:
                     y = picks.get(f["id"])
                     f.update(ok=y is True, by="owner", why="" if y else "the owner says it is wrong" if y is False else "the owner was not sure")
                 self._tell(s, b, "out", f"You marked {sum(1 for f in led if f['ok'])} of {len(led)} right.")
+                if c.get("case"):                            # what the owner calls wrong leaves the case too
+                    K = kh_case.Case(self.home / "case", s["params"]["solution"], [s["params"].get("title", "")]); K.drop([f for f in led if f["why"] == "the owner says it is wrong"]); K.round([], None, go=False)
         return None
 
     def s_build(self, s, b):

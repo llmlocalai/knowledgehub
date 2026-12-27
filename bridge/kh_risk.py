@@ -32,6 +32,8 @@ KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the 
     ("tables", "Files A, B and C do not agree, or changed their shape.", "ledger.agree", ["ticket"]),
     ("tables", "Nobody follows the programs from paper to contract to account any more.", "trace.runs", ["trace", "ticket"]),
     ("tables", "What was followed can not be true: more than a whole account, or a finished year that shrinks.", "trace.sane", ["trace", "ticket"]),
+    ("self", "The framework has not chosen any work for two days.", "self.awake", ["ticket"]),
+    ("self", "The framework expects much more of itself than it reaches.", "self.honest", ["ticket"]),
     ("models", "Model replies are still cut off on the real models.", "models.room", ["ticket"]),
     ("bridge", "The running bridge is not the code in git.", "bridge.same", ["ticket"]),
     ("bridge", "A part of the bridge that another part needs is missing.", "bridge.whole", ["ticket", "owner"]),
@@ -47,9 +49,9 @@ def norm(t) -> str:
 
 
 class Risks:
-    def __init__(self, ai=AI, flows=None, tables_look=None, model=None, ticket=None, helps=None, repo=None, live=None, now=time.time, quick=False, fetch=None, learn=None, absorb=None, chains=None, patrol=None):
+    def __init__(self, ai=AI, flows=None, tables_look=None, model=None, ticket=None, helps=None, repo=None, live=None, now=time.time, quick=False, fetch=None, learn=None, absorb=None, chains=None, patrol=None, me=None):
         self.ai, self.flows, self.look, self.model, self.ticket, self.helps, self.now, self.quick = Path(ai), flows, tables_look, model, ticket, helps, now, quick
-        self.fetch, self.learn, self.absorb, self.chains, self.patrol = fetch, learn, absorb, chains, patrol
+        self.fetch, self.learn, self.absorb, self.chains, self.patrol, self.me = fetch, learn, absorb, chains, patrol, me
         self.home = self.ai / "logs/risks"; (self.home / "inbox").mkdir(parents=True, exist_ok=True)
         self.repo, self.live = Path(repo or self.ai / "git/knowledgehub/bridge"), Path(live or Path(__file__).resolve().parent)
         self.lk, self.busy, self.looked, self.learned = threading.RLock(), False, None, None
@@ -336,6 +338,21 @@ def sane(R, r=None):
     return not c["less"], " ".join(c["less"])[:500] if c["less"] else f"The sums of {c['n']} programs fit into their accounts and years."
 
 
+def awake(R, r=None):
+    m = R.me() if R.me else None
+    if not m or not m.get("at"):
+        return None, "It has not chosen anything yet."
+    d = (R.now() - m["at"]) / DAY; idle = all(b["not_now"] for b in m["board"])
+    return d <= 2 or idle, f"Its last choice was {d:.1f} days ago. {m['say'][0]}" + (" Every problem is solved, rests or waits." if idle else "")
+
+
+def honest(R, r=None):
+    m = R.me() if R.me else None
+    if not m or len(m["runs"]) < 5:
+        return None, "Fewer than five runs of its own to judge by."
+    return m["trust"] >= .4, f"Of what it expects, {round(100 * m['trust'])} percent comes true."
+
+
 def room(R, r=None):
     n = c = 0
     for f in (R.ai / "logs/hub-flows").glob("*.calls.jsonl"):
@@ -434,7 +451,7 @@ def port(n):
     return f
 
 
-CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "trace.sane": sane, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
+CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
 
 if __name__ == "__main__":
     a = sys.argv[1:]
