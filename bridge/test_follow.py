@@ -60,6 +60,14 @@ ok("two accounts together get no split", y[2025]["many"] == 5000e6 and "without 
 ok("audit: money used outside its years", any(f["kind"] == "period" and "N0001923C0003" in f["what"] for f in o["finds"])); ok("audit: more than the whole account can not be", any(f["kind"] == "too much" and APN in f["what"] for f in o["finds"]), [f for f in o["finds"] if f["kind"] != "no paper"]); ok("a new account is noticed, and foreign money is called that", any("011-8242" in f["what"] and "foreign" in f["what"] for f in o["finds"]))
 ok("File C of another contract with the same order number stays out", (y[2023]["ledger"] or 0) == 20e6, y[2023]); ok("open questions become searches", len(o["asks"]) == 8 and all(o["asks"]), o["asks"])
 
+# three things the first real transactions taught (CVN 79, 2026-12-26)
+for i in range(6): con("N0002421C7777", "CVN 90", "000", "NAVSEA", "HII", "1905", "CVN 90 BUILD", None, y=2023, usd=10e6)
+con("N0002421C7777", "CVN 90", "000", "NAVSEA", "HII", "1905", "FUND CLIN 0001 AND 0003", None, y=2023, usd=620e6); con("N0002421C7777", "CVN 91", "000", "NAVSEA", "HII", "1905", "FUND CVN 91 PROPS", None, y=2023, usd=4e6); awards("2026-11-07", R)
+put("accounts/file_c_contracts/fiscal_year=2023/d.parquet", C, [["N0002421C7777", None, 970e6, "017-2023/2025-1611-000", "017-1611", "Shipbuilding", "FY2023P12", "x", "x"]])
+v9 = X.go({"names": ["CVN 90"]}); s9 = json.loads((H / "cvn-90.json").read_text()); y9 = {r["y"]: r for r in s9["year"]}[2023]
+ok("an action that names nobody counts on a contract that is for the ship, and it is said", y9["all"] == 680e6 and "$620.000 million of it stands in actions that name nobody" in v9["cards"][0]["text"], y9); ok("money that names the sister ship is set apart", any(f["kind"] == "neighbour" and "$4.000 million" in f["what"] for f in v9["finds"]), v9["finds"]); ok("a ledger that runs ahead of the contract is seen", any(f["kind"] == "ledger ahead" and "$286.000 million has no action" in f["what"] for f in v9["finds"]), v9["finds"])
+R[:] = [r for r in R if r[0] != "N0002421C7777"]; (W / "accounts/file_c_contracts/fiscal_year=2023/d.parquet").unlink(); awards("2026-11-08", R); (H / "cvn-90.json").unlink()
+
 # again and again
 o2 = X.go(b); ok("the second pass knows the first: nothing new, other questions", "(0 new" in o2["text"] and not set(o2["asks"]) & set(o["asks"]), (o2["text"], o2["asks"])); ok("and a pass without news is counted", o2["dry"] == 1)
 R2 = [list(r) for r in R]

@@ -19,7 +19,7 @@ from __future__ import annotations
 import json, os, re, threading, time, uuid
 from pathlib import Path
 
-import kh_key, kh_owner, kh_tie
+import kh_case, kh_key, kh_owner, kh_tie
 
 ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
 RUN = re.compile(r"\d{8}-\d{6}-[a-z0-9-]{1,80}")
@@ -97,6 +97,7 @@ class Flows:
         self.raw_fn = None                                   # papers of the raw store that no search finds yet (kh_raw.py)
         self.ledger_fn = None                                # Files A, B and C: any question (kh_ledger.py)
         self.follow_fn = None                                 # follows the subject from file to file (kh_follow.py)
+        self.study_fn = None                                 # relations between the tables of the budget books (kh_case.py)
         self.held_fn = None                                  # sources on hold until their check passes (kh_risk.py)
         self.mem: dict[str, dict] = {}
         self.sig: dict[str, list] = {}
@@ -554,6 +555,64 @@ class Flows:
     def _subject(self, a) -> dict:
         return next((x for x in self.atlas.worlds[a["world"]]["subjects"] if x["id"] == a["subject"]), {})
 
+    def _case(self, s, b) -> None:
+        """The goal behind the mission: a position every reader can decide with (kh_case.py). It is kept from run to run. What is still open becomes the next searches."""
+        c, a = s["ctx"], self._aware(s); sol = s["params"].get("solution")
+        if s["mission"] != "solve" or not sol or not a or not a["names"] or not re.search(r"cost", str((s["params"].get("brief") or {}).get("family", "")) + sol, re.I):
+            return
+        try:
+            K = kh_case.Case(self.home / "case", sol, a["names"], (c.get("brief") or {}).get("goal", "")); st = None
+            if self.study_fn and not c.get("studied"):
+                c["studied"] = True
+                try:
+                    st = self.study_fn({"names": a["names"]})
+                    if st.get("error"):
+                        raise RuntimeError(st["error"])
+                    self._tell(s, b, "out", f"{len(st['finds'])} relations between tables found by arithmetic in {len(st['books'])} books, {len(st['doubts'])} numbers in doubt.")
+                except Exception as e:  # noqa: BLE001
+                    st = None; self._tell(s, b, "note", f"The books could not be studied: {str(e)[:160]}")
+            for w in K.s["wonder"]:                          # a question of an earlier look is settled when a fact names most of its words
+                ws = set(re.findall(r"[a-z]{4,}", w["find"].lower())); w["hit"] = w.get("hit") or any(len(ws & set(re.findall(r"[a-z]{4,}", f["fact"].lower()))) >= max(3, .7 * len(ws)) for f in c.get("ledger") or [])
+            r = K.round(c.get("ledger") or [], st, s["id"], go=s["round"] <= 1 or s["score"]["new"] > 0)      # a round that brought nothing asks for no more
+        except Exception as e:  # noqa: BLE001  (without the case the work goes on)
+            return self._tell(s, b, "note", f"The case could not be updated: {type(e).__name__}: {e}"[:200])
+        c["case"] = {**(c.get("case") or {}), "share": r["share"], "text": r["text"], "open": [x["ask"] for x in r["answers"] if x["state"] == "open"]}
+        c["leads"] = r["asks"] + (c.get("leads") or [])
+        self._tell(s, b, "out", r["text"] + (f" Next: {'; '.join(r['asks'])[:240]}" if r["asks"] else ""))
+
+    def _voices(self, s, b) -> str:
+        """The position for each reader. A model words it and asks what a reader would also want to know. Code throws away a text with a number that is not in the lines."""
+        c, a = s["ctx"], self._aware(s)
+        if not c.get("case") or not a:
+            return ""
+        try:
+            K = kh_case.Case(self.home / "case", s["params"]["solution"], a["names"]); A = K.s.get("answers") or []; roles = kh_case.VIEWS["roles"]
+            lines = "\n\n".join(f"{r['id']} ({r['name']}, decides {r['decides']}):\n" + ("\n".join(f"- {l}" for x in A if r["id"] in x["for"] for l in x["lines"][:4])[:2600] or "- nothing yet") for r in roles)
+            r = self._ask_json(s, b, "worker", "You write the position of a weapon program for every reader who has to decide with it. For each reader two or three plain sentences: what the lines mean for the decision of that reader, and what that reader should not rely on yet. "
+                               "Different readers get different conclusions. Use only numbers that stand in the lines, as they are printed. Say what is a doubt. Then name up to three questions a good reader would ask next that no line answers. Reply with JSON only: " + '{"' + '": "...", "'.join(r["id"] for r in roles) + '": "...", "wonder": ["..."]}', f"Program: {a['names'][0]}\n\n{lines}")
+            r = r if isinstance(r, dict) else {}; words = {}
+            for x in roles:
+                mine = [l for y in A if x["id"] in y["for"] for l in y["lines"]]; t = str(r.get(x["id"]) or "")[:900]
+                if t and mine and kh_case.fair(t, mine + [a["names"][0]]):
+                    words[x["id"]] = t
+                elif t:
+                    self._tell(s, b, "note", f"The text for {x['name']} was not used: it holds a number that is not in the facts.")
+            for w in [str(w)[:200] for w in r.get("wonder") or []][:3]:
+                if w not in {x["find"] for x in K.s["wonder"]}:
+                    K.s["wonder"] = (K.s["wonder"] + [{"find": w, "at": time.time()}])[-12:]
+            K.s["words"] = words; K.keep(); c["case"]["words"] = words
+        except Halt:                                         # the owner stopped the mission
+            raise
+        except Exception as e:  # noqa: BLE001
+            K, words = None, {}; self._tell(s, b, "note", f"The texts for the readers could not be written: {str(e)[:160]}")
+        try:
+            K = K or kh_case.Case(self.home / "case", s["params"]["solution"], a["names"])
+            if not c["case"].get("closed"):
+                c["case"]["closed"] = True; K.finish()
+            return K.report(words)
+        except Exception:  # noqa: BLE001
+            return ""
+
     def _follow(self, s, b) -> int:
         """No file gives the money of one weapon, so it is followed from key to key: paper, contract, award, account, whole account, and back. The lead proposes words, code tests them.
         A pass runs in the first round, and again when pages brought contract numbers since. What stays open is searched in the papers."""
@@ -829,6 +888,8 @@ class Flows:
         else:
             fresh = [f for f in c.get("ledger") or [] if f.get("round")]
             led = [f for f in fresh if f.get("by") != "table"]      # a person judges what a model read. A table that adds up needs nobody
+            if m == "solve" and c.get("case"):               # the owner sees what it means before he judges the facts
+                c["case"]["report"] = self._voices(s, b)
             if m == "solve":
                 self.tables_join(s, b)
             if m == "solve" and fresh and not led:
@@ -1154,6 +1215,7 @@ class Flows:
             if got["terms"] or got["keys"]:
                 self._tell(s, b, "out", f"Learned about the field: {got['terms']} short forms and {got['keys']} keys, each with its page." + (f" {len(a['surprises'])} facts do not fit the picture." if a["surprises"] else ""))
         s["score"] = {"facts": len(led), "new": new, "dropped": dropped, "breaks": len(c["breaks"])}
+        self._case(s, b)
         self._tell(s, b, "out", f"{new} new facts, {dropped} dropped for a bad quote. {t['placed']} of {len(led) + len(gone)} name a measure and a source, so they can be compared: {t['agree']} say the same as another source, {len(c['breaks'])} disagree.", score=s["score"])
         todo = self.still_listed(s)
         owed = len(self._owed(s))
@@ -1194,6 +1256,8 @@ class Flows:
                 L += ["", "## From budget to contract to ledger", "", "| FY | Procurement in the budget | Development in the budget | Signed contracts that carry the program | The same contracts in File C |", "|---|---|---|---|---|"]
                 L += [f"| FY{y} | {m((g(asked, y) or {}).get('p1'))} | {m((g(asked, y) or {}).get('r1'))} | {m(g(tb.get('signed') or {}, y))} | {m(g(tb.get('ledger') or {}, y))} |" for y in ys]
                 L += ["", "The columns do not have to be equal. Money of one year is signed over several years, contracts also carry operation money and money of other countries, and File C leaves out most large contracts. " + (c.get("papers") or {}).get("proof", "")]
+            if (c.get("case") or {}).get("report"):
+                L += ["", "## What it means, for each reader", "", c["case"]["text"], c["case"]["report"]]
             if (c.get("followed") or {}).get("lines"):
                 L += ["", "## How far the money could be followed", "", c["followed"]["lines"][0], "", *[f"- {x}" for x in c["followed"]["lines"][1:]]]
             if tb.get("sf_tie"):

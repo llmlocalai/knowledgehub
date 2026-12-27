@@ -61,7 +61,7 @@ def dash(p) -> str:
 # ---- the papers: every contract number that is printed anywhere, with the words around it. Some files each time, until all are read
 def shelf():
     HOME.mkdir(parents=True, exist_ok=True); d = sqlite3.connect(HOME / "papers.db", timeout=30)
-    d.executescript("CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, size INT, pages INT, at REAL, bad TEXT); CREATE TABLE IF NOT EXISTS hits(piid TEXT, path TEXT, page INT, near TEXT); CREATE INDEX IF NOT EXISTS hp ON hits(piid); CREATE INDEX IF NOT EXISTS hf ON hits(path);")
+    d.executescript("CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, size INT, pages INT, at REAL, bad TEXT); CREATE TABLE IF NOT EXISTS hits(piid TEXT, path TEXT, page INT, near TEXT); CREATE TABLE IF NOT EXISTS mentions(path TEXT, token TEXT, n INT); CREATE INDEX IF NOT EXISTS mt ON mentions(token); CREATE INDEX IF NOT EXISTS hp ON hits(piid); CREATE INDEX IF NOT EXISTS hf ON hits(path);")
     return d
 
 
@@ -82,18 +82,20 @@ def papers(names=(), seconds=READ) -> dict:
     for *_, s, n in todo:
         if time.time() - t0 > seconds:
             break
-        L, bad, pages = [], "", 0
+        L, bad, pages, M = [], "", 0, {}
         try:
             with fitz.open(BANK / s) as x:
                 for i, p in enumerate(x):
                     t = " ".join(p.get_text().split()); pages += 1
+                    for w in re.findall(r"\b[A-Z][A-Z/-]{0,5}[- ]?\d{1,3}\b", t):    # which ships, aircraft and missiles a paper speaks of (kh_case.py picks its books by that)
+                        w = re.sub(r"[^A-Z0-9]", "", w); M[w] = M.get(w, 0) + 1
                     for m in NUM.finditer(t):
                         if sum(c.isdigit() for c in m[1]) >= 2:
                             L.append(("".join(m.groups()), s, i + 1, f"{t[:140]} ... {t[max(0, m.start() - 220):m.end() + 120]}"))
         except Exception as e:  # noqa: BLE001
             bad = f"{type(e).__name__}: {e}"[:150]
         with d:
-            d.execute("DELETE FROM hits WHERE path = ?", (s,)); d.executemany("INSERT INTO hits VALUES (?,?,?,?)", L); d.execute("INSERT OR REPLACE INTO files VALUES (?,?,?,?,?)", (s, n, pages, time.time(), bad))
+            d.execute("DELETE FROM hits WHERE path = ?", (s,)); d.execute("DELETE FROM mentions WHERE path = ?", (s,)); d.executemany("INSERT INTO mentions VALUES (?,?,?)", [(s, w, k) for w, k in M.items() if k >= 3]); d.executemany("INSERT INTO hits VALUES (?,?,?,?)", L); d.execute("INSERT OR REPLACE INTO files VALUES (?,?,?,?,?)", (s, n, pages, time.time(), bad))
         done += 1; found += len(L)
     a = d.execute("SELECT count(*), coalesce(sum(pages), 0), count(nullif(bad, '')) FROM files").fetchone(); h = d.execute("SELECT count(DISTINCT piid) FROM hits").fetchone()[0]
     d.close()
@@ -276,8 +278,14 @@ class Pass:
     def judge(self):
         """The money of every contract, then its grade. What speaks against it counts as much as what speaks for it."""
         self.tmp("m", list(self.ev)); oth = f"regexp_matches(coalesce(text, '') || ' ' || coalesce(base, ''), {q(self.others)}, 'i') AND NOT {self.named}" if self.others else "FALSE"
+        # a neighbour with the same letters and another number: CVN 80 in the text of a CVN 79 contract
+        fam = sorted({m[1] for n in self.names for m in [re.match(r"([A-Za-z][A-Za-z/-]*?)[- ]?\d+[A-Z]?$", n)] if m}); nb = " OR ".join(f"regexp_matches(coalesce(text, ''), {q(chr(92) + 'b' + re.escape(x) + '[- ]?' + chr(92) + 'd')}, 'i')" for x in fam)
+        nb = f"(({nb}) AND NOT {self.named})" if nb and self.named != "FALSE" else "FALSE"
         kin = f"code IN ({', '.join(map(q, self.kin))})" if self.kin else "FALSE"; fas = "list_sort(list_distinct([e for e in string_split(regexp_replace(coalesce(fas, ''), '\\s+', '', 'g'), ';') if e <> '']))" if self.v["cols"].get("fas") else "[]::VARCHAR[]"
-        self.db.execute(f"CREATE OR REPLACE TEMP TABLE t AS SELECT {self.k} AS k, usd, {self.yr} AS y, who, psc, coalesce(text, '') AS text, TRY_CAST(date AS DATE) AS d, {fas} AS f, ({self.isown} OR {self.named}) AS tag, {self.isown} AS own, {self.real} AND NOT {self.isown} AND NOT {kin} AS alien, {oth} AS other FROM a WHERE {self.k} IN (SELECT k FROM m)")
+        self.db.execute(f"CREATE OR REPLACE TEMP TABLE t AS SELECT {self.k} AS k, usd, {self.yr} AS y, who, psc, coalesce(text, '') AS text, TRY_CAST(date AS DATE) AS d, {fas} AS f, ({self.isown} OR {self.named}) AS tag, {self.isown} AS own, {self.real} AND NOT {self.isown} AND NOT {kin} AS alien, {oth} AS other, {nb} AS nb, FALSE AS mute FROM a WHERE {self.k} IN (SELECT k FROM m)")
+        # an action like "FUND CLIN 0001" names nobody. On a contract most of whose actions are for the subject, and none for another program, it is the subject's money too
+        self.db.execute("CREATE OR REPLACE TEMP TABLE wh AS SELECT k FROM t GROUP BY k HAVING count(*) FILTER (tag) >= .5 * count(*) AND coalesce(sum(abs(usd)) FILTER (alien OR other OR nb), 0) <= .1 * sum(abs(usd))")
+        self.db.execute("UPDATE t SET tag = TRUE, mute = TRUE WHERE NOT tag AND NOT alien AND NOT other AND NOT nb AND k IN (SELECT k FROM wh)")
         self.c = {}
         for k, who, s, tag, al, own, ab, ot, y0, y1, n in self.x("SELECT k, any_value(who), sum(usd), coalesce(sum(usd) FILTER (tag), 0), coalesce(sum(abs(usd)) FILTER (alien), 0), coalesce(sum(abs(usd)) FILTER (own), 0), sum(abs(usd)), bool_or(other), min(y), max(y), count(*) FROM t GROUP BY k"):
             e = self.ev[k]; rec = [w for w in ("field", "text", "ledger") if w in e]; pat = [w for w in e if w not in DIRECT]
@@ -346,8 +354,14 @@ class Pass:
                 s, w = max(r.get("award") or 0, r.get("ledger") or 0), self.whole.get((f, y))
                 if w is not None and s > w * 1.01 + 1e6:
                     self.find("too much", f"Account {f}, FY{y}: {usd(s)} was traced to it for {n}, but the whole account obligated only {usd(w)}. One of the links is wrong, or another agency spent it for the account.", f"{n} allocation transfer account {f}")
+        for n2, s in self.x("SELECT any_value(text), sum(usd) FROM t WHERE nb AND k IN (SELECT k FROM g) HAVING abs(sum(usd)) > 1000"):
+            self.find("neighbour", f"{usd(s)} on contracts for {n} names another one, for example \"{' '.join(n2.split())[:90]}\". It is not counted.", "")
+        if self.C and self.v["cols"].get("date"):             # the ledger may lag behind the contract. It can not run ahead of it
+            m = f"((month(d) + 2) % 12 + 1)"; pm = f"SELECT {self.k} AS k, {self.T.year(self.C)} AS y, max(TRY_CAST(right(period, 2) AS INT)) pm, min(TRY_CAST(right(period, 2) AS INT)) lo, sum(usd) s FROM c WHERE usd IS NOT NULL{self.use} GROUP BY 1, 2"
+            for k, y, s, w, mm in self.x(f"SELECT p.k, p.y, any_value(p.s), sum(t.usd), any_value(p.pm) FROM ({pm}) p JOIN t ON t.k = p.k AND t.y = p.y AND {m} <= p.pm WHERE p.k IN (SELECT k FROM g) GROUP BY 1, 2 HAVING any_value(p.s) > 1.05 * sum(t.usd) + 1e6 ORDER BY any_value(p.s) - sum(t.usd) DESC LIMIT 5"):
+                self.find("ledger ahead", f"Contract {k}, FY{y}: File C reports {usd(s)} up to month {mm}, but the contract's own actions up to then are {usd(w)}. {usd(s - w)} has no action behind it, so an account share built on File C is too high.", f"{n} contract {dash(k)} funding fiscal year {y} obligation")
         known = set(self.b.get("accounts") or []) | set(self.old.get("accounts") or {})
-        new = sorted(((f, sum(max(r.get("award") or 0, r.get("ledger") or 0) for r in ys.values())) for f, ys in self.acc.items() if f not in known), key=lambda x: -abs(x[1]))
+        new = sorted(((f, sum(max(r.get("award") or 0, r.get("ledger") or 0, key=abs) for r in ys.values())) for f, ys in self.acc.items() if f not in known), key=lambda x: -abs(x[1]))
         for f, s in new[:4] if known else []:
             self.find("new account", f"Account {f} paid {usd(s)} for {n}. It was not on the list." + (" Agency 011 holds foreign military sales, so this is not Defense's own money." if f.startswith("011") else ""), f"{n} account {f}")
         for r in self.year:
@@ -371,7 +385,7 @@ class Pass:
         if self.year:
             out.append(card(f"{ref}, year by year", f"{n}, contract actions that carry its program or its name, and how far each dollar could be followed. {len(G['proven'])} contracts are proven by two records, {len(G['said'])} by one.",
                 [{"fact": f"FY{r['y']}: {usd(r['all'])} was obligated on {n} contract actions. One account is named for {usd(r['one'])}, several together for {usd(r['many'])}, none for {usd(r['none'] + r['guess'])}.", "subject": f"{n} contract actions, traced", "period": f"FY{r['y']}", "value": usd(r["all"])} for r in self.year],
-                ["This is a floor. It holds contracts only: pay, fuel and work in government depots are not in it.", "It is money obligated, not the cost of the aircraft or ship, and it can hold foreign partners' money.", *(f"FY{r['y']}: File C reports {usd(r['ledger'])} for these contracts. It is a second report and must not be added." for r in self.year if r["ledger"])][:8]))
+                [f"{usd(self.x('SELECT coalesce(sum(usd), 0) FROM t WHERE mute AND k IN (SELECT k FROM g)')[0][0])} of it stands in actions that name nobody, on contracts that are for {n}.", "This is a floor. It holds contracts only: pay, fuel and work in government depots are not in it.", "It is money obligated, not the cost of the aircraft or ship, and it can hold foreign partners' money.", *(f"FY{r['y']}: File C reports {usd(r['ledger'])} for these contracts. It is a second report and must not be added." for r in self.year if r["ledger"])][:8]))
         L = []
         for f, ys in sorted(self.acc.items(), key=lambda x: -sum(abs(r.get("award") or r.get("ledger") or 0) for r in x[1].values()))[:10]:
             for y, r in sorted(ys.items()):

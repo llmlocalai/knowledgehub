@@ -35,6 +35,7 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_atlas  # noqa: E402
+import kh_case  # noqa: E402
 import kh_conductor  # noqa: E402
 import kh_flows  # noqa: E402
 import kh_risk  # noqa: E402
@@ -632,6 +633,10 @@ def patrols():
                 busy = any(s["status"] in ("running", "queued") for s in FLOWS.mem.values())
             if busy or (AI / "logs/conductor/OFF").exists() or RISKS and RISKS.held("tables") or time.time() - TRACED["at"] < (43200 if rest else 7200):
                 continue
+            sols = FLOWS.solutions(); mine = {s["params"].get("solution") for s in FLOWS.mem.values() if s["status"] in ("waiting", "paused")}
+            sid = kh_case.turn(LAB / "case", sols, mine)     # a case that is not at its goal goes first. The rest of the time programs are followed through the files
+            if sid:
+                TRACED["at"] = time.time(); FLOWS.start({"mission": "solve", "line": True, "rounds": 4, "params": {"solution": sid}}); continue
             rest = bool(patrol().get("rest"))
         except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
             TRACED["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
@@ -657,7 +662,7 @@ def risk_ticket(where: str, why: str, note: str) -> str:
 def tables(body: dict, *how, tool="kh_tables.py", wait=600) -> dict:
     """The big tables, read only. The agent's python has the engine that reads them (kh_tables.py)."""
     try:
-        r = subprocess.run([PY, str(Path(__file__).resolve().parent / tool), *how], input=json.dumps(body), cwd=AGENT, capture_output=True, text=True, timeout=wait, env={**os.environ, "KH_AI_DATA": str(AI), "KH_FOLLOW": str(LAB / "follow")})
+        r = subprocess.run([PY, str(Path(__file__).resolve().parent / tool), *how], input=json.dumps(body), cwd=AGENT, capture_output=True, text=True, timeout=wait, env={**os.environ, "KH_AI_DATA": str(AI), "KH_FOLLOW": str(LAB / "follow"), "KH_LAB": str(LAB)})
     except subprocess.TimeoutExpired:
         return {"error": f"the tables gave no answer in {wait // 60} minutes"}
     x = r.stdout.rsplit("@@KH@@", 1)
@@ -702,7 +707,7 @@ PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists
 
 def desk() -> dict:
     """The owner's part: what waits for a person, the goals, the limits and the answer key."""
-    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "chains": chains(), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
+    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "chains": chains(), "cases": kh_case.view(LAB / "case"), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
 
 
 def told(kind: str, b: dict) -> None:
@@ -954,6 +959,7 @@ def load_flows() -> None:
     FLOWS.raw_fn = lambda b: tables(b, tool="kh_raw.py")
     FLOWS.ledger_fn = lambda b: tables(b, *(["learn"] if b.get("learn") else []), tool="kh_ledger.py")
     FLOWS.follow_fn = lambda b: tables(b, tool="kh_follow.py")
+    FLOWS.study_fn = lambda b: tables(b, "study", tool="kh_case.py")
     FLOWS.atlas = kh_atlas.Atlas(LAB)                      # what the framework knows about its field, and what it knows it does not know
 
 
