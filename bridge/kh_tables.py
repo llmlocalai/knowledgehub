@@ -19,6 +19,7 @@ from pathlib import Path
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 WARE = Path(os.environ.get("KH_WAREHOUSE", AI / "data/usaspending/warehouse"))
+EXTRA = Path(os.environ.get("KH_EXTRA", AI / "data/usaspending/hub-extra"))        # years that came as single downloads (kh_ledger.py absorb)
 STATE = Path(os.environ.get("KH_TABLES_STATE", AI / "logs/hub-lab/tables-state.json"))        # what it learned about the tables, and whether it proved itself
 SAM = Path(os.environ.get("KH_SAM", AI / "knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data/SAM-gov"))
 # the names a column may have, best first. The table itself says which one it uses
@@ -90,9 +91,16 @@ class Tables:
         fs = [f for f in root.rglob("*.parquet")] if root.exists() else []
         half = {b.parent for b in root.rglob("_BUILDING")} if fs else set()
         fs = [f for f in fs if not any(h in f.parents for h in half) and not any(x.startswith(("_tmp", ".")) for x in f.relative_to(root).parts)]
+        if kind.startswith("accounts/"):                      # the warehouse goes first. A year it does not have comes from the single downloads
+            y = lambda f: (re.findall(r"fiscal_year=(\d{4})", str(f)) or [""])[-1]
+            mine = {y(f) for f in fs}; more = [f for f in (EXTRA / kind).rglob("*.parquet")] if (EXTRA / kind).exists() else []
+            if fs and "" not in mine:
+                fs += [f for f in more if y(f) not in mine]
+            elif more and not fs:
+                fs, root = more, EXTRA / kind
         day = {}
         for f in fs:
-            m = re.search(r"(20\d\d)-?(\d\d)-?(\d\d)", str(f.relative_to(root).parent))   # the folder names the snapshot. A date in a file name does not
+            m = re.search(r"(20\d\d)-?(\d\d)-?(\d\d)", str(f.parent.relative_to(root)) if root in f.parents else "")   # the folder names the snapshot. A date in a file name does not
             day.setdefault("-".join(m.groups()) if m else "", []).append(str(f))
         if not day:
             return [], ""

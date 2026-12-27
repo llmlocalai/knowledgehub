@@ -95,6 +95,7 @@ class Flows:
         self.atlas = None                                    # the bridge gives it (kh_atlas.py)
         self.tables_fn = None                                # the same (kh_tables.py)
         self.raw_fn = None                                   # papers of the raw store that no search finds yet (kh_raw.py)
+        self.ledger_fn = None                                # Files A, B and C: any question (kh_ledger.py)
         self.held_fn = None                                  # sources on hold until their check passes (kh_risk.py)
         self.mem: dict[str, dict] = {}
         self.sig: dict[str, list] = {}
@@ -552,6 +553,49 @@ class Flows:
     def _subject(self, a) -> dict:
         return next((x for x in self.atlas.worlds[a["world"]]["subjects"] if x["id"] == a["subject"]), {})
 
+    def _ledger(self, s, b) -> int:
+        """The accounting files. The lead fills in forms, plain code answers them. In a mission about a subject the accounts behind it are also looked at without being asked."""
+        c, ac = s["ctx"], []
+        if not self.ledger_fn or (self.held_fn and self.held_fn("tables")) or s["mission"] not in ("solve", "answer"):
+            return 0
+        if s["mission"] == "answer" and not re.search(r"obligat|outlay|unobligated|undelivered|resources|budget|execut|expir|account|program year|reimburs|object class|\b\d{3}-\d{4}\b", s["params"].get("ask", ""), re.I):
+            return 0
+        try:
+            k = c.get("ledger_card") or self.ledger_fn({"learn": True})
+            if k.get("error"):
+                raise RuntimeError(k["error"])
+            c["ledger_card"] = {"brief": k["brief"][:6000], "form": k["form"]}
+            a = self._aware(s); ac = list(dict.fromkeys([*(self._subject(a).get("accounts") or [] if a else []), *((c.get("tables") or {}).get("accounts") or [])]))[:8]; old = c.setdefault("forms", [])
+            r = self._ask_json(s, b, "specialist", "You may ask the accounting files of the Defense Department. You fill in forms, plain code finds the numbers. Ask only what helps this mission and what these files can hold. Never repeat a form. Reply with JSON only: "
+                               '{"ask": [{"measure": "...", "by": ["..."], "where": {"account": ["..."]}, "years": [2025]}]}. Three forms at most. An empty list is a good answer.\n\n' + c["ledger_card"]["form"] + "\n\n" + c["ledger_card"]["brief"],
+                               f"Mission: {self.mission_text(s)}\n\nAccounts behind the subject: {', '.join(ac) or 'not known'}\n\nForms filled in before:\n" + ("\n".join(json.dumps(f) for f in old) or "none"))
+            fs = [f for f in (r.get("ask") if isinstance(r, dict) else r) or [] if isinstance(f, dict) and f not in old][:3]; look = [] if c.get("noticed") or s["mission"] == "answer" else ac
+            if not fs and not look:
+                return 0
+            old += fs; r = self.ledger_fn({"ask": fs, "accounts": look})
+        except Halt:                                         # the owner stopped the mission
+            raise
+        except Exception as e:  # noqa: BLE001  (without these files the work goes on)
+            r = {"error": str(e)[:200]}
+        c["noticed"] = bool(c.get("noticed") or (ac and not r.get("error")))
+        for x in [f"The accounting files could not be read: {r['error']}"] if r.get("error") else r.get("notes") or []:
+            c.setdefault("holes", []).append(x); self._tell(s, b, "note", x)
+        for x in r.get("answers") or []:
+            if x.get("error"):
+                self._tell(s, b, "note", f"A form was sent back: {x['error']}")
+        seen, n = {p["ref"] for p in c.setdefault("passages", [])}, 0
+        for k in r.get("cards") or []:
+            if k["ref"] in seen:
+                continue
+            seen.add(k["ref"]); n += 1; pid = f"P{len(seen)}"
+            c["passages"].append({"id": pid, "ref": k["ref"], "text": k["text"], "kind": "table", "round": s["round"], "read": True})
+            c.setdefault("found", []).extend({**f, "passage": pid} for f in k["facts"])
+        if s["mission"] == "solve":
+            c["leads"] = (c.get("leads") or []) + (r.get("asks") or [])[:3]
+        if n:
+            self._tell(s, b, "out", f"{n} answers from Files A, B and C, added up by plain code. {(r.get('proof') or {}).get('text', '')}")
+        return n
+
     def _papers(self, s, b) -> int:
         """Downloaded is not searchable. Once a mission: the budget lines from their workbooks, and the pages of raw papers that no search can find yet."""
         c, a = s["ctx"], self._aware(s)
@@ -620,7 +664,7 @@ class Flows:
             c["passages"].append({"id": pid, "ref": k["ref"], "text": k["text"], "kind": "table", "round": s["round"], "read": True})
             c.setdefault("found", []).extend({**f, "passage": pid} for f in k["facts"])
         t["proof"] = (r.get("proof") or {}).get("text", "") or t.get("proof", "")
-        for k in () if bad else ("signed", "ledger", "sf_tie"):
+        for k in () if bad else ("signed", "ledger", "sf_tie", "accounts"):
             if r.get(k):
                 t[k] = r[k]
         if r.get("tie") and not bad:
@@ -835,7 +879,7 @@ class Flows:
             c["queries"] = (c.get("queries") or []) + owed; c["asked"] = (c.get("asked") or []) + owed
             c.pop("dry", None)
             self._tell(s, b, "out", f"{len(owed)} searches for what should exist and was not opened yet.")
-        tab = self._papers(s, b) + self._tables(s, b)
+        tab = self._papers(s, b) + self._tables(s, b) + self._ledger(s, b)
         if c.get("dry"):
             return self._tell(s, b, "out", "Nothing new to search for in the pages.") if tab else self._tell(s, b, "out", "Nothing new to search for.")
         where = (s["params"].get("brief") or {}).get("where")

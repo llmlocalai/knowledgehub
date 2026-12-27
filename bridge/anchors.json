@@ -116,5 +116,26 @@
    "fy": 2027,
    "thousand": 4490744
   }
+ ],
+ "ledger": [
+  {
+   "what": "File A, Defense obligations FY2025",
+   "file": "a",
+   "fy": 2025,
+   "billion": 1451.5
+  },
+  {
+   "what": "File B, Defense obligations FY2025",
+   "file": "b",
+   "fy": 2025,
+   "billion": 1451.1
+  },
+  {
+   "what": "File B, reimbursable FY2025",
+   "file": "b",
+   "fy": 2025,
+   "dr": "R",
+   "billion": 212.9
+  }
  ]
 }

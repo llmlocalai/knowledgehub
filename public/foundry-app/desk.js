@@ -170,7 +170,7 @@ function deskKnows(x) {
   const A = x.L.desk?.atlas, W = A?.worlds || [], S = W.flatMap(w => w.subjects.map(s => ({ ...s, w }))).sort((a, b) => (b.at || 0) - (a.at || 0)), ul = l => `<ul class="nv">${l.map(t => `<li>${t}</li>`).join("")}</ul>`;
   if (!A) return `<div class="calm"><h3>It has no picture of the field yet.</h3><p class="say1">It comes with the next bridge.</p></div>`;
   return `<div class="dkl"><section><h4>${IT} The field</h4>${W.map(w => `<p><b data-en>${x.esc(w.name)}</b></p>${ul([`<b>${w.records}</b> <span>kinds of record it was given</span>`, `<b>${w.terms}</b> <span>short forms it learned, each from the page that defines it</span>`])}${w.latest.length ? `<details><summary>The newest short forms</summary><ul class="nv" data-en>${w.latest.map(t => `<li><b>${x.esc(t.s)}</b>: ${x.esc(t.means)}<br><small>${x.esc(t.ref)}</small></li>`).join("")}</ul></details>` : ""}`).join("")}
-  <h4>How it uses it</h4><p>Before a mission it lists what should exist. What was never opened becomes a search. Every number says what it is. A guess is only a search until a page confirms it.</p></section>
+  <h4>How it uses it</h4><p>Before a mission it lists what should exist. What was never opened becomes a search. Every number says what it is. A guess is only a search until a page confirms it.</p>${booksOn(x)}</section>
   <section><h4>${IT} What it works on</h4>${S.length ? S.map((s, i) => `<details ${i ? "" : "open"}><summary><b data-en>${x.esc(s.names[0])}</b>, <span>${s.runs} missions</span></summary>
     ${s.picture.length ? `<ul class="nv">${s.picture.map(r => `<li><b>${x.esc(r.name)}</b><br><span>${KG[r.stage] || r.stage}</span>. <span>${KS[r.state]}</span>. <span>${r.cards ? `${r.cards} cards read` : "None read"}</span></li>`).join("")}</ul>` : ""}
     ${Object.keys(s.parts).length ? `<h4>Versions</h4><ul class="nv" data-en>${Object.entries(s.parts).map(([p, v]) => `<li><b>${x.esc(p)}</b>: ${x.esc((v.services || []).join(", ") || "?")} (${v.cards})</li>`).join("")}</ul>` : ""}
@@ -180,9 +180,13 @@ function deskKnows(x) {
     ${s.open.length ? `<h4>It still wonders about</h4><ul class="nv" data-en>${s.open.map(g => `<li>${x.esc(g)}</li>`).join("")}</ul>` : ""}</details>`).join("") : "<p>Nothing yet. The next mission fills this.</p>"}</section></div>`;
 }
 
+// ---------- what it learned about the accounting files A, B and C (bridge/kh_ledger.py)
+const booksOn = x => { const B = x.L.desk?.books; if (!B?.lines) return ""; const bad = B.lines.filter(l => !l.ok), ok = B.lines.filter(l => l.ok), ul = l => `<ul class="nv" data-en>${l.map(t => `<li>${x.esc(t.text || t)}</li>`).join("")}</ul>`;
+  return `<h4>${IT} The accounting files, A, B and C</h4><p>It studied them row by row. A model fills in a form, plain code adds.</p>${B.proof ? `<p data-en>${x.esc(B.proof)}</p>` : ""}${bad.length ? `<p><b>Needs a look</b></p>${ul(bad)}` : ""}<details><summary>What it knows about them</summary>${ul(ok)}</details>${B.new.length ? `<details open><summary>New since the last files</summary>${ul(B.new)}</details>` : ""}`; };
+
 // ---------- risks: what could go wrong and has not yet (bridge/kh_risk.py). Each has a check, a plan and a day
 const RS = { real: "True, the plan runs", ticket: "The coach has it", owner: "Needs you", open: "Being checked", cleared: "Checked and fine" };
-const RM = { hold: "Stop using it until it proves itself", heal: "Repair itself, then prove it", fetch: "Download it again", copy: "Make a copy", second: "Look for a second source", ticket: "Ticket for the coach", owner: "Ask you", watch: "Look again tomorrow" };
+const RM = { hold: "Stop using it until it proves itself", heal: "Repair itself, then prove it", fetch: "Download it again", absorb: "Turn the downloads into tables", copy: "Make a copy", second: "Look for a second source", ticket: "Ticket for the coach", owner: "Ask you", watch: "Look again tomorrow" };
 function deskRisks(x) {
   const R = x.L.desk?.risks, mv = m => `<span>${RM[m] || m}</span>`;
   if (!R) return `<div class="calm"><h3>The risk watch is not installed yet.</h3><p class="say1">It comes with the next bridge.</p></div>`;

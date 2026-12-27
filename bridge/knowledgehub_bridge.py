@@ -597,6 +597,15 @@ def search(body: dict) -> dict:
     return out
 
 
+def books() -> dict | None:
+    """What was learned about Files A, B and C (kh_ledger.py), for the page Knows."""
+    try:
+        k = json.loads((LAB / "tables-state.json").read_text()).get("ledger") or {}
+        return {"at": k.get("at"), "proof": (k.get("proof") or {}).get("text", ""), "state": (k.get("proof") or {}).get("state", ""), "lines": [{"text": x["text"], "ok": x["ok"]} for x in k.get("lines") or []][:60], "new": k.get("new") or []}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def risk_ticket(where: str, why: str, note: str) -> str:
     """A risk whose plan needs a change of code goes to the coach's desk, with what the check saw."""
     tid = "r" + time.strftime("%Y%m%d-%H%M%S-") + os.urandom(2).hex()
@@ -653,7 +662,7 @@ PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists
 
 def desk() -> dict:
     """The owner's part: what waits for a person, the goals, the limits and the answer key."""
-    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
+    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
 
 
 def told(kind: str, b: dict) -> None:
@@ -903,6 +912,7 @@ def load_flows() -> None:
     FLOWS.names_fn = library_names
     FLOWS.tables_fn = tables
     FLOWS.raw_fn = lambda b: tables(b, tool="kh_raw.py")
+    FLOWS.ledger_fn = lambda b: tables(b, *(["learn"] if b.get("learn") else []), tool="kh_ledger.py")
     FLOWS.atlas = kh_atlas.Atlas(LAB)                      # what the framework knows about its field, and what it knows it does not know
 
 
@@ -1017,7 +1027,7 @@ if __name__ == "__main__":
     AWAKE = stay_awake()
     if os.environ.get("KH_CONDUCTOR") != "off":              # the orchestrator: sees what goes wrong, acts, checks, learns
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
-        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"))
+        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"))
         FLOWS.held_fn = RISKS.held
         CONDUCTOR.start()
 
