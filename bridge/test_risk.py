@@ -49,7 +49,7 @@ W.go(20); ok("with no check it does not lie around: the coach is asked for one",
 
 # the second look: suppose it is wrong
 A = json.dumps({"risks": [{"what": "The 900 million may be a sum over two years.", "quote": "The F-35 cost was $900 million in 2025"}, {"what": "Something that nobody wrote at all.", "quote": "the moon is made of cheese"}]})
-W = World("f", model=lambda r, m: {"text": A}); s = W.ask(); W.go(1); r = W.r("two years"); ok("a doubt counts only when it points at words of the result", r and not W.r("nobody wrote"), list(W.R.s["risks"])); W.go(14)
+W = World("f", model=lambda r, m: {"text": A}); s = W.ask(); W.go(1); r = W.r("two years"); ok("a doubt counts only when it points at words of the result", r and not W.r("nobody wrote"), list(W.R.s["risks"])); W.go(len(K.KNOWN) + 1)
 ok("one source is not enough: a second look is started", any(t["move"] == "second" for t in r["tries"]) and r.get("run") in W.L.mem and "another source" in W.L.mem[r["run"]]["ask"], r)
 for _ in range(100):
     if W.L.mem[r["run"]]["status"] in ("done", "waiting", "failed"): break
@@ -67,6 +67,8 @@ W = World("i"); k = W.ai / "apps/kernel"; k.mkdir(parents=True); (k / "loop.py")
 ok("code with no copy gets one by itself", r["state"] == "cleared" and r["tries"][0].get("result") == "helped" and f, r); ok("keys stay out of the copy", tarfile.open(f[0]).getnames() == ["apps/kernel/loop.py"], tarfile.open(f[0]).getnames()); ok("what helped is remembered", W.R.s["helps"]["code.copied"]["copy"] == [1, 0])
 W = World("m", {**GOOD, "sf133": False}); W.R.fetch = lambda: W.x.update(sf133=0.0) or {"ok": True}; W.go(14); r = W.r("tables.sf133"); ok("a missing report is fetched by itself", r["state"] == "cleared" and r["tries"][0]["move"] == "fetch" and r["tries"][0]["result"] == "helped", r)
 W = World("n"); W.R.learn = lambda: {"waiting": W.x.get("w", ["file_a FY2019"]), "lines": [{"text": "FY2022: 1.6% apart.", "ok": True}], "proof": {"state": "proven", "text": "3 of 3."}}; W.R.absorb = lambda: W.x.update(w=[]) or {"ok": True}; W.go(18); r = W.r("ledger.years"); ok("years that lie in downloads become tables by themselves", r["state"] == "cleared" and r["tries"][0]["move"] == "absorb" and W.r("ledger.agree")["state"] == "cleared", (r, W.r("ledger.agree")))
+W = World("o"); V = {"n": 0, "at": 0, "less": []}; W.R.chains = lambda: V; W.R.patrol = lambda: V.update(n=3, at=W.t) or {"ok": True}; W.go(20); r = W.r("trace.runs"); ok("when nobody follows the programs, the round is started", r["state"] == "cleared" and r["tries"][0]["move"] == "trace", r)
+V["less"] = ["F-35: FY2025 is smaller."]; W.go(40, 40000); r = W.r("trace.sane"); ok("a sum that can not be true is followed again, then goes to the coach", [t["move"] for t in r["tries"]][:2] == ["trace", "ticket"] and "FY2025" in r["proof"], r)
 W = World("j"); b = K.CHECKS["tables.shape"]; K.CHECKS["tables.shape"] = lambda R, r=None: 1 / 0; W.go(12); ok("a check that breaks says nothing, and stops nothing", W.r("tables.shape")["state"] == "open" and "could not run" in W.r("tables.shape")["proof"] and W.r("tables.proof")["state"] == "cleared"); K.CHECKS["tables.shape"] = b
 W = World("k"); [W.R.add(f"Gap {'abcdefgh'[i] * 5} was assumed.") for i in range(8)]; W.go(40); ok("three tickets a day at most", len(W.tick) <= 3, len(W.tick))
 src = (HERE / "kh_risk.py").read_text(); ok("it can not delete, approve or change code", not any(x in src for x in ("rmtree", "os.remove", "approve", "git commit")))

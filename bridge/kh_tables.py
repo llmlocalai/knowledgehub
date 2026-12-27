@@ -61,7 +61,7 @@ def words(names) -> str:
         t = re.findall(r"[A-Za-z]+|\d+", str(n))
         if not t or not (len(t) > 1 and (any(x.isdigit() for x in t) or sum(x[0].isupper() for x in t) > 1)):
             continue
-        out.append(r"\b" + "[-. ]{0,2}".join(map(re.escape, t)) + (r"[A-Z]?" if t[-1].isdigit() else "") + r"\b")
+        out.append(r"\b" + "[-./ ]{0,2}".join(map(re.escape, t)) + (r"[A-Z]?" if t[-1].isdigit() else "") + r"\b")
     return "|".join(dict.fromkeys(out))
 
 
@@ -189,7 +189,7 @@ class Tables:
                 sel.append(f"TRY_CAST({x} AS DOUBLE) AS {k}" if k in MONEY else f"regexp_replace(upper(CAST({x} AS VARCHAR)), '[^A-Z0-9]', '', 'g') AS {k}" if k in ("piid", "parent") else f"CAST({x} AS VARCHAR) AS {k}")
             self.db.execute(f"CREATE OR REPLACE VIEW {name} AS SELECT {', '.join(sel)} FROM {src}")
             sig = hashlib.sha256("|".join(f"{f}:{os.path.getsize(f)}" for f in fs).encode()).hexdigest()[:16]
-            return {"kind": kind, "at": at, "cols": c, "sig": sig}
+            return {"kind": kind, "at": at, "cols": c, "sig": sig, "src": src}
         return None
 
     def prove(self, v: dict) -> dict:

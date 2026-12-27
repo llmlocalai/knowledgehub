@@ -17,7 +17,7 @@ from pathlib import Path
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 DAY = 86400
-MOVES = {"hold": "stop using this source until its check passes", "fetch": "download it again", "absorb": "turn the downloads into tables", "heal": "let the tool find the new names by itself, then prove it on known totals", "copy": "make a dated copy", "second": "look for a second source that does not lean on the first",
+MOVES = {"hold": "stop using this source until its check passes", "fetch": "download it again", "absorb": "turn the downloads into tables", "trace": "follow the next program through the files", "heal": "let the tool find the new names by itself, then prove it on known totals", "copy": "make a dated copy", "second": "look for a second source that does not lean on the first",
          "ticket": "ask the coach to mend the cause", "owner": "tell the owner: only a person can do it", "watch": "look again tomorrow"}
 ADMITS = re.compile(r"(?i)\b(could not|can not be|cannot|not (?:verified|proven|checked|recogni[sz]ed|clear)|unproven|unverified|assum(?:ed|ing|ption)|no table found|no column|could be .* or |out of date|get known totals wrong)\b")
 # words of a risk -> the check that can settle it, and the plan when it is true
@@ -30,6 +30,8 @@ KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the 
     ("tables", "The SF 133 reports are missing on this Mac, or older than 40 days.", "tables.sf133", ["fetch", "ticket"]),
     ("tables", "Years of Files A, B and C are downloaded and in no table.", "ledger.years", ["absorb", "ticket"]),
     ("tables", "Files A, B and C do not agree, or changed their shape.", "ledger.agree", ["ticket"]),
+    ("tables", "Nobody follows the programs from paper to contract to account any more.", "trace.runs", ["trace", "ticket"]),
+    ("tables", "What was followed can not be true: more than a whole account, or a finished year that shrinks.", "trace.sane", ["trace", "ticket"]),
     ("models", "Model replies are still cut off on the real models.", "models.room", ["ticket"]),
     ("bridge", "The running bridge is not the code in git.", "bridge.same", ["ticket"]),
     ("bridge", "A part of the bridge that another part needs is missing.", "bridge.whole", ["ticket", "owner"]),
@@ -45,9 +47,9 @@ def norm(t) -> str:
 
 
 class Risks:
-    def __init__(self, ai=AI, flows=None, tables_look=None, model=None, ticket=None, helps=None, repo=None, live=None, now=time.time, quick=False, fetch=None, learn=None, absorb=None):
+    def __init__(self, ai=AI, flows=None, tables_look=None, model=None, ticket=None, helps=None, repo=None, live=None, now=time.time, quick=False, fetch=None, learn=None, absorb=None, chains=None, patrol=None):
         self.ai, self.flows, self.look, self.model, self.ticket, self.helps, self.now, self.quick = Path(ai), flows, tables_look, model, ticket, helps, now, quick
-        self.fetch, self.learn, self.absorb = fetch, learn, absorb
+        self.fetch, self.learn, self.absorb, self.chains, self.patrol = fetch, learn, absorb, chains, patrol
         self.home = self.ai / "logs/risks"; (self.home / "inbox").mkdir(parents=True, exist_ok=True)
         self.repo, self.live = Path(repo or self.ai / "git/knowledgehub/bridge"), Path(live or Path(__file__).resolve().parent)
         self.lk, self.busy, self.looked, self.learned = threading.RLock(), False, None, None
@@ -201,7 +203,7 @@ class Risks:
         r["tries"].append({"move": m, "at": self.now(), **({"result": "could not be done: " + res} if res else {})}); del r["tries"][:-12]
         if m in ("ticket", "owner") and not res:
             r["state"] = m
-        r["next"] = self.now() + (60 if res or m in ("heal", "hold", "copy", "fetch", "absorb") else 3600 if m == "second" else DAY)
+        r["next"] = self.now() + (60 if res or m in ("heal", "hold", "copy", "fetch", "absorb", "trace") else 3600 if m == "second" else DAY)
         r["due"] = max(r["due"], self.now() + 2 * DAY)
         self._log("move", r, move=m, result=res)
 
@@ -210,8 +212,8 @@ class Risks:
             r["held"] = True
         elif m == "heal":
             self.looked = None                                # the tool looks for the names itself at each look, so a fresh look is the repair
-        elif m in ("fetch", "absorb"):
-            f = self.fetch if m == "fetch" else self.absorb; self.learned = None
+        elif m in ("fetch", "absorb", "trace"):
+            f = {"fetch": self.fetch, "absorb": self.absorb, "trace": self.patrol}[m]; self.learned = None
             x = f() if f else {"text": "there is nothing here that can fetch it"}; self.looked = None
             return "" if x.get("ok") else str(x.get("text") or x.get("error"))[:200]
         elif m == "copy":
@@ -317,6 +319,23 @@ def agree(R, r=None):
     return not bad, " ".join(bad)[:550] if bad else f"{len(x.get('lines') or [])} things measured, all in order. {(x.get('proof') or {}).get('text', '')}"
 
 
+def runs(R, r=None):
+    c = R.chains() if R.chains else None
+    if not R.chains:
+        return None, "No tracing here."
+    if not c or not c["n"]:
+        return False, "No program was followed yet." + (f" Last round: {c['said']}" if c and c.get("said") else "")
+    d = (R.now() - c["at"]) / DAY
+    return d <= 3 or "rest until" in str(c.get("said")), f"{c['n']} programs followed. The last pass was {d:.1f} days ago. {c.get('said') or ''}"[:500]
+
+
+def sane(R, r=None):
+    c = R.chains() if R.chains else None
+    if not c or not c["n"]:
+        return None, "Nothing was followed yet."
+    return not c["less"], " ".join(c["less"])[:500] if c["less"] else f"The sums of {c['n']} programs fit into their accounts and years."
+
+
 def room(R, r=None):
     n = c = 0
     for f in (R.ai / "logs/hub-flows").glob("*.calls.jsonl"):
@@ -415,7 +434,7 @@ def port(n):
     return f
 
 
-CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
+CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "trace.sane": sane, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
 
 if __name__ == "__main__":
     a = sys.argv[1:]

@@ -606,6 +606,46 @@ def books() -> dict | None:
         return None
 
 
+TRACED = {"at": 0.0, "said": ""}
+
+
+def patrol() -> dict:
+    """One round of following a program through the files (kh_follow.py), with nobody asking. The subjects of the missions come first, then the programs that stand in the award file."""
+    TRACED["at"] = time.time(); W = FLOWS.atlas; subs = []
+    for w in W.worlds.values() if W else []:
+        subs += [{"names": x["names"], "accounts": x.get("accounts") or []} for x in w["subjects"]]
+        subs += [{"names": x["names"][:1]} for i, x in W.know(w["id"])["subjects"].items() if x.get("names") and i not in {y["id"] for y in w["subjects"]}]
+    r = tables({"subjects": subs[:40]}, "patrol", tool="kh_follow.py", wait=2400); TRACED["said"] = r.get("error") or r.get("text", "")
+    (LAB / "follow").mkdir(parents=True, exist_ok=True)
+    with open(LAB / "follow/rounds.jsonl", "a", encoding="utf-8") as h:
+        h.write(json.dumps({"at": time.time(), **{k: r.get(k) for k in ("id", "text", "error", "papers", "rest", "seconds")}}, ensure_ascii=False) + "\n")
+    return {**r, "ok": not r.get("error")}
+
+
+def patrols():
+    """Every two hours while no mission runs. When all programs rest, twice a day: a new file or paper wakes them. logs/conductor/OFF stops this too."""
+    rest = 0
+    while True:
+        time.sleep(600)
+        try:
+            with FLOWS.cv:
+                busy = any(s["status"] in ("running", "queued") for s in FLOWS.mem.values())
+            if busy or (AI / "logs/conductor/OFF").exists() or RISKS and RISKS.held("tables") or time.time() - TRACED["at"] < (43200 if rest else 7200):
+                continue
+            rest = bool(patrol().get("rest"))
+        except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
+            TRACED["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
+
+
+def chains() -> dict | None:
+    """How far each program was followed, for the page Knows and the risk watch."""
+    try:
+        import kh_follow_view
+        return kh_follow_view.view(LAB / "follow", TRACED)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def risk_ticket(where: str, why: str, note: str) -> str:
     """A risk whose plan needs a change of code goes to the coach's desk, with what the check saw."""
     tid = "r" + time.strftime("%Y%m%d-%H%M%S-") + os.urandom(2).hex()
@@ -614,12 +654,12 @@ def risk_ticket(where: str, why: str, note: str) -> str:
     return tid
 
 
-def tables(body: dict, *how, tool="kh_tables.py") -> dict:
+def tables(body: dict, *how, tool="kh_tables.py", wait=600) -> dict:
     """The big tables, read only. The agent's python has the engine that reads them (kh_tables.py)."""
     try:
-        r = subprocess.run([PY, str(Path(__file__).resolve().parent / tool), *how], input=json.dumps(body), cwd=AGENT, capture_output=True, text=True, timeout=600, env={**os.environ, "KH_AI_DATA": str(AI)})
+        r = subprocess.run([PY, str(Path(__file__).resolve().parent / tool), *how], input=json.dumps(body), cwd=AGENT, capture_output=True, text=True, timeout=wait, env={**os.environ, "KH_AI_DATA": str(AI), "KH_FOLLOW": str(LAB / "follow")})
     except subprocess.TimeoutExpired:
-        return {"error": "the tables gave no answer in ten minutes"}
+        return {"error": f"the tables gave no answer in {wait // 60} minutes"}
     x = r.stdout.rsplit("@@KH@@", 1)
     return json.loads(x[1]) if len(x) == 2 else {"error": (r.stderr or r.stdout)[-400:] or "no reply"}
 
@@ -662,7 +702,7 @@ PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists
 
 def desk() -> dict:
     """The owner's part: what waits for a person, the goals, the limits and the answer key."""
-    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
+    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "chains": chains(), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
 
 
 def told(kind: str, b: dict) -> None:
@@ -913,6 +953,7 @@ def load_flows() -> None:
     FLOWS.tables_fn = tables
     FLOWS.raw_fn = lambda b: tables(b, tool="kh_raw.py")
     FLOWS.ledger_fn = lambda b: tables(b, *(["learn"] if b.get("learn") else []), tool="kh_ledger.py")
+    FLOWS.follow_fn = lambda b: tables(b, tool="kh_follow.py")
     FLOWS.atlas = kh_atlas.Atlas(LAB)                      # what the framework knows about its field, and what it knows it does not know
 
 
@@ -1027,9 +1068,9 @@ if __name__ == "__main__":
     AWAKE = stay_awake()
     if os.environ.get("KH_CONDUCTOR") != "off":              # the orchestrator: sees what goes wrong, acts, checks, learns
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
-        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"))
+        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol)
         FLOWS.held_fn = RISKS.held
-        CONDUCTOR.start()
+        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         FLOWS.closing = True

@@ -96,6 +96,7 @@ class Flows:
         self.tables_fn = None                                # the same (kh_tables.py)
         self.raw_fn = None                                   # papers of the raw store that no search finds yet (kh_raw.py)
         self.ledger_fn = None                                # Files A, B and C: any question (kh_ledger.py)
+        self.follow_fn = None                                 # follows the subject from file to file (kh_follow.py)
         self.held_fn = None                                  # sources on hold until their check passes (kh_risk.py)
         self.mem: dict[str, dict] = {}
         self.sig: dict[str, list] = {}
@@ -553,6 +554,49 @@ class Flows:
     def _subject(self, a) -> dict:
         return next((x for x in self.atlas.worlds[a["world"]]["subjects"] if x["id"] == a["subject"]), {})
 
+    def _follow(self, s, b) -> int:
+        """No file gives the money of one weapon, so it is followed from key to key: paper, contract, award, account, whole account, and back. The lead proposes words, code tests them.
+        A pass runs in the first round, and again when pages brought contract numbers since. What stays open is searched in the papers."""
+        c, a = s["ctx"], self._aware(s)
+        if not self.follow_fn or s["mission"] != "solve" or not a or not a["names"] or (self.held_fn and self.held_fn("tables")):
+            return 0
+        keys = (self.atlas.know(a["world"])["subjects"].get(a["subject"]) or {}).get("keys", {}).get("piid", {}); pages = {k: r for k, r in keys.items() if not r.startswith("USAspending/")}
+        t = c.setdefault("followed", {"runs": 0, "pages": [], "words": None, "lines": []})
+        if t["runs"] >= 4 or (t["runs"] and set(pages) <= set(t["pages"])):
+            return 0
+        try:
+            if t["words"] is None:
+                r = self._ask_json(s, b, "specialist", "Give words that stand in the texts of contracts for this subject when the text does not name the subject itself: engines, major parts, software, support systems, program offices. Real names only, no plain words. Plain code tests each word and drops the wrong ones. Reply with JSON only: " '{"words": ["..."]}. Ten at most.', f"Subject: {', '.join(a['names'])}\n\nMission: {self.mission_text(s)}")
+                t["words"] = [str(w)[:30] for w in (r.get("words") if isinstance(r, dict) else r) or []][:10]
+            r = self.follow_fn({"names": a["names"] if any(x["id"] == a["subject"] for x in self.atlas.worlds[a["world"]]["subjects"]) else a["names"][:1], "accounts": self._subject(a).get("accounts") or [], "pages": pages, "words": t["words"]})
+        except Halt:                                         # the owner stopped the mission
+            raise
+        except Exception as e:  # noqa: BLE001  (without the trace the work goes on)
+            r = {"error": str(e)[:200]}
+        t["runs"] += 1; t["pages"] = sorted(pages)
+        if r.get("error"):
+            x = f"The subject could not be followed through the files: {r['error']}"; c.setdefault("holes", []).append(x); self._tell(s, b, "note", x)
+            return 0
+        seen, n = {p["ref"]: p for p in c.setdefault("passages", [])}, 0
+        for k in r.get("cards") or []:
+            old = seen.get(k["ref"])
+            if old and old["text"] == k["text"]:
+                continue
+            n += 1; pid = old["id"] if old else f"P{len(seen) + 1}"
+            if old:                                          # a later pass knows more: its card takes the place of the earlier one, and so do its facts
+                old["text"] = k["text"]
+                for x in ("found", "ledger"):
+                    c[x] = [f for f in c.get(x) or [] if not (f.get("passage") == pid or f.get("ref") == k["ref"])]
+            else:
+                seen[k["ref"]] = {}; c["passages"].append({"id": pid, "ref": k["ref"], "text": k["text"], "kind": "table", "round": s["round"], "read": True})
+            c.setdefault("found", []).extend({**f, "passage": pid} for f in k["facts"])
+        c["leads"] = (r.get("asks") or [])[:6] + (c.get("leads") or [])
+        t["lines"] = [r["text"], *[f["what"] for f in r.get("finds") or [] if f["kind"] not in ("no paper", "unproven")][:10]]
+        for x in r.get("log") or []:
+            self._tell(s, b, "note", x)
+        self._tell(s, b, "out", r["text"])
+        return n
+
     def _ledger(self, s, b) -> int:
         """The accounting files. The lead fills in forms, plain code answers them. In a mission about a subject the accounts behind it are also looked at without being asked."""
         c, ac = s["ctx"], []
@@ -879,7 +923,7 @@ class Flows:
             c["queries"] = (c.get("queries") or []) + owed; c["asked"] = (c.get("asked") or []) + owed
             c.pop("dry", None)
             self._tell(s, b, "out", f"{len(owed)} searches for what should exist and was not opened yet.")
-        tab = self._papers(s, b) + self._tables(s, b) + self._ledger(s, b)
+        tab = self._papers(s, b) + self._tables(s, b) + self._ledger(s, b) + self._follow(s, b)
         if c.get("dry"):
             return self._tell(s, b, "out", "Nothing new to search for in the pages.") if tab else self._tell(s, b, "out", "Nothing new to search for.")
         where = (s["params"].get("brief") or {}).get("where")
@@ -1150,6 +1194,8 @@ class Flows:
                 L += ["", "## From budget to contract to ledger", "", "| FY | Procurement in the budget | Development in the budget | Signed contracts that carry the program | The same contracts in File C |", "|---|---|---|---|---|"]
                 L += [f"| FY{y} | {m((g(asked, y) or {}).get('p1'))} | {m((g(asked, y) or {}).get('r1'))} | {m(g(tb.get('signed') or {}, y))} | {m(g(tb.get('ledger') or {}, y))} |" for y in ys]
                 L += ["", "The columns do not have to be equal. Money of one year is signed over several years, contracts also carry operation money and money of other countries, and File C leaves out most large contracts. " + (c.get("papers") or {}).get("proof", "")]
+            if (c.get("followed") or {}).get("lines"):
+                L += ["", "## How far the money could be followed", "", c["followed"]["lines"][0], "", *[f"- {x}" for x in c["followed"]["lines"][1:]]]
             if tb.get("sf_tie"):
                 L += ["", "## SF 133 against File A", "", f"{tb['sf_tie']['agree']} of {tb['sf_tie']['compared']} account years agree within 1 percent."] + [f"- {y}" for y in tb["sf_tie"]["open"]]
             for x in (c.get("tables") or {}).get("tie") or []:
