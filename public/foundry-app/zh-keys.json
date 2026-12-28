@@ -1,4 +1,5 @@
-["(raw)",
+[
+"(raw)",
 "+ table, after Code agent",
 "+ table, after Fact ledger",
 "+ verdict, after Sealed exam",
@@ -6269,5 +6270,8 @@
 "Facts are missing.",
 "No event for more than {0} minutes.",
 "A model call ends after {0} minutes at the latest.",
-"New"
+"New",
+"Line of accounting, used as a filter",
+"SAR and budget books say in which account, activity and line the money of a program stands. The same elements stand in the money files. Contracts on record judge each filter.",
+"{0} filters that cut"
 ]

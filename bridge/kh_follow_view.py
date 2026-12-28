@@ -20,6 +20,13 @@ def load(p, d):
         return d
 
 
+def lines(home) -> list[dict]:
+    """The line of accounting of each program (kh_line.py): the filters it gives, and how well they worked."""
+    ps = [load(f, {}) for f in Path(home).glob("*.json") if f.name not in ("filters.json", "budget.json")] if Path(home).exists() else []
+    return [{"name": s["names"][0], "text": s["text"].split(": ", 1)[-1], "py": s.get("py") or 0, "filters": [f"{f['account']}, activity {f['activity']}" + (f", money of FY{f['years'][0]}" if s.get("py") and f["years"] == [s["py"]] else "") for f in s["filters"] if not f.get("wide")][:8],
+             "finds": [f["what"] for f in s["finds"]][:3]} for s in sorted((p for p in ps if p.get("text")), key=lambda s: -s["at"])][:20]
+
+
 def view(home, now=None) -> dict | None:
     home = Path(home); ps = [p for p in (load(f, {}) for f in home.glob("*.json") if f.name != "ways.json") if p.get("passes")] if home.exists() else []; now = now or {}
     if not ps:

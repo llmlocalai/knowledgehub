@@ -619,6 +619,10 @@ def patrol() -> dict:
         subs += [{"names": x["names"], "accounts": x.get("accounts") or []} for x in w["subjects"]]
         subs += [{"names": x["names"][:1]} for i, x in W.know(w["id"])["subjects"].items() if x.get("names") and i not in {y["id"] for y in w["subjects"]}]
     r = tables({"subjects": subs[:40]}, "patrol", tool="kh_follow.py", wait=2400); TRACED["said"] = r.get("error") or r.get("text", "")
+    y = tables({"subjects": subs[:40]}, "patrol", tool="kh_line.py", wait=1200)      # then the line of accounting of the program whose turn it is
+    if r.get("rest") and not y.get("rest") and not y.get("error"):
+        r["rest"] = False
+    TRACED["said"] = f"{TRACED['said']} {y.get('error') or y.get('text', '')}"[:900]
     (LAB / "follow").mkdir(parents=True, exist_ok=True)
     with open(LAB / "follow/rounds.jsonl", "a", encoding="utf-8") as h:
         h.write(json.dumps({"at": time.time(), **{k: r.get(k) for k in ("id", "text", "error", "papers", "rest", "seconds")}}, ensure_ascii=False) + "\n")
@@ -672,7 +676,8 @@ def chains() -> dict | None:
     """How far each program was followed, for the page Knows and the risk watch."""
     try:
         import kh_follow_view
-        return kh_follow_view.view(LAB / "follow", TRACED)
+        v = kh_follow_view.view(LAB / "follow", TRACED); z = kh_follow_view.lines(LAB / "line")
+        return {**(v or {"at": None, "said": "", "n": 0, "programs": [], "ways": []}), "lines": z} if v or z else None
     except Exception:  # noqa: BLE001
         return None
 
@@ -985,6 +990,7 @@ def load_flows() -> None:
     FLOWS.raw_fn = lambda b: tables(b, tool="kh_raw.py")
     FLOWS.ledger_fn = lambda b: tables(b, *(["learn"] if b.get("learn") else []), tool="kh_ledger.py")
     FLOWS.follow_fn = lambda b: tables(b, tool="kh_follow.py")
+    FLOWS.line_fn = lambda b: tables(b, tool="kh_line.py", wait=900)
     FLOWS.study_fn = lambda b: tables(b, "study", tool="kh_case.py")
     FLOWS.atlas = kh_atlas.Atlas(LAB)                      # what the framework knows about its field, and what it knows it does not know
 

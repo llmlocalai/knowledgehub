@@ -6662,5 +6662,8 @@
 "Facts are missing.": "有事实缺失。",
 "No event for more than {0} minutes.": "超过 {0} 分钟没有任何动静。",
 "A model call ends after {0} minutes at the latest.": "一次模型调用最多 {0} 分钟就会结束。",
-"New": "新"
+"New": "新",
+"Line of accounting, used as a filter": "把会计科目行用作筛选条件",
+"SAR and budget books say in which account, activity and line the money of a program stands. The same elements stand in the money files. Contracts on record judge each filter.": "SAR 和预算书写明一个项目的钱在哪个账户、哪个活动、哪个行项目。资金文件里也有同样的要素。每个筛选条件由已有记录的合同来评判。",
+"{0} filters that cut": "{0} 个有效的筛选条件"
 }
