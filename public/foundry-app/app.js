@@ -11,6 +11,7 @@ try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.swap && s.placed &
 const past = [], future = [], R = { token: 0, i: -1, round: 1, on: false, paused: false, wait: null, done: new Set(), log: [] };
 const L = { lab: null, on: false, write: false, health: null, flow: null, seen: 0, flows: [], runs: [], scores: null, models: null, sources: [], job: null, out: null, later: "", form: false, q: [], busy: false };
 const FULL = ["map", "solutions", "tuning", "improve", "missions", "guide", "steps", "tracker", "play", "plan", "fmr", "facts", "setup", "build", "desk"]; let SOL = []; try { SOL = await (await fetch("./solutions.json")).json(); } catch {}
+globalThis.Foundry ||= new Proxy({}, { get: () => () => null });
 let page = "building", sel = null, tab = "tele", held = null, fresh = null, hov = null, gl = false, room = null, rounds = 2, labels = true, pics = {}, stn = "learn", gq = "", step = "lib.download", play1 = null, tf = "all", open2 = ""; try { const s = localStorage.getItem(KEY + ".step"); if (ALLSTEPS.some(a => a.key === s)) step = s; } catch {}
 
 const spare = k => SPARES.find(s => s.kind === k), rm = id => ROOMS.find(r => r.id === id), mission = () => MISSIONS.find(m => m.id === D.mission);
@@ -215,7 +216,7 @@ async function openRow(id) {
 }
 function go(p, keep) { // building and room pages keep the 3D stage; map, missions and guide are full pages
   const was = page; page = PAGES[p] || FULL.includes(p) ? p : "building"; const st = page === "building" || PAGES[page]; $("cc").hidden = !st; document.querySelectorAll("nav [data-go]").forEach(b => b.setAttribute("aria-pressed", b.dataset.go === page || (b.dataset.go === "building" && !!PAGES[page])));
-  if (gl && st && !keep) { room = PAGES[page] ? page : null; Foundry.look(room || "all"); } if (PAGES[page] && !keep) tab = "tele"; title(); left(); pane(); dock(); body(); if (was !== page && !keep) scrollTo(0, 0); if (page !== "steps") stopShow(); if (was !== page && Truth.pages[page]) { const m = T.at !== page && T.msg; Truth.enter(page, TX()); if (m) redraw(); } try { history.replaceState(null, "", "#" + page); } catch {} if (host && was !== page) tell({ page }); if (gl && st) requestAnimationFrame(place);
+  if (gl && st && !keep) { room = PAGES[page] ? page : null; Foundry.look(room || "all"); } if (PAGES[page] && !keep) tab = "tele"; title(); left(); pane(); dock(); body(); if (was !== page && !keep) scrollTo(0, 0); if (page !== "steps") stopShow(); if (was !== page && Truth.pages[page]) { const m = T.at !== page && T.msg; Truth.enter(page, TX()); if (m) redraw(); } try { history.replaceState(null, "", "#" + page); } catch {} if (host && was !== page) tell({ page }); if (gl && st) requestAnimationFrame(place); if (st) building(); else if (!shipped) thumbs();
 }
 function title() { const r = rm(room || page); $("tH").innerHTML = r ? `${r.name}. <em>${PAGES[r.id].q}</em>` : "Eight rooms, <em>one loop of work</em>"; $("tP").textContent = r ? r.job + "." : "Files arrive at Intake. What the lab learns goes back to the agents."; $("tB").hidden = !PAGES[page]; $("tB").textContent = PAGES[page] ? `Read the ${rm(page).name} page ↓` : ""; }
 
@@ -312,8 +313,24 @@ if (host) { addEventListener("message", e => { if (e.origin === location.origin 
 const isDark = () => host ? host.classList.contains("dark") : own ?? (root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches);
 function paint() { const d = isDark(); if (paint.d === d) return; paint.d = d; root.classList.toggle("dark", d); if (filmed()) reel(); $("lt").setAttribute("aria-pressed", !d); $("dk").setAttribute("aria-pressed", d); if (gl) { Foundry.theme(d); refresh(true); clock(Foundry.getHour()); } } const mode = d => { own = d; try { localStorage.setItem(KEY + ".dark", d); } catch {} paint(); }; on("lt", () => mode(false)); on("dk", () => mode(true)); new MutationObserver(paint).observe(root, { attributes: true, attributeFilter: ["data-theme"] }); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", paint);
 
+// The building is heavy, so it loads only when somebody opens a view that shows it. Every other view is drawn at once.
+// Until then Foundry answers every call with nothing. scene.js puts the real one in its place.
+let coming = null;
+function building() {
+  return coming ||= (async () => {
+    try { await Promise.race([document.fonts.load("150px 'Instrument Serif'"), nap(1500)]); } catch {}
+    try { await import("./scene.js"); Foundry.init($("stage"), { click: h => { if (!h) return; if (h.block) pick(h.block); else if (h.socket) put(h.socket); }, hover: h => { const n = h?.block || h?.socket || null; if (n !== hov) { hov = n; place(); } }, frame: place }); gl = true; } catch (e) { console.error(e); $("load").textContent = "3D graphics are off in this browser. The process map, missions and pages still work."; $("tb").hidden = true; }
+    if (!gl) return; $("load").remove(); paint.d = null; paint(); room = PAGES[page] ? page : null; Foundry.look(room || "all"); title(); place(); thumbs();
+  })();
+}
+// Small pictures of the blocks. They ship with the site; only a block that has none yet is drawn here.
+let shipped = null;
+async function thumbs() {
+  try { pics = { ...(await (shipped ||= fetch("./thumbs.json").then(r => (r.ok ? r.json() : {})))), ...pics }; } catch {}
+  const miss = [...BLOCKS, ...SPARES].map(b => ({ ...b, key: keyOf(b) })).filter(b => !pics[b.key]);
+  if (gl && miss.length) pics = { ...pics, ...Foundry.thumbs(miss) };
+  left(); pane(); if (!busyPage()) body();
+}
 (async () => {
-  root.classList.toggle("dark", isDark()); refresh(); try { await Promise.race([document.fonts.load("150px 'Instrument Serif'"), nap(1500)]); } catch {}
-  await globalThis.KH_TR?.done; try { await import("./scene.js"); Foundry.init($("stage"), { click: h => { if (!h) return; if (h.block) pick(h.block); else if (h.socket) put(h.socket); }, hover: h => { const n = h?.block || h?.socket || null; if (n !== hov) { hov = n; place(); } }, frame: place }); gl = true; } catch (e) { console.error(e); $("load").textContent = "3D graphics are off in this browser. The process map, missions and pages still work."; $("tb").hidden = true; }
-  if (gl) $("load").remove(); paint(); const h = location.hash.slice(1); go(PAGES[h] || FULL.includes(h) ? h : "building"); if (gl) setTimeout(() => { pics = Foundry.thumbs([...BLOCKS, ...SPARES].map(b => ({ ...b, key: keyOf(b) }))); left(); pane(); body(); }, 60); S.sub(take); take();
+  root.classList.toggle("dark", isDark()); await globalThis.KH_TR?.done; paint(); const h = location.hash.slice(1); go(PAGES[h] || FULL.includes(h) ? h : "building"); refresh(); S.sub(take); take();
 })();

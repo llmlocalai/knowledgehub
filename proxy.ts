@@ -13,7 +13,7 @@ export function proxy(req: NextRequest) {
   if (validSession(req.cookies.get(COOKIE)?.value, pass)) return NextResponse.next();
   // A page goes to the sign-in form. Data and scripts get a plain 401 that the pages recognize.
   const isPage = req.method === "GET" && !path.startsWith("/api/") && (req.headers.get("accept") ?? "").includes("text/html");
-  if (!isPage) return NextResponse.json({ error: "sign in first", signin: true }, { status: 401 });
+  if (!isPage) return NextResponse.json({ error: "sign in first", signin: true }, { status: 401, headers: { "Cache-Control": "no-store" } });
   const to = new URL("/login", req.url);
   if (path !== "/") to.searchParams.set("next", path + req.nextUrl.search);
   return NextResponse.redirect(to);
