@@ -306,7 +306,7 @@ class Conductor:
         n = next((x for x in list(self.flows.mem.values()) if x["id"] != s["id"] and x["status"] in ("running", "queued") and x["started"] > s["started"] and self._same(x, s)), None)
         if n:                                                 # two old runs with the same loss need one new run
             c["next"] = n["id"]; return ""
-        v = self.flows.start({"mission": s["mission"], "rounds": s["rounds"], "line": True, "params": {"ask": s["params"].get("ask", ""), **p}})
+        v = self.flows.start({"mission": s["mission"], "rounds": s["rounds"], "line": True, "auto": s["mission"] == "solve", "params": {"ask": s["params"].get("ask", ""), **p}})
         with self.flows.cv:
             self.flows._event(self.flows.mem[v["id"]], v["at"], "note", "Started by the conductor: facts of an earlier run may be missing.")
             self.flows._event(s, s["at"], "note", f"The conductor started this again as {v['id']}. {c['text']}")

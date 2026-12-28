@@ -27,6 +27,11 @@ X.close(a); b = A.Atlas(T / "a").orient("What did the F-35 cost?", (), FILES); o
 w = json.loads((HERE / "world-dod-fm.json").read_text()); ok("the given picture is never changed by what is learned", X.worlds["dod-fm"] == w)
 c = X.orient("How do bakery ovens lose heat over a week?", (), []); ok("a field nobody described is met without a wrong picture", c["world"] == "open" and not c["records"] and X.text(c) == "" and X.report(c) == [])
 X.ask(c, lambda s, u: {"more": [{"what": "Energy bills", "search": "monthly gas bill oven", "why": "shows use"}]}); ok("there curiosity is the first source", X.open(c) and "gas bill" in X.open(c)[0], X.open(c))
+PG = "(U) F-35 Engine Subprogram\n(U) Current Estimate Compared with Current Baseline\nCategory (CY$M) Base Year: 2012\nAcquisition Cost\n 66,631.9\n 65,212.6\n"      # a real page, 2027
+f = {"fact": "The F-35 all-variant total acquisition cost current estimate is $65,212.6M.", "subject": "total acquisition cost", "quote": "Acquisition Cost\n 66,631.9\n 65,212.6", "ok": True}
+g = {**f, "fact": "The F-35 engine acquisition cost current estimate is $65,212.6M."}; h = {**f}; n = {**f}
+ok("a number of a part given as one of the whole is disputed", A.bound(f, PG, ["F-35"]) and not f["ok"] and "Engine Subprogram" in f["why"] and f["scope"] == "F-35 Engine Subprogram", f)
+ok("said as the part it stands", not A.bound(g, PG, ["F-35"]) and g["ok"] and g["scope"]); ok("a heading below the quote, or of something else, changes nothing", not A.bound(h, f["quote"] + "\n" + PG.splitlines()[0], ["F-35"]) and h["ok"] and not A.bound(n, "0358: Utility and Subsystem\n" + f["quote"], ["F-35"]) and n["ok"])
 src = (HERE / "kh_atlas.py").read_text(); ok("no subject stands in the code", not re.search(r"F-35|CVN|Navy|Treasury", src.split('"""', 2)[2]))
 
 # a whole mission: the same models and the same library, with and without the picture

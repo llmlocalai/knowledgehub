@@ -1,4 +1,5 @@
 {"about": "Who reads a cost position of a weapon program, what each has to decide, and which numbers answer it. No program stands in here. A question without its numbers is open and becomes a search.",
+ "kinds": ["acquisition", "program cost"],
  "quantities": {
   "limit": "cost limitation baseline|cost cap|statutory (?:cost )?(?:cap|limit)",
   "total": "total ship estimate|total (?:estimated )?procurement cost|end cost|total estimate|total program cost|acquisition cost",

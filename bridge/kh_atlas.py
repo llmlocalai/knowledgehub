@@ -42,6 +42,28 @@ def letters(long: str, short: str) -> bool:
     return bool(w) and w[0] == short[0].lower()
 
 
+PARTPAGE = re.compile(r"^[ \t]*(?:\(U\)[ \t]*)?([^\n]{0,60}\bsub-?(?:program|system)s?\b[^\n]{0,30})$", re.I | re.M)
+
+
+def scope(f: dict, text: str, names) -> str:
+    """The part of the subject that a page is about, from the last heading above the quote. A table under "X Engine Subprogram" says nothing about the whole X."""
+    if not text:
+        return ""
+    q = str(f.get("quote") or ""); at = next((i for i in (text.find(x) for x in (q, *q.splitlines()[::-1]) if len(x.strip()) > 3) if i >= 0), 0)
+    hs = [m[1].strip() for m in PARTPAGE.finditer(text) if m.start() <= at and any(low(n) in low(m[1]) for n in names if n)]
+    return hs[-1] if hs else ""
+
+
+def bound(f: dict, text: str, names) -> bool:
+    """Keeps the heading with the fact. A fact that gives a number of a part as one of the whole is disputed. True when it was."""
+    f["scope"] = h = scope(f, text, names)
+    own = {w for n in names for w in re.findall(r"[a-z0-9]+", low(n))} | {"program", "subprogram", "subprograms", "system", "subsystem", "subsystems", "sub"}
+    ws = [w for w in re.findall(r"[a-z0-9]{3,}", low(h)) if w not in own]; t = low(f"{f.get('subject', '')} {f.get('fact', '')}")
+    if ws and not any(w in t for w in ws) and f.get("ok", True):
+        f.update(ok=False, why=f"The page is about \"{h}\". The fact gives its number as one of the whole."); return True
+    return False
+
+
 class Atlas:
     def __init__(self, home, worlds=HERE):
         self.home, self.lk = Path(home) / "atlas", threading.RLock()
@@ -200,6 +222,8 @@ class Atlas:
         f["part"] = next((p for p in a["parts"] if low(p) in wide), "")
         f["who"] = next((n for n, rx in w["services"].items() if re.search(rx, wide, re.I)), "") or ((a["parts"].get(f["part"]) or [""])[0] if len(a["parts"].get(f["part"]) or []) == 1 else "")
         f["dollars"] = "base-year" if re.search(r"base[- ]year|constant|\bby ?20\d\d", wide) else "then-year" if re.search(r"then[- ]year|current dollars|\bty\b", wide) else ""
+        if passage:
+            bound(f, passage["text"] if isinstance(passage, dict) else str(passage), a.get("names") or [])
         if f["stage"]:
             a["found"][f["stage"]] = a["found"].get(f["stage"], 0) + 1
         odd = f"{f['who']} is not expected here" if f["who"] in a["none"] else f"{f['part']} was expected for {' and '.join(a['parts'][f['part']])}, this says {f['who']}" if f["part"] and f["who"] and a["parts"][f["part"]] and f["who"] not in a["parts"][f["part"]] else ""

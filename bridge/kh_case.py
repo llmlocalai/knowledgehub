@@ -164,6 +164,18 @@ def when(f) -> int:
     return int(pb[1]) if pb else max([int(x) for x in re.findall(r"\b(20[0-4]\d)\b", t)] or [0])
 
 
+def base(f) -> str:
+    """Then-year or base-year dollars, from the words of the fact. Both in one fact: the words next to the first amount decide."""
+    t = str(f.get("fact") or ""); a = re.search(r"\$[\d,.]+", t); t = t[max(0, a.start() - 60):a.end() + 60] if a and len(re.findall(r"then[- ]year|base[- ]year|constant", t, re.I)) > 1 else f"{t} {f.get('value', '')}"
+    return "base-year" if re.search(r"base[- ]year|constant|\b[BC]Y ?20\d\d", t, re.I) else "then-year" if re.search(r"then[- ]year|\bTY", t, re.I) else ""
+
+
+def apart(f, parts=()) -> bool:
+    """An amount for one unit, for one part, or the request of one year is not a total."""
+    t = f"{f.get('subject', '')} {f.get('fact', '')}"
+    return bool(f.get("scope")) or any(re.search(rf"\b{re.escape(p)}s?\b", t, re.I) for p in parts) or bool(re.search(r"\bunit cost\b|\bper (?:aircraft|unit|ship)\b|\bsub-?program\b|divided by", t, re.I)) or bool(re.search(r"\brequest(?:ed)?\b", t, re.I) and not re.search(r"estimate", t, re.I))
+
+
 # ---- the plan: who reads it, what they ask, which words answer it
 def check_plan(p) -> dict:
     """A plan of a model is data. Code makes the patterns from plain words, and refuses a plan that asks nobody, asks the same twice, or leaves no room to be wrong."""
@@ -223,16 +235,27 @@ class Case:
         self.f.parent.mkdir(parents=True, exist_ok=True); t = self.f.with_suffix(".tmp"); t.write_text(json.dumps(self.s, indent=1, ensure_ascii=False), encoding="utf-8"); t.replace(self.f)
 
     def learn(self, facts, study=None):
-        have = {(f["fact"], f["ref"]) for f in self.s["facts"]}
+        have = {(f["fact"], f["ref"]) for f in self.s["facts"]}; facts = list(facts); self._heads(facts)
         for f in facts:
             if f.get("ok", True) and (f["fact"], f["ref"]) not in have:
-                have.add((f["fact"], f["ref"])); self.s["facts"].append({k: f.get(k, "") for k in ("fact", "subject", "period", "value", "ref", "by")} | {"quote": str(f.get("quote") or "")[:300]})
+                have.add((f["fact"], f["ref"])); self.s["facts"].append({k: f.get(k, "") for k in ("fact", "subject", "period", "value", "ref", "by", "scope")} | {"quote": str(f.get("quote") or "")[:300]})
         self.s["facts"] = self.s["facts"][-600:]
         if study and not study.get("error"):
             for k in ("finds", "doubts"):
                 self.s["study"][k] = study.get(k) or self.s["study"].get(k) or []
 
+    def _heads(self, facts):
+        """Headings of pages about a part. Their words tell later which other facts speak of that part too."""
+        self.s["heads"] = list(dict.fromkeys((self.s.get("heads") or []) + [f["scope"] for f in facts if f.get("scope")]))[-40:]
+
+    def parts(self) -> list[str]:
+        """The words that name a part, learned from headings. A word that most facts carry names the whole."""
+        own = {w for n in self.names for w in re.findall(r"[a-z0-9]+", n.lower())} | {"program", "subprogram", "subsystem", "system", "sub"}; F = [f["fact"].lower() for f in self.s["facts"]]
+        ws = {w for h in self.s.get("heads") or [] for w in re.findall(r"[a-z]{4,}", h.lower())} - own
+        return [w for w in ws if sum(w in t for t in F) <= .3 * len(F)]
+
     def drop(self, facts):
+        self._heads(facts)
         no = {(f["fact"], f["ref"]) for f in facts}; self.s["facts"] = [f for f in self.s["facts"] if (f["fact"], f["ref"]) not in no]
 
     def get(self, q, need_name=True) -> list[dict]:
@@ -242,12 +265,12 @@ class Case:
             t = f"{f['subject']}. {f['fact']}"
             if rx.search(t) and (self.P.search(t) or not need_name):
                 m = re.search(rx.pattern + r"[^$]{0,90}", f["fact"], re.I); a = kh_tie.amounts(f["fact"][m.start():]) if m else []; a = a or kh_tie.amounts(f.get("value") or "") or kh_tie.amounts(f["fact"])
-                out.append({**f, "usd": a[0][0] if a else None, "y": when(f), "piid": next(iter(re.findall(r"\b[A-Z0-9]{6}-?\d\d-?[A-Z]-?[A-Z0-9]{4}\b", t)), "").replace("-", "")})
+                out.append({**f, "usd": a[0][0] if a else None, "y": when(f), "what": next((k for k in self.V.get("kinds") or [] if m and k in re.search(rx.pattern, f["fact"], re.I)[0].lower()), ""), "dollars": base(f), "piid": next(iter(re.findall(r"\b[A-Z0-9]{6}-?\d\d-?[A-Z]-?[A-Z0-9]{4}\b", t)), "").replace("-", "")})
         return sorted(out, key=lambda x: -x["y"])
 
     def answer(self, q) -> dict:
         """state: answered, partly or open. lines: finished sentences. why: what is missing."""
-        n, L, refs, why, do = self.names[0], [], [], "", q["do"]; g = {k: self.get(k) for k in q["of"]}; amt = lambda k: [f for f in g.get(k, []) if f["usd"] is not None]
+        n, L, refs, why, do, parts = self.names[0], [], [], "", q["do"], self.parts(); g = {k: self.get(k) for k in q["of"]}; amt = lambda k: [f for f in g.get(k, []) if f["usd"] is not None and not (q["do"] in ("growth", "headroom", "outside") and apart(f, parts) and k == "total" or f.get("scope"))]
         def say(t, *fs): L.append(t); refs.extend(f["ref"] for f in fs)
         if do == "headroom":
             a, b = amt("limit"), amt("total")
@@ -262,12 +285,16 @@ class Case:
             else:
                 why = "no limit was found" if not a else "no total estimate was found"
         elif do == "growth":
-            s = sorted({f["y"]: f for f in reversed(amt("total")) if f["y"]}.values(), key=lambda f: f["y"])
+            G: dict = {}                                     # like with like: one kind of amount, one kind of dollars
+            for f in reversed([f for k in q["of"] for f in amt(k) if not apart(f, parts)]):
+                if f["y"]:
+                    G.setdefault((f["what"], f["dollars"] == "base-year"), {})[f["y"]] = f
+            s = sorted(max(G.values(), key=lambda v: (len(v), max(v)), default={}).values(), key=lambda f: f["y"])
             if len(s) >= 2:
-                a, b = s[0], s[-1]; say(f"From {money(a['usd'])} ({a['y']}) to {money(b['usd'])} ({b['y']}): {100 * (b['usd'] / a['usd'] - 1):+.1f} percent in {b['y'] - a['y']} years, in then-year dollars.", a, b)
+                a, b = s[0], s[-1]; say(f"From {money(a['usd'])} ({a['y']}) to {money(b['usd'])} ({b['y']}): {100 * (b['usd'] / a['usd'] - 1):+.1f} percent in {b['y'] - a['y']} years, " + ("in base-year dollars." if a["dollars"] == "base-year" else "in then-year dollars." if all(f["dollars"] or f.get("by") == "table" for f in (a, b)) else "in then-year dollars as far as the sources say."), a, b)
                 j = max(zip(s, s[1:]), key=lambda p: abs(p[1]["usd"] - p[0]["usd"])); say(f"The largest step was {money(j[1]['usd'] - j[0]['usd'])}, between {j[0]['y']} and {j[1]['y']}.", *j)
             else:
-                why = "fewer than two dated estimates were found"
+                why = "fewer than two dated estimates of the same kind, in the same kind of dollars, were found"
         elif do == "outside":
             F, b = [f for f in self.s["study"]["finds"] if f.get("outside")], amt("total")
             for f in F:
@@ -292,7 +319,7 @@ class Case:
                 say(f"Together {money(s)} to go. The two dates differ, so this is a frame and not a bill.")
             why = "" if L else "the estimate at completion and the obligations of the same contract are not both here"
         elif do == "latest":
-            f = [f for f in amt(q["of"][0]) if f["y"]]
+            f = sorted((f for f in amt(q["of"][0]) if f["y"]), key=lambda f: (-f["y"], f.get("by") != "table", -f["usd"] if f.get("by") == "table" else 0))      # sums that code made and checked come first
             for x in [x for x in f if x["y"] == f[0]["y"]][:3] if f else []:
                 say(x["fact"], x)
             why = "" if L else "no dated request was found"

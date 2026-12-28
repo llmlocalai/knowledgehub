@@ -19,7 +19,7 @@ from __future__ import annotations
 import json, os, re, threading, time, uuid
 from pathlib import Path
 
-import kh_case, kh_key, kh_owner, kh_self, kh_tie
+import kh_atlas, kh_case, kh_key, kh_owner, kh_self, kh_tie
 
 ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
 RUN = re.compile(r"\d{8}-\d{6}-[a-z0-9-]{1,80}")
@@ -122,6 +122,10 @@ class Flows:
                 self._event(s, s.get("at") or "", "note", "The bridge restarted during this step. Press Resume to run the step again.")
                 self._save(s)
             self.mem[s["id"]] = s
+        for i in sorted(again, key=lambda i: self.mem[i]["started"]):
+            new = [self.mem[j] for j in again if self._older(self.mem[j], self.mem[i])]
+            if new:                                          # its questions stand in the newest run of the problem
+                s, n = self.mem[i], max(new, key=lambda x: x["started"]); self._take_over(n, s); s.update(status="stopped", finished=time.time()); again = [j for j in again if j != i]; self._save(s); self._save(n)
         if again:
             t = threading.Timer(1, lambda: [self._go(fid) for fid in again])      # after everything else is set up
             t.daemon = True; t.start()
@@ -279,8 +283,33 @@ class Flows:
         return {"id": s["id"], "status": "right" if good else "wrong"}
 
     def _open(self) -> int:
-        """Missions that count against the limit of four. Work that the framework started by itself and that only waits for a person holds nobody up."""
-        return sum(1 for s in self.mem.values() if s["status"] in LIVE and not (s.get("auto") and s["mission"] == "solve" and s["status"] == "waiting"))
+        """Missions that count against the limit of four. A result of a problem that only waits for a person uses no model, so it holds nobody up, whoever started it."""
+        return sum(1 for s in self.mem.values() if s["status"] in LIVE and not (s["mission"] == "solve" and s["status"] == "waiting" and (s.get("auto") or s.get("line") or s["params"].get("solution"))))
+
+    @staticmethod
+    def _older(s, o) -> bool:
+        """An earlier run of the same problem."""
+        return o is not s and s["mission"] == o["mission"] == "solve" and bool(s["params"].get("solution")) and o["params"].get("solution") == s["params"].get("solution") and o["started"] < s["started"]
+
+    def _take_over(self, s, o) -> int:
+        """One card for each problem. What the older one still asks and the newer one does not know goes along, so nothing is lost."""
+        led = s["ctx"].setdefault("ledger", []); have = {(f["fact"], f["ref"]) for f in led}; n = max([int(re.sub(r"\D", "", f["id"]) or 0) for f in led] or [0]); got = 0
+        for f in o["ctx"].get("ledger") or []:
+            if (f.get("round") or f.get("pending")) and f.get("by") != "table" and (f["fact"], f["ref"]) not in have:
+                have.add((f["fact"], f["ref"])); got += 1; led.append({**f, "id": f"F{n + got}", "round": 0, "pending": True})
+        o["why"] = f"Its questions moved to {s['id']}."
+        return got
+
+    def _rejudge(self, s) -> int:
+        """Facts that wait were kept by older rules. The rule about the part a page speaks of is applied before a person sees them."""
+        a = self._aware(s); n = 0
+        if not a:
+            return 0
+        text = {p["ref"]: p["text"] for o in list(self.mem.values()) if o is s or o["params"].get("solution") == s["params"].get("solution") for p in o["ctx"].get("passages") or []}
+        for f in s["ctx"].get("ledger") or []:
+            if (f.get("round") or f.get("pending")) and "scope" not in f and text.get(f["ref"]):
+                n += kh_atlas.bound(f, text[f["ref"]], a["names"])
+        return n
 
     def _next(self) -> None:
         """Start the next mission of the list: one at a time, and none while four missions are open."""
@@ -937,11 +966,14 @@ class Flows:
             if k == "send_back":
                 raise Halt()
         else:
-            fresh = [f for f in c.get("ledger") or [] if f.get("round") or f.get("pending")]      # with what earlier runs found and nobody judged yet
             if m == "solve":                                 # one card for each problem: the newest run takes over what an older one of its own still asks
-                for o in [o for o in list(self.mem.values()) if o is not s and o.get("auto") and o["status"] == "waiting" and o["params"].get("solution") == s["params"].get("solution")]:
+                for o in [o for o in list(self.mem.values()) if self._older(s, o) and o["status"] == "waiting"]:
                     with self.cv:
-                        o["why"] = f"Its questions moved to {s['id']}."; self.sig.setdefault(o["id"], []).append(("stop", "")); self.cv.notify_all()
+                        self._take_over(s, o); self.sig.setdefault(o["id"], []).append(("stop", "")); self.cv.notify_all()
+                n = self._rejudge(s)
+                if n:
+                    self._tell(s, b, "out", f"{n} facts are disputed: their page is about a part, and they speak of the whole.")
+            fresh = [f for f in c.get("ledger") or [] if f.get("round") or f.get("pending")]      # with what earlier runs found and nobody judged yet
             led = [f for f in fresh if f.get("by") != "table"]      # a person judges what a model read. A table that adds up needs nobody
             if m == "solve" and c.get("case"):               # the owner sees what it means before he judges the facts
                 c["case"]["report"] = self._voices(s, b)
