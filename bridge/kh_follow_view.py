@@ -36,3 +36,33 @@ def view(home, now=None) -> dict | None:
             "programs": [{"name": p["names"][0], "passes": len(p["passes"]), **{k: p["passes"][-1][k] for k in ("contracts", "open", "usd", "one")}, "first": p["passes"][0]["contracts"], "finds": [f["what"] for f in p["finds"] if f["kind"] not in ("no paper", "unproven")][:4]} for p in ps[:20]],
             "less": [f"{p['names'][0]}: {f['what']}" for p in ps for f in p["finds"] if f["kind"] in ("less", "too much")][:10],
             "ways": sorted(({"way": k, "right": x["right"], "wrong": x["wrong"], "programs": len(x["by"])} for k, x in w.items() if x["right"] + x["wrong"]), key=lambda x: -low(x["right"], x["right"] + x["wrong"]))[:12]}
+
+
+def truth(lab, ref) -> dict:
+    """The gold facts, the onion, the announcements, the graph and the scout, short enough for a page. Files that are not there yet leave their part out."""
+    import kh_graph, kh_news
+    lab, out = Path(lab), {}; G = [load(f, {}) for f in sorted((lab / "gold").glob("*.json"))] if (lab / "gold").exists() else []; P = [load(f, {}) for f in sorted((lab / "peel").glob("*.json")) if f.name not in ("ways.json", "checks.json")] if (lab / "peel").exists() else []
+    if G: out["gold"] = [{"name": s["names"][0], "text": s["text"].split(": ", 1)[-1], "finds": [f["what"] for f in s.get("finds") or []][:6]} for s in sorted(G, key=lambda s: -(s.get("at") or 0)) if s.get("names")][:20]
+    if P:
+        W = load(lab / "peel/ways.json", {}); name = {"account": "The whole account", "direct": "Only direct money", "activity": "Only the budget activity", "asked": "Share in the budget request", "share": "Share in the budget as it came out"}
+        med = lambda v: sorted(v)[len(v) // 2]
+        out["peel"] = {"programs": [{"name": s["names"][0], "text": s["text"].split(": ", 1)[-1], "open": [x["what"] + " Tested: " + x["tested"] + "." for x in s["sights"] if not x["explained"]][:5]} for s in sorted(P, key=lambda s: -(s.get("at") or 0)) if s.get("names")][:20],
+                       "ways": sorted(({"way": name.get(w, w), "off": med([x[0] for x in v.values()]), "programs": len(v)} for w, v in W.items() if v), key=lambda x: x["off"])}
+    for k, f, db in (("news", kh_news.view, kh_news.DB), ("graph", kh_graph.view, kh_graph.DB)):
+        try:
+            if Path(db).exists(): out[k] = cached(k, f, db)
+        except Exception as e:  # noqa: BLE001  (a file that is being written does not take the page down)
+            out[k] = {"text": f"Not readable right now: {type(e).__name__}."}
+    s = load(lab / "scout.json", {})
+    if s.get("text"): out["scout"] = {"text": s["text"], "finds": [{"title": x["title"], "who": x["who"], "for": x.get("for", ""), "probe": x.get("probe", ""), "url": x.get("machine") or (x["files"][0]["url"] if x["files"] else "")} for x in list(s["finds"].values())[:10]]}
+    return out
+
+
+KEPT: dict = {}
+
+
+def cached(k, f, db):
+    """A view is made again only when its file changed. The page asks every few seconds."""
+    m = Path(db).stat().st_mtime
+    if (KEPT.get(k) or (0,))[0] != m: KEPT[k] = (m, f())
+    return KEPT[k][1]

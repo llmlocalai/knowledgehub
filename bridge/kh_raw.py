@@ -67,7 +67,7 @@ def book(path, rx) -> dict:
             if r and str(r[0]).strip() == "Account":
                 head = [str(x or "") for x in r]; k = {flat(h): i for i, h in enumerate(head)}
                 col = lambda *al: next((k[a] for a in al if a in k), None)
-                bli, tit = col("budgetlineitem", "lineitem", "pebli"), next((i for a, i in k.items() if a.endswith("title") and ("lineitem" in a or "programelement" in a)), None)
+                bli, tit = col("budgetlineitem", "lineitem", "pebli", "programelementbudgetlineitem(bli)", "programelement", "pe"), next((i for a, i in k.items() if a.endswith("title") and ("lineitem" in a or "programelement" in a)), None)
                 add, toa, ct = col("addnonadd"), col("includeintoa"), col("costtypetitle")
                 yrs: dict = {}
                 for i, h in enumerate(head):

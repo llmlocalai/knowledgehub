@@ -97,6 +97,7 @@ class Flows:
         self.raw_fn = None                                   # papers of the raw store that no search finds yet (kh_raw.py)
         self.ledger_fn = None                                # Files A, B and C: any question (kh_ledger.py)
         self.follow_fn = None                                 # follows the subject from file to file (kh_follow.py)
+        self.truth_fn = None                                 # gold facts of the program papers, the money files peeled against them, announcements and the graph (kh_gold.py, kh_peel.py, kh_graph.py)
         self.line_fn = None                                  # the line of accounting out of the papers, as a filter on the money files (kh_line.py)
         self.study_fn = None                                 # relations between the tables of the budget books (kh_case.py)
         self.held_fn = None                                  # sources on hold until their check passes (kh_risk.py)
@@ -734,18 +735,25 @@ class Flows:
 
     def _line(self, s, b) -> int:
         """The accounting elements in SAR, P-1, R-1 and budget book are what the papers and the money files have in common. They cut Files B and C and the contracts down, and the contracts on record judge the cut."""
+        return self._cut(s, b, "lined", self.line_fn, "The line of accounting could not be used")
+
+    def _truth(self, s, b) -> int:
+        """Gold facts first: what the papers prove by their own sums. Then the onion: what the money files leave after every cut, and what in them does not fit."""
+        return self._cut(s, b, "proved", self.truth_fn, "The gold facts could not be used")
+
+    def _cut(self, s, b, once, fn, trouble) -> int:
         c, a = s["ctx"], self._aware(s)
-        if not self.line_fn or c.get("lined") or s["mission"] != "solve" or not a or not a["names"] or (self.held_fn and self.held_fn("tables")):
+        if not fn or c.get(once) or s["mission"] != "solve" or not a or not a["names"] or (self.held_fn and self.held_fn("tables")):
             return 0
-        c["lined"] = True
+        c[once] = True
         try:
-            r = self.line_fn({"names": a["names"] if any(x["id"] == a["subject"] for x in self.atlas.worlds[a["world"]]["subjects"]) else a["names"][:1]})
+            r = fn({"names": a["names"] if any(x["id"] == a["subject"] for x in self.atlas.worlds[a["world"]]["subjects"]) else a["names"][:1]})
         except Halt:                                         # the owner stopped the mission
             raise
         except Exception as e:  # noqa: BLE001  (without it the work goes on)
             r = {"error": str(e)[:200]}
         if r.get("error"):
-            self._tell(s, b, "note", f"The line of accounting could not be used: {r['error']}"); return 0
+            self._tell(s, b, "note", f"{trouble}: {r['error']}"); return 0
         have, n = {p["ref"] for p in c.setdefault("passages", [])}, 0
         for k in r.get("cards") or []:
             if k["ref"] not in have:
@@ -1095,7 +1103,7 @@ class Flows:
             c["queries"] = (c.get("queries") or []) + owed; c["asked"] = (c.get("asked") or []) + owed
             c.pop("dry", None)
             self._tell(s, b, "out", f"{len(owed)} searches for what should exist and was not opened yet.")
-        tab = self._papers(s, b) + self._tables(s, b) + self._ledger(s, b) + self._follow(s, b) + self._line(s, b)
+        tab = self._papers(s, b) + self._tables(s, b) + self._ledger(s, b) + self._follow(s, b) + self._line(s, b) + self._truth(s, b)
         if c.get("dry"):
             return self._tell(s, b, "out", "Nothing new to search for in the pages.") if tab else self._tell(s, b, "out", "Nothing new to search for.")
         where = (s["params"].get("brief") or {}).get("where")

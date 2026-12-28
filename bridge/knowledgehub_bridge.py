@@ -35,6 +35,7 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_atlas  # noqa: E402
+import kh_follow_view, kh_graph, kh_news
 import kh_case  # noqa: E402
 import kh_self  # noqa: E402
 import kh_conductor  # noqa: E402
@@ -616,13 +617,15 @@ def patrol() -> dict:
     """One round of following a program through the files (kh_follow.py), with nobody asking. The subjects of the missions come first, then the programs that stand in the award file."""
     TRACED["at"] = time.time(); W = FLOWS.atlas; subs = []
     for w in W.worlds.values() if W else []:
-        subs += [{"names": x["names"], "accounts": x.get("accounts") or []} for x in w["subjects"]]
+        subs += [{"names": x["names"], "accounts": x.get("accounts") or [], "pages": kh_graph.leads(x["names"])} for x in w["subjects"]]
         subs += [{"names": x["names"][:1]} for i, x in W.know(w["id"])["subjects"].items() if x.get("names") and i not in {y["id"] for y in w["subjects"]}]
     r = tables({"subjects": subs[:40]}, "patrol", tool="kh_follow.py", wait=2400); TRACED["said"] = r.get("error") or r.get("text", "")
     y = tables({"subjects": subs[:40]}, "patrol", tool="kh_line.py", wait=1200)      # then the line of accounting of the program whose turn it is
-    if r.get("rest") and not y.get("rest") and not y.get("error"):
+    g = tables({"subjects": subs[:40]}, "patrol", tool="kh_peel.py", wait=2400)     # the gold table takes in new papers, and the program whose turn it is is peeled against it
+    k = tables({}, "build", tool="kh_graph.py", wait=600)                            # what is proven now becomes links
+    if r.get("rest") and any(not x.get("rest") and not x.get("error") for x in (y, g)):
         r["rest"] = False
-    TRACED["said"] = f"{TRACED['said']} {y.get('error') or y.get('text', '')}"[:900]
+    TRACED["said"] = " ".join(str(x.get("error") or x.get("text", "")) for x in (r, y, g, k))[:1500]
     (LAB / "follow").mkdir(parents=True, exist_ok=True)
     with open(LAB / "follow/rounds.jsonl", "a", encoding="utf-8") as h:
         h.write(json.dumps({"at": time.time(), **{k: r.get(k) for k in ("id", "text", "error", "papers", "rest", "seconds")}}, ensure_ascii=False) + "\n")
@@ -672,12 +675,44 @@ def patrols():
             TRACED["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
 
 
+def truth(b: dict) -> dict:
+    """What the papers prove about a subject, and what the money files leave of it. Two readers, one answer for the mission."""
+    a, p = tables(b, "ask", tool="kh_gold.py", wait=600), tables(b, tool="kh_peel.py", wait=900)
+    if a.get("error") and p.get("error"):
+        return a
+    try:
+        n = kh_graph.cards(b["names"][0])
+    except Exception:  # noqa: BLE001  (without the graph the two others stand)
+        n = []
+    return {"text": " ".join(x.get("text", "") for x in (a, p) if not x.get("error")), "cards": [*(a.get("cards") or []), *(p.get("cards") or []), *n], "asks": [*(p.get("asks") or [])[:2], *(a.get("asks") or [])[:2]]}
+
+
+def news():
+    """Every business day the new contract announcements, and between them the older days, a few at a time. Once a day a look for sources that nobody has named. logs/conductor/OFF stops both."""
+    time.sleep(300)
+    while True:
+        try:
+            if not (AI / "logs/conductor/OFF").exists():
+                v = kh_news.view(); t = time.localtime()
+                if not v.get("refused") and (not v.get("looked") or time.time() - v["looked"] > 3 * 3600 and t.tm_wday < 5 and t.tm_hour >= 17 or time.time() - v["looked"] > 86400):
+                    NEWS["said"] = tables({}, "new", tool="kh_news.py", wait=1500).get("text", "")
+                elif not v.get("refused") and not v.get("complete"):
+                    NEWS["said"] = tables({}, "back", "120", tool="kh_news.py", wait=1500).get("text", "")
+                if time.time() - (kh_follow_view.load(LAB / "scout.json", {}).get("at") or 0) > 86400:
+                    NEWS["scout"] = (lambda r: r.get("error") or r.get("text", ""))(tables({}, "6", tool="kh_scout.py", wait=900))
+        except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
+            NEWS["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
+        time.sleep(1200)
+
+
+NEWS = {"said": "", "scout": ""}
+
+
 def chains() -> dict | None:
     """How far each program was followed, for the page Knows and the risk watch."""
     try:
-        import kh_follow_view
-        v = kh_follow_view.view(LAB / "follow", TRACED); z = kh_follow_view.lines(LAB / "line")
-        return {**(v or {"at": None, "said": "", "n": 0, "programs": [], "ways": []}), "lines": z} if v or z else None
+        v = kh_follow_view.view(LAB / "follow", TRACED); z = kh_follow_view.lines(LAB / "line"); t = kh_follow_view.truth(LAB, AI / "data/reference")
+        return {**(v or {"at": None, "said": "", "n": 0, "programs": [], "ways": []}), "lines": z, **t} if v or z or t else None
     except Exception:  # noqa: BLE001
         return None
 
@@ -991,6 +1026,7 @@ def load_flows() -> None:
     FLOWS.ledger_fn = lambda b: tables(b, *(["learn"] if b.get("learn") else []), tool="kh_ledger.py")
     FLOWS.follow_fn = lambda b: tables(b, tool="kh_follow.py")
     FLOWS.line_fn = lambda b: tables(b, tool="kh_line.py", wait=900)
+    FLOWS.truth_fn = truth
     FLOWS.study_fn = lambda b: tables(b, "study", tool="kh_case.py")
     FLOWS.atlas = kh_atlas.Atlas(LAB)                      # what the framework knows about its field, and what it knows it does not know
 
@@ -1108,7 +1144,7 @@ if __name__ == "__main__":
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
         CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]))
         FLOWS.held_fn = RISKS.held
-        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start()
+        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=news, daemon=True, name="news").start()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         FLOWS.closing = True
