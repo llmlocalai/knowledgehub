@@ -24,6 +24,13 @@ def lib(name, there=True):
     n = name.replace("-", "_").lower(); got = [p.name for p in A.glob("venv/lib/python3*/site-packages/*.dist-info") if p.name.lower().replace("-", "_").startswith(n + "_")]; return bool(got) == there, got[0][:-10] if got else "not installed"
 
 
+def on_disk():
+    """The index knows each paper by its path. A paper whose file moved away is still found, but nobody can open it, and a sync may drop it."""
+    sys.path.insert(0, str(A)); import pgstore
+    with pgstore.connect() as c: rows = [r[0] for r in c.execute("SELECT rel_path FROM kb.files WHERE collection = 'DOD-FM' AND status = 'indexed'").fetchall()]
+    n = sum((C.parent / r).exists() for r in rows); return bool(rows) and n == len(rows), f"{n:,} of {len(rows):,} papers"
+
+
 con = lambda *k: (lambda c: [c := c[x] for x in k][-1])(js(H / "contract.json"))
 CHECKS = [
     ("The night shift starts at 3:15 AM", lambda: clock("llmpowerhouse.collect-daily", [(-1, 3, 15)])),
@@ -38,6 +45,8 @@ CHECKS = [
     ("The quiz runs on Sundays", lambda: has(C / "daily-cycle.sh", r"date \+%u\)\" == \"7\".{0,900}agent_quiz")),
     ("The search exams run every night", lambda: has(C / "daily-cycle.sh", r"retrieval_eval\.py --run --variant nightly --collection DOD-FM")),
     ("Exact copies are moved to _archive on Sundays", lambda: has(C / "daily-cycle.sh", r"dedupe\.py\" --archive")),
+    ("The clean-up leaves the raw store alone", lambda: has(C / "dedupe.py", r"^SKIP_DIRS = \{\"_raw\"")),
+    ("Every searchable paper has its file", lambda: on_disk()),
     ("The clean-up never deletes", lambda: (lambda t: ("shutil.move" in t and "os.remove" not in t and ".unlink(" not in t, "moves only"))(txt(C / "dedupe.py"))),
     ("Files are read as pdf, md, txt or docx", lambda: has(A / "kb_ingest.py", r"SUPPORTED = \{[^}]*\}")),
     ("The PDF reader itself cannot read Word files", lambda: has(A / "kb_extract.py", r"\.docx\" and _have\(\"docling\"\)")),

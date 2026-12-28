@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 const files = [];
 const walk = d => { for (const f of readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(join(d, f.name)) : files.push(join(d, f.name)); };
-walk("app"); walk("components"); files.push("public/foundry-app/index.html", "public/foundry-app/pages.js", "public/foundry-app/guide.js", "public/foundry-app/steps.js", "public/foundry-app/play.js", "public/foundry-app/truth.js", "public/foundry-app/build.js", "public/foundry-app/desk.js", "public/foundry-app/toons.js", "public/foundry-app/film.js");
+walk("app"); walk("components"); files.push("public/foundry-app/index.html", "public/foundry-app/brain.html", "public/foundry-app/brain.js", "public/foundry-app/pages.js", "public/foundry-app/guide.js", "public/foundry-app/steps.js", "public/foundry-app/play.js", "public/foundry-app/truth.js", "public/foundry-app/build.js", "public/foundry-app/desk.js", "public/foundry-app/toons.js", "public/foundry-app/film.js");
 
 const RULES = [
   [/text-\[[\d.]+(px|rem)\]|font-size:\s*[\d.]+(px|rem)|font:[^;"'`]*?\s[\d.]+px[ /]/g, "text size outside the eight in theme.css"],

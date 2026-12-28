@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { Activity, BookMarked, Armchair, BookOpen, Boxes, Building2, ClipboardList, Cpu, Database, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Map as MapIcon, Medal, PackageCheck, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
+import { Activity, BookMarked, Armchair, BookOpen, Boxes, Building2, ClipboardList, Cpu, Database, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Network, Map as MapIcon, Medal, PackageCheck, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
 
 export type NavItem = { href: Route; label: string; icon: LucideIcon; hint?: string };
 
@@ -31,6 +31,7 @@ export const MENUS: { label: string; items: NavItem[] }[] = [
   {
     label: "Library",
     items: [
+      { href: "/brain" as Route, label: "Brain", icon: Network, hint: "Ships, budgets and dollars, linked" },
       { href: "/plan" as Route, label: "Download plan", icon: ClipboardList, hint: "What, why, where, how and who" },
       { href: "/fmr" as Route, label: "FMR master list", icon: BookMarked, hint: "Every paragraph, with its page" },
       { href: "/facts" as Route, label: "Gold facts", icon: Medal, hint: "Checked six ways, approved by you" },

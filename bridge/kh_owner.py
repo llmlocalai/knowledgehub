@@ -161,7 +161,7 @@ def goals(o: dict) -> dict:
         met = v is not None and (v <= t if less else v >= t)
         out.append({"id": g["id"], "quality": g.get("quality", ""), "name": re.sub(r":.*", "", g["name"]), "less": less, "why": g["why"], "value": v, "target": t, "met": met, "say": m.get("say") or "", "raised": (s.get("bars") or {}).get(g["id"], 0),
                     "next": next(({"who": b["who"], "title": b["title"], "say": b["say"], "check": b["check"]} for b in board if b["goal"] == g["id"] and not b["ok"]), None)})
-    return {"purpose": o["purpose"] or ch.get("purpose", ""), "direction": o["direction"], "list": out, "qualities": ch.get("qualities") or {}, "never": ch.get("never") or [], "compass": s.get("compass"),
+    return {"purpose": o["purpose"] or ch.get("purpose", ""), "direction": o["direction"], "list": out, "qualities": ch.get("qualities") or {}, "never": ch.get("never") or [], "compass": s.get("compass"), "tree": s.get("tree"), "ideas": s.get("ideas") or {},
             "modes": {t: o["modes"].get(t) or (ch.get("autonomy") or {}).get(t, "ask") for t in ("text", "code")}}
 
 
@@ -249,7 +249,7 @@ def desk(flows, py: str = "") -> dict:
     w, r, h = waiting(flows), runs(flows), by_hand()
     f, st = finished(flows), stopped(flows)
     now = len(st) + len(w) + len(r) + len([c for c in e["waiting"] if not c["sent"]])       # where work stands still until a person speaks
-    return {"at": time.time(), "now": now, "waiting": w, "stopped": st, "runs": r, "finished": f, "hands": h, "engine": e, "goals": goals(o), "rules": o["rules"], "key": kh_key.state(), "log": decisions()}
+    return {"at": time.time(), "now": now, "waiting": w, "stopped": st, "runs": r, "finished": f, "hands": h, "engine": e, "goals": goals(o), "rules": o["rules"], "key": kh_key.state(), "log": decisions(), "brain": [d for d in decisions(400) if d.get("what") == "brain"][:60]}
 
 
 # ---- what the owner says
@@ -330,6 +330,15 @@ def act(b: dict, py: str) -> dict:
         if v["state"] != "differs":
             note("key", f"Read from the page: {b.get('slot')} is {str(b.get('typed'))[:24]}")
         return {**v, "status": v["state"]}
+    elif op == "brain":                                       # a decision on the page Brain: what was on screen, what he expects, why. The outcome is filled in by code when the next book is there
+        who, pb, want, why = str(b.get("ship", ""))[:120], str(b.get("pb", "")), b.get("expect"), " ".join(str(b.get("why") or "").split())[:400]
+        if want not in ("higher", "same", "lower") or not re.fullmatch(r"20\d\d", pb) or not who:
+            raise Bad("say which ship and budget, and whether the next one is higher, the same or lower")
+        if len(why) < 5:
+            raise Bad("say why in a few words. A decision without its reason teaches nothing")
+        seen = b.get("seen") if isinstance(b.get("seen"), dict) and len(json.dumps(b["seen"])) < 4000 else {}
+        note("brain", f"{who}, after the budget of FY {pb}: the next one is {want}. {why}", ship=who, pb=pb, expect=want, why=why, seen=seen)
+        return {"id": "brain", "status": "kept"}
     elif op == "key.drop":
         return kh_key.drop(str(b.get("slot", "")))
     else:

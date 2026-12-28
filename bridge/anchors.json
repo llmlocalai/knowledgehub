@@ -1,0 +1,141 @@
+{
+ "about": "Totals whose answer is known. The table tool must reach them before one of its sums is used.",
+ "src": "github.com/llmlocalai/datamatter, analysis/F35-BUDGET-TO-AUDIT.md and TRACKER.md, contract copy of 2026-08-06. Closed years moved by at most 0.011 percent between copies.",
+ "anchors": [
+  {
+   "what": "All Defense contract obligations FY2021",
+   "of": "all",
+   "fy": 2021,
+   "billion": 387.0,
+   "round": 0.06
+  },
+  {
+   "what": "All Defense contract obligations FY2022",
+   "of": "all",
+   "fy": 2022,
+   "billion": 414.4,
+   "round": 0.06
+  },
+  {
+   "what": "All Defense contract obligations FY2023",
+   "of": "all",
+   "fy": 2023,
+   "billion": 456.8,
+   "round": 0.06
+  },
+  {
+   "what": "All Defense contract obligations FY2024",
+   "of": "all",
+   "fy": 2024,
+   "billion": 446.0,
+   "round": 0.06
+  },
+  {
+   "what": "All Defense contract obligations FY2025",
+   "of": "all",
+   "fy": 2025,
+   "billion": 491.7,
+   "round": 0.06
+  },
+  {
+   "what": "F-35 by program field (198) FY2021",
+   "of": "198",
+   "fy": 2021,
+   "billion": 9.8,
+   "round": 0.006
+  },
+  {
+   "what": "F-35 by program field (198) FY2022",
+   "of": "198",
+   "fy": 2022,
+   "billion": 20.75,
+   "round": 0.006
+  },
+  {
+   "what": "F-35 by program field (198) FY2023",
+   "of": "198",
+   "fy": 2023,
+   "billion": 36.45,
+   "round": 0.006
+  },
+  {
+   "what": "F-35 by program field (198) FY2024",
+   "of": "198",
+   "fy": 2024,
+   "billion": 12.44,
+   "round": 0.006
+  },
+  {
+   "what": "F-35 by program field (198) FY2025",
+   "of": "198",
+   "fy": 2025,
+   "billion": 36.28,
+   "round": 0.006
+  }
+ ],
+ "budget": [
+  {
+   "name": "F-35",
+   "pb": 2027,
+   "ex": "p1",
+   "fy": 2025,
+   "thousand": 10404015
+  },
+  {
+   "name": "F-35",
+   "pb": 2027,
+   "ex": "p1",
+   "fy": 2026,
+   "thousand": 10326890
+  },
+  {
+   "name": "F-35",
+   "pb": 2027,
+   "ex": "p1",
+   "fy": 2027,
+   "thousand": 14343404
+  },
+  {
+   "name": "F-35",
+   "pb": 2027,
+   "ex": "r1",
+   "fy": 2025,
+   "thousand": 2060920
+  },
+  {
+   "name": "F-35",
+   "pb": 2027,
+   "ex": "r1",
+   "fy": 2026,
+   "thousand": 1812170
+  },
+  {
+   "name": "F-35",
+   "pb": 2027,
+   "ex": "r1",
+   "fy": 2027,
+   "thousand": 4490744
+  }
+ ],
+ "ledger": [
+  {
+   "what": "File A, Defense obligations FY2025",
+   "file": "a",
+   "fy": 2025,
+   "billion": 1451.5
+  },
+  {
+   "what": "File B, Defense obligations FY2025",
+   "file": "b",
+   "fy": 2025,
+   "billion": 1451.1
+  },
+  {
+   "what": "File B, reimbursable FY2025",
+   "file": "b",
+   "fy": 2025,
+   "dr": "R",
+   "billion": 212.9
+  }
+ ]
+}

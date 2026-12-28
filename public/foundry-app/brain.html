@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Brain</title>
+<meta name="claude:search" content="A linked view of the Navy shipbuilding budget books, like a graph of notes. Pick a ship, open one of its budgets, and walk through eight steps from the printed page to a decision that is checked against the next book. Graph on the left, explanation on the right.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="./i18n.js"></script><link rel="stylesheet" href="./theme.css">
+<script>{const r=document.documentElement;let h=null;try{if(parent!==window&&parent.document.getElementById("brain-frame"))h=parent.document.documentElement}catch{}
+const m=matchMedia("(prefers-color-scheme:dark)"),p=()=>r.classList.toggle("dark",h?h.classList.contains("dark"):r.dataset.theme?r.dataset.theme==="dark":m.matches);p();m.addEventListener("change",p);new MutationObserver(p).observe(h||r,{attributes:true,attributeFilter:[h?"class":"data-theme"]})}</script>
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--f3)/1.45 var(--sans);overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+h1,h2{font-family:var(--disp);font-weight:400;margin:0;line-height:1.08}h1{font-size:var(--f7)}h2{font-size:var(--f5)}p{margin:0}
+.b{background:var(--pan);border:1.5px solid var(--rule);min-height:44px;padding:8px 14px;font-weight:600}.b:hover{background:var(--band)}.b.go{background:var(--acc2);border-color:var(--acc2);color:var(--on)}.b:disabled{opacity:.45;cursor:default}
+.wrap{max-width:1480px;margin:auto;padding:14px 20px 28px;display:grid;gap:12px}
+header{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline}header p{color:var(--ink2);flex:1 1 380px}
+.pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border:1.5px solid var(--rule);background:var(--pan)}
+.pipe button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:1px;width:100%;height:100%;padding:9px 10px 10px;border-right:1px solid var(--hair);align-content:start}.pipe li:last-child button{border:0}
+.pipe button:focus-visible{outline:3px solid var(--acc2);outline-offset:-3px}.pipe b{font-size:var(--f2)}.pipe strong{font:400 var(--f5)/1.05 var(--disp)}.pipe small{font-size:var(--f1);color:var(--ink2);line-height:1.3}
+.pipe button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.pipe button[aria-pressed=true] small{color:inherit}.pipe .you strong{color:var(--acc)}.pipe [aria-pressed=true] strong{color:inherit}
+.main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr);gap:12px;align-items:stretch}
+.stage{border:1.5px solid var(--rule);background:var(--stage);display:flex;flex-direction:column;align-self:start;position:sticky;top:8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--hair);background:var(--pan)}
+.bar input[type=search]{background:var(--bg);border:1.5px solid var(--rule);min-height:44px;padding:6px 10px;flex:1 1 170px}.gate{display:flex;align-items:center;gap:9px;flex:2 1 270px}.gate label{font-size:var(--f2)}.gate input{flex:1;accent-color:var(--acc);min-height:44px}.gate output{font-weight:700;white-space:nowrap}
+#g{width:100%;aspect-ratio:1000/640;display:block;touch-action:manipulation}#g.sm{aspect-ratio:480/640}#g.sm .t1,#g.sm .t2{font-size:var(--f3)}.t3{font-size:var(--f4);font-weight:600}.cap{padding:7px 12px;font-size:var(--f2);color:var(--ink2);border-top:1px solid var(--hair)}
+#g text{font-family:var(--sans);fill:var(--ink)}#g .n{cursor:pointer}#g .n:focus-visible{outline:none}#g .n:focus-visible circle,#g .n:focus-visible rect{stroke:var(--acc2);stroke-width:4}
+.t1{font-size:var(--f1)}.t2{font-size:var(--f2)}.tb{font-weight:600}.dim{opacity:.13}.ln{stroke:var(--ink2);opacity:.45;fill:none}.in{animation:in .5s both}@keyframes in{from{opacity:0}}
+aside{border:1.5px solid var(--rule);background:var(--pan);display:flex;flex-direction:column;min-height:100%}.pad{padding:14px 16px;display:grid;gap:10px;align-content:start}
+.crumb{display:flex;flex-wrap:wrap;gap:4px 6px;font-size:var(--f2)}.crumb button,.lk{all:unset;cursor:pointer;color:var(--acc2);text-decoration:underline;text-underline-offset:3px}.crumb button:focus-visible,.lk:focus-visible{outline:3px solid var(--acc2)}
+.dots{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}.dots button{all:unset;cursor:pointer;height:30px;display:grid;place-items:center;border:1.5px solid var(--rule);font-size:var(--f2);font-weight:600}.dots button:focus-visible{outline:3px solid var(--acc2)}.dots .d{background:var(--track)}.dots [aria-current]{background:var(--ink);color:var(--bg)}
+.who{font-size:var(--f2);color:var(--ink2)}.who b{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:var(--f2)}td,th{text-align:left;padding:4px 6px 4px 0;border-top:1px solid var(--hair);vertical-align:top}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:0}tr.s td{border-top:2px solid var(--rule);font-weight:700}tr.hot td{background:color-mix(in srgb,var(--now) 34%,transparent)}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--bad);font-weight:700}.say{border-left:4px solid var(--now);padding-left:10px}.q{font:400 var(--f4)/1.25 var(--disp)}
+.ch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ch button[aria-pressed=true]{background:var(--ink);color:var(--bg)}textarea{width:100%;min-height:76px;background:var(--bg);border:1.5px solid var(--rule);padding:8px 10px}
+.nav{display:flex;gap:8px;margin-top:auto;padding:12px 16px;border-top:1px solid var(--hair);background:var(--band)}.nav .b{flex:1}
+.list{display:grid}.list button{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:8px 2px;border-top:1px solid var(--hair)}.list button:hover{background:var(--band)}.list button:focus-visible{outline:3px solid var(--acc2)}.list small{grid-column:1/-1;color:var(--ink2);font-size:var(--f2)}.list em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+blockquote{margin:0;font-size:var(--f2);border-left:3px solid var(--hair);padding-left:9px;color:var(--ink2)}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}.pipe{grid-template-columns:repeat(4,minmax(0,1fr))}.pipe li:nth-child(-n+4){border-bottom:1px solid var(--hair)}.stage{position:static;align-self:stretch}}
+@media(max-width:520px){.wrap{padding:10px 12px 24px}.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}.pipe li{border-bottom:1px solid var(--hair)}.pipe small{display:none}.gate{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+<header><h1>Brain</h1><p>Every ship, every budget and every dollar behind it, linked. Click a dot to open it, or walk one ship from the printed page to a decision.</p></header>
+<ol class="pipe" id="pipe" aria-label="The whole process"></ol>
+<div class="main"><section class="stage" aria-label="The graph"><div class="bar"><button class="b" id="all">Whole brain</button><input type="search" id="find" list="names" placeholder="Find a ship: CVN 79" aria-label="Find a ship"><datalist id="names"></datalist><div class="gate"><label for="year">What was known by the budget of</label><input type="range" id="year" step="1"><output id="yo" for="year"></output></div></div>
+<svg id="g" role="group" aria-label="Linked dots"></svg><p class="cap" id="cap">Loading the links…</p></section>
+<aside id="side" aria-live="polite"></aside></div></div>
+<script src="./brain.js"></script></body></html>

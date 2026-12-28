@@ -41,6 +41,8 @@ def same(a: tuple, b: tuple) -> bool:
 
 def slot(f: dict) -> tuple | None:
     """(who, what, year, told by), or None when the fact holds no single amount."""
+    if str(f.get("ref", "")).startswith(("USAspending/", "SAM-gov/", "SF-133/")) or ".xlsx::" in str(f.get("ref", "")):
+        return None                                          # a sum over a table and a price on a page are two things: neither repeats nor contradicts the other
     t = f"{f.get('subject', '')} . {f.get('fact', '')}"
     am = amounts(f.get("value") or "") or amounts(f.get("fact", ""))
     if not am or any(not same(am[0], x) for x in am[1:]):
@@ -104,4 +106,26 @@ def table_facts(passages: list[dict], names: list[str]) -> list[dict]:
                 continue
             pg = re.search(r"page (\d+)\)", p["text"])
             out.append({"passage": p["id"], "fact": m[0][2:], "subject": f"{m['who']} {m['what']}", "period": f"FY{m['book']} President's Budget", "value": f"${m['val']} million", "quote": m[0][2:], "by": "table", "page": int(pg[1]) if pg else None})
+    return out
+
+
+def holes(led: list[dict]) -> list[str]:
+    """A total has to be covered by the money behind it: advance procurement, full funding, cost to complete and the net request of the same budget.
+    When it is not, a page is missing. Where the gap is just what another budget shows for one of them, that one is named. Rows of proven tables only."""
+    by: dict = {}
+    for f in led:
+        m = re.match(r"(.+?) (Total Ship Estimate|Net P-1 Funding|Less (Advance Procurement|Subsequent Full Funding|Cost to Complete) FY (\d{4}))$", str(f.get("subject", "")))
+        pb, a = re.search(r"FY(\d{4}) President", str(f.get("period", ""))), amounts(f.get("value") or "")
+        if f.get("by") == "table" and m and pb and a:
+            by.setdefault((m[1], pb[1]), {}).setdefault(m[3] or m[2], {})[m[4] or ""] = a[0][0]
+    out = []
+    for (who, pb), d in sorted(by.items()):
+        if "Total Ship Estimate" not in d:
+            continue
+        total, have = d["Total Ship Estimate"][""], {k: sum(v.values()) for k, v in d.items() if k != "Total Ship Estimate"}
+        gap = round(total - sum(have.values()), 3)
+        if abs(gap) <= .01:
+            continue
+        like = next((k for (w, b), e in sorted(by.items(), reverse=True) if w == who and b != pb for k, v in e.items() if k not in have and k != "Total Ship Estimate" and abs(sum(v.values()) - gap) <= .01), "")
+        out.append(f"{who}, budget of FY {pb}: the money found covers ${total - gap:,.3f} of ${total:,.3f} million. " + (f"The missing ${gap:,.3f} million is just its {like.lower()} in another budget, so that page was not read" if like else f"${gap:,.3f} million has no source yet"))
     return out

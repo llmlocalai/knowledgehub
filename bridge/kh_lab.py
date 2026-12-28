@@ -16,7 +16,7 @@ import hashlib, json, random, re, threading, time, uuid
 from math import comb
 from pathlib import Path
 
-import kh_owner, kh_tie
+import kh_case, kh_owner, kh_tie
 from kh_flows import Bad, Cut, Fail, Flows, LIVE, _norm, json_part, quote_ok  # noqa: F401
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
@@ -140,6 +140,8 @@ class Lab(Flows):
         c = s["ctx"]
         led = x.pop("ledger")
         c["brief"] = {k: x[k] for k in ("id", "name", "family", "goal", "grid", *LISTS)}
+        have = {(f.get("fact"), f.get("ref")) for f in led}  # what an earlier run found and the owner has not judged yet: known, so nobody searches for it twice, and not accepted
+        led = led + [{**f, "pending": True, "quote": f.get("quote", "")} for f in kh_case.Case(self.home / "case", x["id"], x["entities"] or [x["name"]]).s["facts"] if (f["fact"], f["ref"]) not in have]
         c["ledger"] = [{**f, "id": f"F{i + 1}", "round": 0} for i, f in enumerate(led[-600:])]
         self._tell(s, b, "out", f"{x['name']}: {len(x['measures'])} kinds of fact to find. Starting from {len(c['ledger'])} accepted facts.")
 
@@ -189,7 +191,7 @@ class Lab(Flows):
 
     def solve_ledger(self, s, b):
         """Accepted facts join the solution's own ledger, so the next run starts ahead."""
-        n, total = self._join(s, [f for f in s["ctx"].get("ledger") or [] if f.get("round") and f.get("ok", True)])
+        n, total = self._join(s, [f for f in s["ctx"].get("ledger") or [] if (f.get("round") or f.get("pending")) and f.get("ok", True)])
         self._tell(s, b, "out", f"{n} facts joined the ledger. It now holds {total}.")
 
     # ---- design: words in, a solution brief out
@@ -199,7 +201,7 @@ class Lab(Flows):
         r = self._ask_json(s, b, "worker", "You turn a request into a brief for an evidence search over a library of DoD financial documents: regulations, statutes, OMB and Treasury guidance, "
                            "budget justification books, acquisition reports, GAO, CRS and audit reports. The fleet that runs it can only search the library, copy exact quotes and compare values. "
                            "Reply with JSON only, with the same fields as this example:\n" + json.dumps(ex),
-                           f"Request: {s['params']['ask']}{kh_owner.brief_text(s['params'].get('brief'))}" + "".join(f"\n\nThe owner sent the last brief back: {n}" for n in c.get("notes") or []))
+                           f"Request: {s['params']['ask']}{kh_owner.brief_text(s['params'].get('brief'))}" + (("\n\n" + self.atlas.text(self.atlas.orient(s["params"]["ask"], (), self.names_fn() if self.names_fn else None))) if self.atlas else "") + "".join(f"\n\nThe owner sent the last brief back: {n}" for n in c.get("notes") or []))
         try:
             x = clean_solution({**(r if isinstance(r, dict) else {}), "id": None})
         except Bad as e:
@@ -245,11 +247,11 @@ class Lab(Flows):
         s["ctx"].setdefault("found", [])
         for fresh in self._batches(s, 14000):
             calls += 1
-            r = self._ask_json(s, b, "worker", 'You write study questions from passages. Each question must stand alone, name the law, form, account or program it asks about, and have one right answer in the passage. '
+            for r in self._ask_parts(s, b, "worker", 'You write study questions from passages. Each question must stand alone, name the law, form, account or program it asks about, and have one right answer in the passage. '
                            'Never write "the passage" or "the text". The key is the shortest part of the answer that proves it right: a number, a section, an account or a term, copied from the quote. '
                            'Reply with JSON only: {"rows": [{"passage": "P1", "question": "...", "answer": "one or two sentences", "quote": "copied exactly from the passage", "key": "..."}]}. Two rows per passage at most. Skip a passage that states no clear fact.',
-                           f"Topic: {s['params']['ask']}\n\nPassages:\n{fresh}")
-            s["ctx"]["found"] += [x for x in (r.get("rows") if isinstance(r, dict) else r) or [] if isinstance(x, dict)][:40]
+                           f"Topic: {s['params']['ask']}\n\nPassages:\n", fresh):
+                s["ctx"]["found"] += [x for x in (r.get("rows") if isinstance(r, dict) else r) or [] if isinstance(x, dict)][:40]
         self._tell(s, b, "out", f"{len(s['ctx']['found'])} questions proposed from {calls} readings." if calls else "No new passages to write from.")
         return None
 
@@ -581,7 +583,7 @@ class Lab(Flows):
         day = time.strftime("%Y-%m-%d", now)
         if not a.get("on") or now.tm_hour != a.get("hour") or a.get("last") == day:
             return ""
-        if any(s["status"] in ("running", "paused") for s in list(self.mem.values())) or sum(1 for s in self.mem.values() if s["status"] == "waiting") >= 2:
+        if any(s["status"] in ("running", "paused") for s in list(self.mem.values())) or sum(1 for s in self.mem.values() if s["status"] == "waiting" and s["mission"] != "solve") >= 2:
             return "busy"
         t = self.tuning()
         learn = t["counts"]["exam"] >= MIN_EXAM and len(self.signals()) >= 3 and a.get("did") != "improve"

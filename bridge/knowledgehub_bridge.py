@@ -34,7 +34,12 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kh_atlas  # noqa: E402
+import kh_case  # noqa: E402
+import kh_self  # noqa: E402
+import kh_conductor  # noqa: E402
 import kh_flows  # noqa: E402
+import kh_risk  # noqa: E402
 import kh_lab  # noqa: E402
 import kh_fact  # noqa: E402
 import kh_guide  # noqa: E402
@@ -358,6 +363,7 @@ ACTIONS = {
     "evolve.shift": lambda p: (["/usr/bin/caffeinate", "-i", PY, "-u", str(AI / "apps/evolve/evolve.py"), "wake", "--minutes", str(max(30, min(400, int(float(p.get("minutes", 120))))))], AI / "apps/evolve"),
     # the site itself: its Chinese, and whether it tells the truth about this Mac
     "site.translate": lambda p: ([PY, str(HERE / "kh_zh.py"), *(["--all", str(AI / "git/knowledgehub/public/foundry-app/zh-keys.json")] if p.get("all") else [])], AI),
+    "brain.build": lambda p: ([PY, str(HERE / "kh_brain.py"), "build"], AI),
     "site.check": lambda p: ([PY, str(HERE / "kh_check.py")], AI),
     # the copies: is there one on another disk, and does it open
     "backup.check": lambda p: ([SYS_PY, str(HERE / "kh_backup.py"), "check"], AI),
@@ -594,11 +600,106 @@ def search(body: dict) -> dict:
     return out
 
 
-def model(role: str, messages: list, quick=False) -> dict:
+def books() -> dict | None:
+    """What was learned about Files A, B and C (kh_ledger.py), for the page Knows."""
+    try:
+        k = json.loads((LAB / "tables-state.json").read_text()).get("ledger") or {}
+        return {"at": k.get("at"), "proof": (k.get("proof") or {}).get("text", ""), "state": (k.get("proof") or {}).get("state", ""), "lines": [{"text": x["text"], "ok": x["ok"]} for x in k.get("lines") or []][:60], "new": k.get("new") or []}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+TRACED = {"at": 0.0, "said": ""}
+
+
+def patrol() -> dict:
+    """One round of following a program through the files (kh_follow.py), with nobody asking. The subjects of the missions come first, then the programs that stand in the award file."""
+    TRACED["at"] = time.time(); W = FLOWS.atlas; subs = []
+    for w in W.worlds.values() if W else []:
+        subs += [{"names": x["names"], "accounts": x.get("accounts") or []} for x in w["subjects"]]
+        subs += [{"names": x["names"][:1]} for i, x in W.know(w["id"])["subjects"].items() if x.get("names") and i not in {y["id"] for y in w["subjects"]}]
+    r = tables({"subjects": subs[:40]}, "patrol", tool="kh_follow.py", wait=2400); TRACED["said"] = r.get("error") or r.get("text", "")
+    (LAB / "follow").mkdir(parents=True, exist_ok=True)
+    with open(LAB / "follow/rounds.jsonl", "a", encoding="utf-8") as h:
+        h.write(json.dumps({"at": time.time(), **{k: r.get(k) for k in ("id", "text", "error", "papers", "rest", "seconds")}}, ensure_ascii=False) + "\n")
+    return {**r, "ok": not r.get("error")}
+
+
+def waiting_for_owner() -> tuple[dict, int]:
+    with FLOWS.cv:
+        ws = [s["params"].get("solution", "") for s in FLOWS.mem.values() if s["status"] == "waiting"]
+    return {i: ws.count(i) for i in ws if i}, len(ws)
+
+
+def pick_work(start=True) -> dict:
+    """The framework chooses its own next problem (kh_self.py) and starts it. Reading only: what it finds waits for the owner's yes, the next run goes on without it."""
+    S = kh_self.Self(LAB); sols = FLOWS.solutions(); w, n = waiting_for_owner(); led = {x["id"]: kh_case.kh_tie.tie(json.loads(json.dumps(FLOWS._get(f"ledgers/{x['id']}.json", []))))["breaks"][:3] for x in sols if x.get("breaks")}
+    names, hold = FLOWS.names_fn() if FLOWS.names_fn else [], []
+    for W in FLOWS.atlas.worlds.values() if FLOWS.atlas and names else []:
+        c = {}
+        for f in names:
+            k = FLOWS.atlas.kind(W, f)
+            if k:
+                c[k["id"]] = c.get(k["id"], 0) + 1
+        hold += [{"name": r["name"], "paths": r["paths"], "n": c.get(r["id"], 0)} for r in W["records"]]
+    if sum(r["at"] > time.time() - 86400 for r in S.s["runs"]) >= 4:      # four of its own runs a day: the engine and the learner need the models too
+        return {"do": "follow", "id": "", "why": "four runs of its own today are enough"}
+    x = S.choose(sols, w, n, make=lambda p: FLOWS._put(f"solutions/{p['id']}.json", kh_lab.clean_solution(p)), ledgers=led, holdings=hold)
+    if start and x["do"] == "solve":
+        FLOWS.start({"mission": "solve", "line": True, "auto": True, "rounds": 4, "params": {"solution": x["id"]}})
+    return x
+
+
+def patrols():
+    """Every two hours while no mission runs. When all programs rest, twice a day: a new file or paper wakes them. logs/conductor/OFF stops this too."""
+    rest = 0
+    while True:
+        time.sleep(600)
+        try:
+            with FLOWS.cv:
+                busy = any(s["status"] in ("running", "queued") for s in FLOWS.mem.values())
+            if busy or (AI / "logs/conductor/OFF").exists() or RISKS and RISKS.held("tables") or time.time() - TRACED["at"] < (43200 if rest else 7200):
+                continue
+            x = pick_work()                                  # it knows its problems and chooses. What is left of the time goes to following programs through the files
+            if x["do"] == "solve":
+                TRACED["at"] = time.time(); continue
+            rest = bool(patrol().get("rest"))
+        except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
+            TRACED["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
+
+
+def chains() -> dict | None:
+    """How far each program was followed, for the page Knows and the risk watch."""
+    try:
+        import kh_follow_view
+        return kh_follow_view.view(LAB / "follow", TRACED)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def risk_ticket(where: str, why: str, note: str) -> str:
+    """A risk whose plan needs a change of code goes to the coach's desk, with what the check saw."""
+    tid = "r" + time.strftime("%Y%m%d-%H%M%S-") + os.urandom(2).hex()
+    FLOWS._put(f"coach/{tid}.json", {"id": tid, "at": time.strftime("%Y-%m-%d %H:%M"), "status": "open", "flow": "", "mission": "risk", "ask": f"Remove a risk: {where}", "note": note[:1500], "stopped_at": where, "why": why[:600],
+                                     "events": [], "signals": [], "rules_in_force": [], "rules_that_failed": [], "reply": None})
+    return tid
+
+
+def tables(body: dict, *how, tool="kh_tables.py", wait=600) -> dict:
+    """The big tables, read only. The agent's python has the engine that reads them (kh_tables.py)."""
+    try:
+        r = subprocess.run([PY, str(Path(__file__).resolve().parent / tool), *how], input=json.dumps(body), cwd=AGENT, capture_output=True, text=True, timeout=wait, env={**os.environ, "KH_AI_DATA": str(AI), "KH_FOLLOW": str(LAB / "follow"), "KH_LAB": str(LAB)})
+    except subprocess.TimeoutExpired:
+        return {"error": f"the tables gave no answer in {wait // 60} minutes"}
+    x = r.stdout.rsplit("@@KH@@", 1)
+    return json.loads(x[1]) if len(x) == 2 else {"error": (r.stderr or r.stdout)[-400:] or "no reply"}
+
+
+def model(role: str, messages: list, quick=False, effort=None) -> dict:
     """One model call by role, through the harness (kh_model.py), with the harness's own memory rule."""
     helper = Path(__file__).resolve().parent / "kh_model.py"
     try:
-        r = subprocess.run([PY, str(helper), role, *(["quick"] if quick else [])], cwd=HARNESS, input=json.dumps(messages), capture_output=True, text=True, timeout=1000,
+        r = subprocess.run([PY, str(helper), role, *(["quick"] if quick else [effort] if effort else [])], cwd=HARNESS, input=json.dumps(messages), capture_output=True, text=True, timeout=1000,
                            env={**os.environ, "KH_HARNESS": str(HARNESS)})
         return json.loads(next(l for l in reversed(r.stdout.splitlines()) if l.startswith("@@KH@@"))[6:])
     except subprocess.TimeoutExpired:
@@ -608,6 +709,7 @@ def model(role: str, messages: list, quick=False) -> dict:
 
 
 FLOWS: "kh_lab.Lab" = None  # type: ignore[assignment]
+CONDUCTOR = None
 
 
 def health() -> dict:
@@ -631,7 +733,7 @@ PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists
 
 def desk() -> dict:
     """The owner's part: what waits for a person, the goals, the limits and the answer key."""
-    return kh_owner.desk(FLOWS, PY)
+    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "chains": chains(), "cases": kh_case.view(LAB / "case"), "self": kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
 
 
 def told(kind: str, b: dict) -> None:
@@ -750,6 +852,10 @@ def _act(kind: str, b: dict):
         f = WORK / run / "state.json"
         f.write_text(json.dumps({**json.loads(f.read_text()), "status": "replaced", "replaced_by": v["id"]}))
         return {"id": v["id"], "status": v["status"]}
+    if kind == "owner" and b.get("op") == "watch":
+        if not CONDUCTOR:
+            raise Bad("the conductor does not run")
+        return CONDUCTOR.switch(b.get("on") is True)
     if kind == "owner":
         try:
             return kh_owner.act(b, PY)
@@ -875,6 +981,12 @@ def load_flows() -> None:
                            start_job, job_view, cancel_job, search, model, sources, inventory,
                        home=LAB, builtin=Path(__file__).resolve().parent / "solutions.json", base_model=_base_model())
     FLOWS.names_fn = library_names
+    FLOWS.tables_fn = tables
+    FLOWS.raw_fn = lambda b: tables(b, tool="kh_raw.py")
+    FLOWS.ledger_fn = lambda b: tables(b, *(["learn"] if b.get("learn") else []), tool="kh_ledger.py")
+    FLOWS.follow_fn = lambda b: tables(b, tool="kh_follow.py")
+    FLOWS.study_fn = lambda b: tables(b, "study", tool="kh_case.py")
+    FLOWS.atlas = kh_atlas.Atlas(LAB)                      # what the framework knows about its field, and what it knows it does not know
 
 
 class H(BaseHTTPRequestHandler):
@@ -986,6 +1098,11 @@ if __name__ == "__main__":
         sys.exit("KH_BRIDGE_TOKEN missing or shorter than 24 characters")
     load_flows()
     AWAKE = stay_awake()
+    if os.environ.get("KH_CONDUCTOR") != "off":              # the orchestrator: sees what goes wrong, acts, checks, learns
+        CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
+        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]))
+        FLOWS.held_fn = RISKS.held
+        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         FLOWS.closing = True
