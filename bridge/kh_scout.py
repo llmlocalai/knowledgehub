@@ -3,7 +3,7 @@
 usage: kh_scout.py [n]     asks n questions (default 6), looks at the best finds, writes logs/hub-lab/scout.json
 
 It does not search at random. What it asks comes from what is missing: sights of the onion that stay open, filters that could not be read, records of the field of which the library holds none, and the accounting elements that no held file has.
-Where it asks: the catalog of Data.gov and the Federal Register, both made for programs. What it finds is judged by plain code before anyone looks at it:
+Where it asks: the catalog of Data.gov and the Federal Register, both made for programs, and the links on official pages that the collector already reads. What it finds is judged by plain code before anyone looks at it:
   official    the file lies on a .gov or .mil address          joins    a sample of the file has contract numbers, Treasury accounts, program elements or budget lines, so it can be linked
   readable    CSV, JSON, Excel, XML                             new      the collector does not have it
 A find is a proposal with its sample. It enters the library only with the owner's yes. A question that brings nothing three times rests for a month, and the words that brought a joining file are asked first."""
@@ -40,6 +40,32 @@ def questions(S: dict) -> list[str]:
 
 
 def catalog(q: str) -> list[dict]:
+    """The catalog wants every word to be there, so a long question finds nothing. Then it is asked with two words at a time."""
+    out = page(q); w = [x for x in re.findall(r"[a-z]{4,}", q.lower()) if x not in ("data", "with", "from", "list", "fiscal", "year")]
+    for a, b in [(a, b) for i, a in enumerate(w) for b in w[i + 1:]][:5]:
+        if len(out) >= 10: break
+        time.sleep(1); out += page(f"{a} {b}")
+    return list({x["title"]: x for x in out}.values())
+
+
+def neighbours(S: dict, n=4) -> list[dict]:
+    """Official pages point to each other. The pages that the collector already reads are looked at in turn, and links to official sites it does not know are candidates."""
+    try: L = json.loads((kh_fetch.COLL / "sources.json").read_text()); L = L.get("sources", L)
+    except (OSError, ValueError): return []
+    host = lambda u: (urllib.parse.urlparse(u).hostname or "").lower(); U = sorted({x[k] for x in L for k in ("index_url",) if str(x.get(k, "")).startswith("http")}); know = {host(u) for u in re.findall(r"https?://[^\s\"']+", json.dumps(L))}; seen = S.setdefault("pages", {}); out: dict = {}
+    for u in sorted(U, key=lambda u: seen.get(u, 0))[:n]:
+        seen[u] = time.time()
+        try:
+            if not W.allowed(get(f"https://{host(u)}/robots.txt").decode("utf-8", "replace"), urllib.parse.urlparse(u).path or "/"): continue
+            time.sleep(2); t = get(u, most=3_000_000).decode("utf-8", "replace")
+        except (OSError, ValueError): continue
+        for a, x in re.findall(r'<a\b[^>]*href="(https?://[^"#]+)"[^>]*>(.*?)</a>', t, re.S):
+            x = " ".join(re.sub(r"<[^>]+>|&\w+;", " ", x).split())
+            if len(x) > 8 and re.search(r"\.(?:gov|mil)$", host(a)) and host(a) not in know: out.setdefault(host(a), {"title": f"{x[:120]} ({host(a)})", "about": x, "who": host(a), "changed": "", "files": [{"url": a, "kind": "page"}], "from": "link on " + host(u)})
+    return list(out.values())
+
+
+def page(q: str) -> list[dict]:
     r = json.loads(get(f"{CATALOG}?{urllib.parse.urlencode({'q': q, 'per_page': 15, 'org_type': 'Federal Government'})}", {"X-Api-Key": kh_fetch.key() or "DEMO_KEY"}, 6_000_000)); out = []
     for x in r.get("results") or []:
         d = x.get("dcat") or {}; L = [{"url": z.get("downloadURL") or z.get("accessURL") or "", "kind": str(z.get("mediaType") or z.get("format") or "")} for z in d.get("distribution") or [] if isinstance(z, dict)]
@@ -56,7 +82,7 @@ def judge(x: dict, have: str) -> dict:
     """Before anything is opened: official, readable, about our field, not here yet."""
     t = f"{x['title']} {x['about']}"; u = [z["url"] for z in x["files"]]; host = lambda a: urllib.parse.urlparse(a).hostname or ""
     x["official"] = any(re.search(r"\.(gov|mil)$", host(a)) for a in u); x["machine"] = next((z["url"] for z in x["files"] if re.search(r"csv|json|excel|xls|xml|zip", z["kind"] + z["url"].lower()[-6:], re.I)), ""); x["words"] = sorted({w.lower() for w in re.findall(r"(?i)\b(?:defense|army|navy|air force|contract\w*|obligation\w*|appropriation\w*|budget\w*|treasury|weapon\w*|procurement|acquisition|account\w*|expenditure\w*|outlay\w*)\b", t)})
-    x["held"] = any(a.lower().rstrip("/") in have for a in u); x["score"] = 2 * x["official"] + 2 * bool(x["machine"]) + min(4, len(x["words"])) - 9 * x["held"] - 2 * (x["from"] != "Data.gov"); return x
+    x["held"] = any(a.lower().rstrip("/") in have for a in u); ours = bool(re.search(r"(?i)\b(?:defense|defence|department of war|dod|army|navy|air force|marine|military|usaspending|weapon)", f"{t} {x['who']}")); x["score"] = 2 * x["official"] + 2 * bool(x["machine"]) + min(4, len(x["words"])) + (1 if ours else -3) - 9 * x["held"]; return x
 
 
 def probe(x: dict) -> None:
@@ -81,11 +107,15 @@ def run(n=6) -> dict:
             try: got += f(q)
             except (OSError, ValueError, KeyError) as e: said.append(f"{f.__name__}: {type(e).__name__} {getattr(e, 'code', '')}".strip())
             time.sleep(1)
-        k = [judge(x, have) for x in got]; k = [x for x in k if x["score"] >= 6 and x["title"] not in S["finds"]]
+        k = [judge(x, have) for x in got]; k = [x for x in k if x["score"] >= 6 and x["official"] and x["title"] not in S["finds"]]
         for x in sorted(k, key=lambda x: -x["score"])[:3]:
             if x["machine"]: probe(x)
             x["for"], x["at"] = q, time.time(); S["finds"][x["title"]] = x; new.append(x)
         a = S["asked"].setdefault(q, {"empty": 0, "joined": 0}); a["at"] = time.time(); a["empty"] = 0 if k else a["empty"] + 1; a["joined"] += sum(bool(x.get("joins")) for x in k)
+    for x in neighbours(S):
+        judge(x, have)
+        if x["official"] and x["words"] and not x["held"] and x["title"] not in S["finds"]:
+            x["for"], x["at"], x["probe"] = "official pages point to it", time.time(), "A page, not a file. It has to be looked at."; S["finds"][x["title"]] = x; new.append(x)
     F = sorted(S["finds"].values(), key=lambda x: (-len(x.get("joins") or {}), -x["score"], -x["at"])); S["finds"] = {x["title"]: x for x in F[:200]}; S.update(at=time.time(), notes=list(dict.fromkeys(said))[:5], text=f"Scout: {len(S['asked'])} questions asked so far, {len(S['finds'])} sources kept, {sum(bool(x.get('joins')) for x in F)} of them hold a key that joins them with the files here. {len(new)} are new today." + (f" Trouble: {'; '.join(dict.fromkeys(said))}." if said else ""))
     OUT.parent.mkdir(parents=True, exist_ok=True); t = OUT.with_suffix(".tmp"); t.write_text(json.dumps(S, ensure_ascii=False, indent=1)); t.replace(OUT); return {"text": S["text"], "new": [x["title"] for x in new], "seconds": round(time.time() - t0, 1)}
 

@@ -23,20 +23,20 @@ BANK = Path(os.environ.get("KH_BANK", AI / "knowledge-bank/DOD-FM-Knowledge-Bank
 RAW = BANK / "_raw/04-Reference-Data/War-gov-Contract-Announcements"
 DB = Path(os.environ.get("KH_NEWS", AI / "data/reference/news.sqlite"))
 SITE = os.environ.get("KH_NEWS_SITE", "https://www.war.gov"); LIST = "/News/Contracts/?Page=%d"
-UA = "AI_DATA-knowledge-collector/2.0 (personal research archive)"; REST = float(os.environ.get("KH_REST", "5")); VERSION = 1
+UA = "AI_DATA-knowledge-collector/2.0 (personal research archive)"; REST = float(os.environ.get("KH_REST", "5")); VERSION = 2
 DDL = """CREATE TABLE IF NOT EXISTS days(id INTEGER PRIMARY KEY, day TEXT, title TEXT, url TEXT, file TEXT, first_seen TEXT, version INT, awards INT);
 CREATE TABLE IF NOT EXISTS awards(id TEXT PRIMARY KEY, day_id INT, announced TEXT, awarded TEXT, unit TEXT, company TEXT, place TEXT, piid TEXT, mod TEXT, parents TEXT, solicitation TEXT, what TEXT, kind TEXT, value REAL, ceiling REAL, shared INT, obligated REAL, none_now INT, completes TEXT, office TEXT, abroad TEXT, is_update INT, checks TEXT, text TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS money(award TEXT, fy0 INT, fy1 INT, appn TEXT, service TEXT, account TEXT, amount REAL, share REAL, expires INT);
 CREATE INDEX IF NOT EXISTS n1 ON awards(piid); CREATE INDEX IF NOT EXISTS n2 ON money(award); CREATE INDEX IF NOT EXISTS n3 ON money(account, fy0); CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY, v TEXT);"""
 MON = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
 M_ = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?"
-PIID = re.compile(r"\b((?:[A-Z]{1,2}\d{4}|W[A-Z0-9]{5}|N[A-Z0-9]{5}|FA\d{4}|SP[A-Z0-9]{4}|H[A-Z0-9]{5}|M\d{5}|[A-Z0-9]{6})-?\d{2}-?[A-Z]-?[A-Z0-9]{4})\b")
+PIID = re.compile(r"\b((?:[A-Z]{1,2}\d{4}|W[A-Z0-9]{5}|N[A-Z0-9]{5}|FA\d{4}|SP[A-Z0-9]{4}|H[A-Z0-9]{5}|M\d{5}|[A-Z0-9]{6})-?\d{2}-?(?:[A-Z]|9(?=-?[A-Z]))-?[A-Z0-9]{4})\b")
 USD = re.compile(r"\$\s?([\d,]+(?:\.\d+)?)(?:\s?(million|billion|trillion))?", re.I)
 SVC = (("space force", "057s"), ("air force", "057"), ("marine corps", "017m"), ("navy", "017"), ("army", "021"), ("defense-wide", "097"), ("defense wide", "097"), ("defensewide", "097"), ("missile defense", "097"), ("special operations", "097"), ("defense", "097"))
 ACC = [(r"aircraft procurement", {"017": "1506", "057": "3010", "021": "2031"}), (r"shipbuilding", {"017": "1611", "": "017-1611"}), (r"weapons? procurement|weapons, procurement", {"017": "1507"}), (r"tracked combat|weapons and tracked", {"021": "2033"}), (r"missile procurement", {"021": "2032", "057": "3020"}),
        (r"ammunition", {"017": "1508", "021": "2034", "057": "3011"}), (r"space procurement|procurement,? space", {"057s": "3022", "057": "3022"}), (r"other procurement", {"017": "1810", "021": "2035", "057": "3080"}), (r"research,? (?:and )?development|RDT&E", {"017": "1319", "017m": "1319", "021": "2040", "057": "3600", "057s": "3620", "097": "0400"}),
        (r"operations?,? (?:and|&) maintenance|\bO&M\b", {"017": "1804", "017m": "1106", "021": "2020", "057": "3400", "057s": "3410", "097": "0100"}), (r"military construction|\bMILCON\b", {"017": "1205", "017m": "1205", "021": "2050", "057": "3300", "057s": "3300", "097": "0500"}), (r"working capital|stock fund", {"": "097-4930", "017": "097-4930", "021": "097-4930", "057": "097-4930", "097": "097-4930"}),
-       (r"defense health", {"": "097-0130", "097": "097-0130"}), (r"family housing", {}), (r"procurement,? marine corps|procurement", {"017m": "1109", "097": "0300"})]
+       (r"civil (?:construction|works)", {"": "096-3122", "021": "096-3122"}), (r"defense health", {"": "097-0130", "097": "097-0130"}), (r"family housing", {}), (r"procurement,? marine corps|procurement", {"017m": "1109", "097": "0300"})]
 
 
 def connect():
@@ -138,8 +138,12 @@ def account(appn: str, svc: str) -> str:
     return ""
 
 
+SHORT = [(r"APN(?:-\d+)?", "aircraft procurement (Navy)"), (r"WPN", "weapons procurement (Navy)"), (r"SCN", "shipbuilding and conversion (Navy)"), (r"OPN", "other procurement (Navy)"), (r"PANMC", "ammunition procurement (Navy)"), (r"PMC", "procurement, Marine Corps"), (r"RDT&?EN|RDTE,? ?N", "research and development (Navy)"), (r"O&MN|OMN", "operation and maintenance (Navy)"), (r"O&MMC", "operation and maintenance (Marine Corps)")]
+
+
 def funds(t: str, unit: str) -> list[dict]:
     """"Fiscal 2025 aircraft procurement (Navy) funds in the amount of $11,180,110": the year, the kind, the service and the sum."""
+    for a, b in SHORT: t = re.sub(rf"\b{a}\b(?=(?: \([^)]*\))? funds)", b, t)
     out = []; home = next((s for w, s in SVC if w in unit.lower()), "")
     seg = re.finditer(r"(?:(?P<fy>(?:fiscal(?: year)?s?|FY)\s*(?:20\d\d|\d\d)(?:\s*(?:,|and|through|-|/|to)\s*(?:20\d\d))*)\s+)?(?P<a>[A-Za-z&,'’()\-/. ]{3,140}?)\s*(?:funds?|funding|dollars|appropriations?)\s*(?P<p>\([^)]{2,40}\))?\s*(?:\([^)]*\)\s*)?(?:,? of no fiscal year,?\s*)?(?:in the (?:[\w'’]+ ){0,3}?amounts? of|totaling|of|for|:)?\s*(?P<u>\$\s?[\d,]+(?:\.\d+)?(?:\s?(?:million|billion))?)\s*(?:\((?P<s>\d{1,3}(?:\.\d+)?)%\))?", t, re.I)
     for m in seg:
@@ -154,7 +158,7 @@ def funds(t: str, unit: str) -> list[dict]:
         m = re.search(r"(?:Type of appropriation is|using|Annual|with)?\s*(?:fiscal|FY)?\s*((?:20\d\d)(?: through 20\d\d)?)?\s*((?:[A-Za-z&,\-]+ ){0,5}?working capital|operations? and maintenance[A-Za-z, ()]{0,30}?|defense health[a-z ]{0,20}?) funds", t, re.I)
         if m:
             ys = [int(y) for y in re.findall(r"20\d\d", m[1] or "")]; low = t[m.start():m.end() + 30].lower(); svc = next((s for x, s in SVC if x in low), home)
-            out.append({"fy0": min(ys) if ys else None, "fy1": max(ys) if ys else None, "appn": " ".join(m[2].lower().split())[:60], "service": svc, "account": account(m[2], svc), "amount": None, "share": None, "pos": m.start()})
+            out.append({"fy0": min(ys) if ys else None, "fy1": max(ys) if ys else None, "appn": "working capital" if "working capital" in m[2].lower() else "defense health" if "health" in m[2].lower() else "operation and maintenance", "service": svc, "account": account(m[2], svc), "amount": None, "share": None, "pos": m.start()})
     return out
 
 
@@ -179,7 +183,7 @@ def award(t: str, unit: str, day: str) -> list[dict]:
     chk = []
     if F and val and ob > 1.01 * max(val, ceil): chk.append("the money lines give more than the announced value")
     if F and any(f["share"] for f in F) and not 97 <= sum(f["share"] or 0 for f in F) <= 103: chk.append("the shares do not add up to 100")
-    if not F and not none: chk.append("no money line could be read")
+    if not F and not none and not upd: chk.append("no money line could be read")
     if F and any(not f["account"] and "foreign" not in f["appn"] for f in F): chk.append("an appropriation without a known account")
     if F and not ob and not none: chk.append("the kind of money is named, the amount is not")
     if not main and not any(w[2] for w in W): chk.append("no contract number printed")
