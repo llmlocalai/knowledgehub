@@ -14,7 +14,7 @@ usage: kh_case.py study   {"names": ["CVN 79"], "files": [], "pages": []} on std
        kh_case.py card <solution>     the position as text, for any agent"""
 from __future__ import annotations
 
-import json, os, re, sys, time
+import hashlib, json, os, re, sys, time
 from pathlib import Path
 
 import kh_tie
@@ -220,6 +220,22 @@ def keep_plan(home, sid, p):
     f = Path(home) / "plans" / f"{re.sub(r'[^a-z0-9-]', '', sid)}.json"; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(p, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
+
+MEASURE = 2                                                   # 1: a source speaks to the question. 2: the lines answer the question that was asked, and own questions count
+
+
+def recount(home) -> list[tuple]:
+    """Cases that were measured the old way are measured again. What was closed with lines about something else opens again."""
+    out = []
+    for f in sorted(Path(home).glob("*.json")):
+        try:
+            c = json.loads(f.read_text(encoding="utf-8"))
+            if c.get("answers") and c.get("measure") != MEASURE: was = c.get("share", 0); now = Case(home, c["id"], c["names"], c.get("goal", "")).round([], None, "", go=False)["share"]; out.append((c["id"], was, now))
+        except Exception:  # noqa: BLE001  (one bad file must not stop the others)
+            continue
+    return out
+
+
 class Case:
     def __init__(self, home, sid, names, goal="", plan=None):
         self.V = plan or plan_of(home, {"id": sid}) or VIEWS
@@ -358,24 +374,70 @@ class Case:
         except (OSError, ValueError, IndexError):
             return {}
 
+    # ---- does the answer answer the question? Until 2026-12-28 a question counted when a source spoke, and "how did the review window in days change" was closed with a sum of dollars
+    def check(self, a) -> dict:
+        """First code: a question about days or a count is not answered by dollars, and an answer shares words with its question. Then the word of the second AI, when it has read this answer."""
+        L = " ".join(a["lines"]); a["key"] = hashlib.sha256((a["ask"] + L).encode()).hexdigest()[:12]
+        if a["state"] == "open" or not L or a["id"] == "doubts" or "should not be used" in a["ask"]: return a
+        t, why = a["ask"].lower(), ""
+        again = any(isinstance(w, list) for w in (next((q for q in self.V["questions"] if q["id"] == a["id"]), {}).get("words") or []))      # a question that was asked in other words has an answer in other words. Only the second AI can judge it
+        if self.V.get("own"):                                 # a plan that the model wrote. The hand-written views know what they ask for
+            stem = lambda x: {w[:6] for w in re.findall(r"[a-z]{5,}", x.lower())} - {"which", "about", "there", "their", "these", "years", "report", "states", "stated", "number", "appear", "change"}
+            if re.search(r"\bhow (many|did the (number|count))|\bcount of|\bnumber of|\bin days\b|\bhow long", t) and re.search(r"\$[\d,.]+", L) and not re.search(r"(?<![$\d,.])\b\d{1,4}\b(?! ?(?:million|billion|percent|U\.S\.C|\)))", re.sub(r"\((?:19|20)\d\d\)|\bin \d+ years|\b(?:19|20)\d\d\b", "", L)): why = "the question asks for a count or for days, the lines hold dollars"
+            elif len(stem(t) & stem(L)) < 2 and not again: why = "the lines share no two words with the question"
+        f = (self.s.get("fit") or {}).get(a["key"])
+        if not why and f == 0: why = "a second AI read it: these lines do not answer this question"
+        if why: a.update(state="open", why=why, lines=[], refs=[])
+        return a
+
+    def own(self) -> list[dict]:
+        """Questions of its own. They stood in a drawer: 66 were written in three days and none was ever answered, because none was part of the goal. Now each one counts like a question of the readers."""
+        out = []
+        for i, w in enumerate(self.s["wonder"][-8:]):
+            ws = {x[:6] for x in re.findall(r"[a-z]{5,}", w["find"].lower())}; F = [f for f in self.s["facts"] if len(ws & {x[:6] for x in re.findall(r"[a-z]{5,}", f["fact"].lower())}) >= max(3, .5 * len(ws))][:4]
+            a = {"id": f"own-{hashlib.sha256(w['find'].encode()).hexdigest()[:6]}", "ask": w["find"], "for": ["own"], "state": "partly" if F else "open", "lines": [f["fact"] for f in F], "refs": [f["ref"] for f in F], "why": "found, and not yet read by the second AI" if F else "nothing was found yet", "own": True}
+            a = self.check(a); a["state"] = "answered" if a["state"] != "open" and (self.s.get("fit") or {}).get(a["key"]) == 1 else a["state"]; w["hit"] = a["state"] == "answered"; out.append(a)
+        return out
+
+    def pairs(self, most=10) -> tuple[list, dict]:
+        """What the second AI has to read: each answer it has not read with its question, and between them wrong pairs, a question with the lines of another one. {number: key or None}"""
+        fit = self.s.setdefault("fit", {}); A = [a for a in self.s.get("answers") or [] if a["state"] != "open" and a["lines"] and a.get("key") and a["key"] not in fit and "should not be used" not in a["ask"]][:most]; P = [(a["ask"], a["lines"][:4], a["key"]) for a in A]
+        full = [a for a in self.s.get("answers") or [] if a["lines"] and "should not be used" not in a["ask"]]
+        for a in A[:3]:
+            o = min((x for x in full if x["lines"] != a["lines"]), key=lambda x: hashlib.sha256((a["ask"] + x["ask"]).encode()).hexdigest(), default=None)
+            if o: P.append((a["ask"], o["lines"][:4], None))
+        P.sort(key=lambda x: hashlib.sha256((x[0] + str(x[1])).encode()).hexdigest()); return P, {str(i + 1): k for i, (_, _, k) in enumerate(P)}
+
+    def verdict(self, said: dict, keys: dict) -> dict:
+        """No answer is a no. When it says yes to half of the wrong pairs, its yes is worth nothing and nothing is written down."""
+        yes = {k for k, v in (said or {}).items() if str(v).strip().lower().startswith("y")}; false = [k for k, v in keys.items() if v is None]; let = sum(k in yes for k in false)
+        if false and let * 2 >= len(false): return {"used": False, "false": len(false), "let": let}
+        for k, v in keys.items():
+            if v: self.s["fit"][v] = int(k in yes)
+        self.s["fit"] = dict(list(self.s["fit"].items())[-400:]); self.keep(); return {"used": True, "false": len(false), "let": let, "yes": sum(1 for k, v in keys.items() if v and k in yes), "no": sum(1 for k, v in keys.items() if v and k not in yes)}
+
     def round(self, facts=(), study=None, run="", go=True) -> dict:
         """One look at the whole: what is answered now, what moved since the last look, what to do next."""
-        self.learn(facts, study); A = [self.answer(q) for q in self.V["questions"]]; Q = {q["id"]: q for q in self.V["questions"]}; was = {a["id"]: a for a in self.s.get("answers") or []}
+        self.learn(facts, study); A = [self.check(self.answer(q)) for q in self.V["questions"]] + self.own(); Q = {q["id"]: q for q in self.V["questions"]}; was = {a["id"]: a for a in self.s.get("answers") or []}
         rank = {"open": 0, "partly": 1, "answered": 2}; better = [a["id"] for a in A if rank[a["state"]] > rank[(was.get(a["id"]) or {"state": "open"})["state"]]]; moved = [a["id"] for a in A if a["id"] in was and a["state"] == was[a["id"]]["state"] and a["lines"] != was[a["id"]]["lines"]]
-        need = sorted((a for a in A if a["state"] != "answered" and Q[a["id"]]["find"]), key=lambda a: (-len(a["for"]) * (2 if a["state"] == "open" else 1)))
+        need = sorted((a for a in A if a["state"] != "answered" and not a.get("own") and Q[a["id"]]["find"]), key=lambda a: (-len(a["for"]) * (2 if a["state"] == "open" else 1)))
         ask = [Q[a["id"]]["find"].replace("{s}", self.names[0]) for a in need] + [w["find"] for w in self.s["wonder"] if not w.get("hit")] + [f"{self.names[0]} {money(d['value'])} notification to Congress letter" for d in self.s["study"]["doubts"][:2]]
+        again = [w for w in self.s["wonder"] if not w.get("hit") and w.get("run") != run]      # an own question that was not answered is asked again in every run, two at a time, those that waited longest first
+        for w in sorted(again, key=lambda w: w.get("last", 0))[:2 if go and run else 0]:
+            w.update(run=run, last=time.time())
+            if w["find"] in self.s["asked"]: self.s["asked"].remove(w["find"])
         new = [a for a in dict.fromkeys(ask) if a not in self.s["asked"]][:4 if go else 0]; self.s["asked"] = (self.s["asked"] + new)[-200:]
-        self.s.update(answers=A, at=time.time(), share=round(sum(rank[a["state"]] for a in A) / (2 * len(A)), 3), better=better, moved=moved)
+        gain = round(sum(max(0, rank[a["state"]] - rank[(was.get(a["id"]) or {"state": "open"})["state"]]) for a in A) / (2 * max(1, len(A))), 3); self.s.update(measure=MEASURE, answers=A, at=time.time(), share=round(sum(rank[a["state"]] for a in A) / (2 * len(A)), 3), better=better, moved=moved)
         if run and (not self.s["runs"] or self.s["runs"][-1]["run"] != run):
-            self.s["runs"] = (self.s["runs"] + [{"run": run, "at": time.time(), "from": self.s["runs"][-1]["to"] if self.s["runs"] else 0, "to": self.s["share"]}])[-40:]
+            self.s["runs"] = (self.s["runs"] + [{"run": run, "at": time.time(), "from": self.s["runs"][-1]["to"] if self.s["runs"] else 0, "to": self.s["share"], "gain": gain}])[-40:]
         elif run:
-            self.s["runs"][-1]["to"] = self.s["share"]
+            self.s["runs"][-1].update(to=self.s["share"], gain=round(self.s["runs"][-1].get("gain", 0) + gain, 3))
         self.keep()
         return {"share": self.s["share"], "answers": A, "better": better, "moved": moved, "asks": new, "text": f"{sum(a['state'] == 'answered' for a in A)} of {len(A)} questions of the readers are answered, {sum(a['state'] == 'partly' for a in A)} partly." + (f" New: {', '.join(better)}." if better else "")}
 
     def finish(self):
         """After a run: did it bring the goal nearer? Two that did not, and the case rests until something changes."""
-        r = (self.s["runs"] or [{"from": 0, "to": 0}])[-1]; self.s["dry"] = 0 if r["to"] > r["from"] else self.s["dry"] + 1
+        r = (self.s["runs"] or [{"from": 0, "to": 0}])[-1]; self.s["dry"] = 0 if r["to"] > r["from"] or r.get("gain", 0) > 0 else self.s["dry"] + 1
         b = self.s.setdefault("blank", {})
         for a in self.s.get("answers") or []:
             b[a["id"]] = b.get(a["id"], 0) + 1 if a["state"] == "open" else 0

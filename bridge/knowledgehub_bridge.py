@@ -35,7 +35,7 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_atlas  # noqa: E402
-import kh_catalog, kh_follow_view, kh_graph, kh_ideas, kh_news
+import kh_catalog, kh_follow_view, kh_graph, kh_ideas, kh_mind, kh_news
 import kh_case  # noqa: E402
 import kh_self  # noqa: E402
 import kh_conductor  # noqa: E402
@@ -652,6 +652,10 @@ def pick_work(start=True) -> dict:
         hold += [{"name": r["name"], "paths": r["paths"], "n": c.get(r["id"], 0)} for r in W["records"]]
     Z = kh_ideas.load(LAB / "ideas.json", {}).get("finds") or []      # what its own ideas brought to light is a problem like any other, and nobody had to give it
     if Z: led["own ideas"] = [{"text": f["what"]} for f in Z[:3]]
+    ask = (kh_mind.load(LAB / "mind/mind.json", {}).get("questions") or [])[:12]      # what its own lessons left open goes first: nobody had to ask it
+    if ask: led = {"own questions": [{"key": x["key"], "text": x["ask"], "about": x["about"], "search": x["search"]} for x in ask], **led}
+    for i, was, now in kh_case.recount(LAB / "case"):      # a case that was closed under the old measure is measured again
+        S.log("measured again", id=i, was=was, now=now)
     if sum(r["at"] > time.time() - 86400 for r in S.s["runs"]) >= 4:      # four of its own runs a day: the engine and the learner need the models too
         return {"do": "follow", "id": "", "why": "four runs of its own today are enough"}
     x = S.choose(sols, w, n, make=lambda p: FLOWS._put(f"solutions/{p['id']}.json", kh_lab.clean_solution(p)), ledgers=led, holdings=hold)
@@ -682,6 +686,24 @@ def patrols():
             TRACED["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
 
 
+MIND = {"said": ""}
+
+
+def school():
+    """The part that learns has its own clock (kh_mind.py). It needs no model for its lessons, so it does not wait for a mission. Only its guesses do. Before, everything that was not a mission waited until no mission ran."""
+    time.sleep(240)
+    while True:
+        try:
+            with FLOWS.cv:
+                busy = any(s["status"] in ("running", "queued") for s in FLOWS.mem.values())
+            M = kh_mind.load(LAB / "mind/mind.json", {}); due = time.time() - (M.get("at") or 0) > 3 * 3600; think = not busy and time.time() - (M.get("guessed") or 0) > 8 * 3600
+            if not (AI / "logs/conductor/OFF").exists() and not (RISKS and RISKS.held("tables")) and (due or think):
+                r = tables({}, "round", "1500", *([] if think else ["quiet"]), tool="kh_mind.py", wait=2700); MIND["said"] = str(r.get("error") or r.get("text", ""))[:1500]
+        except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
+            MIND["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
+        time.sleep(900)
+
+
 def truth(b: dict) -> dict:
     """What the papers prove about a subject, and what the money files leave of it. Two readers, one answer for the mission."""
     a, p = tables(b, "ask", tool="kh_gold.py", wait=600), tables(b, tool="kh_peel.py", wait=900)
@@ -692,7 +714,8 @@ def truth(b: dict) -> dict:
     except Exception:  # noqa: BLE001  (without the graph the two others stand)
         n = []
     d = tables({k: b.get(k) for k in ("names", "lines")}, tool="kh_ideas.py", wait=300)      # the sources it adopted by itself: money of each line after Congress and transfers, and where the held papers speak of it
-    return {"text": " ".join(x.get("text", "") for x in (a, p, d) if not x.get("error")), "cards": [*(a.get("cards") or []), *(d.get("cards") or []), *(p.get("cards") or []), *n], "asks": [*(p.get("asks") or [])[:2], *(a.get("asks") or [])[:2]]}
+    m = tables({"names": b.get("names")}, tool="kh_mind.py", wait=120)      # what it taught itself about this subject: the account that has to add up, what broke the pattern, what it expects
+    return {"text": " ".join(x.get("text", "") for x in (a, p, d, m) if not x.get("error")), "cards": [*(m.get("cards") or []), *(a.get("cards") or []), *(d.get("cards") or []), *(p.get("cards") or []), *n], "asks": [*(m.get("asks") or [])[:2], *(p.get("asks") or [])[:2], *(a.get("asks") or [])[:2]]}
 
 
 def news():
@@ -781,7 +804,7 @@ PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists
 
 def desk() -> dict:
     """The owner's part: what waits for a person, the goals, the limits and the answer key."""
-    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "chains": chains(), "cases": kh_case.view(LAB / "case"), "self": kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
+    return {**kh_owner.desk(FLOWS, PY), "watch": CONDUCTOR.view() if CONDUCTOR else None, "books": books(), "chains": chains(), "cases": kh_case.view(LAB / "case"), "mind": kh_mind.view(LAB), "self": kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]), "risks": CONDUCTOR.risks.view() if CONDUCTOR and CONDUCTOR.risks else None, "atlas": FLOWS.atlas.view() if FLOWS.atlas else None}
 
 
 def told(kind: str, b: dict) -> None:
@@ -1157,7 +1180,7 @@ if __name__ == "__main__":
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
         CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]))
         FLOWS.held_fn = RISKS.held
-        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=news, daemon=True, name="news").start()
+        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=news, daemon=True, name="news").start()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         FLOWS.closing = True

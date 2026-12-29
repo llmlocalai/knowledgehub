@@ -20,7 +20,7 @@ import kh_case
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 LAB = Path(os.environ.get("KH_LAB", AI / "logs/hub-lab"))
 DAY = 86400
-WAIT, FOUND, NEW_EVERY = 12, 5, 2 * DAY                      # results that may wait for the owner, own problems open at a time, and how often a new one may be opened
+WAIT, FOUND, NEW_EVERY = 12, 8, DAY / 2                      # results that may wait for the owner, own problems open at a time, and how often a new one may be opened
 WAY = (("contract and account tables", r"^USAspending/|^SF-133/|^SAM-gov/"), ("budget workbooks", r"\.xlsx::"), ("the study of the books", r"^study$"), ("papers that are only downloaded", r"^_raw/"), ("the library", r"."))
 
 
@@ -49,7 +49,7 @@ class Self:
         e, g = self.s["bias"]; return round(max(.2, min(1.5, (g + .5) / (e + .5))), 3)
 
     def expect(self, sol, c) -> float:
-        left = 1 - (c or {}).get("share", 0); past = [r["to"] - r["from"] for r in (c or {}).get("runs") or []]
+        left = 1 - (c or {}).get("share", 0); past = [r.get("gain", max(0, r["to"] - r["from"])) for r in (c or {}).get("runs") or []]
         k = self.s["kinds"].get(sol["family"], {}).get("first") or []; g = past[-1] * .6 if past else sum(k) / len(k) if k else .35
         return round(min(left, max(.02, g) * self.trust()), 3)
 
@@ -72,6 +72,10 @@ class Self:
         sl = lambda t: re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")[:30]; ids = {x["id"] for x in sols}
         for sid, br in (ledgers or {}).items():
             for b in br:
+                if b.get("key"):                              # a question that came out of its own lessons (kh_mind.py): a hole in an account, a line that broke the pattern, a rule that does not hold
+                    i = f"ask-{abs(hash_(b['key'])) % 10 ** 8}"
+                    if i in ids or i in F: continue
+                    return {"id": i, "name": b["key"][:1].upper() + b["key"][1:80], "family": "Asked by itself", "goal": b["text"][:700], "entities": [b["about"][:80]], "measures": ["what the sources say", "which source explains the difference", "how much of it is explained"], "sources": [], "rules": ["Name the paper that explains it, or say which paper would.", "An explanation counts only with its amount."], "seeds": [b["search"][:120]]}
                 t = " ".join(str(b.get("text") or f"{b.get('subject', '')} {b.get('period', '')}: {' against '.join(b.get('values') or [])}").split())[:260]; i = f"why-{sl(sid)[:14]}-{abs(hash_(t)) % 10 ** 6}"
                 if i not in ids and i not in F:
                     return {"id": i, "name": (f"Why this line changed: {t.split(', account')[0]}" if sid == "own ideas" else f"Why two sources disagree: {next((x['name'] for x in sols if x['id'] == sid), sid)}")[:80], "family": "Found by itself", "goal": f"A line of the budget did not stay what was asked for. Find which law, transfer or decision moved it, and what it means for the program: {t}" if sid == "own ideas" else f"Two sources give different answers to the same question. Find which holds, and why the other differs: {t}", "entities": next((x.get("entities") for x in sols if x["id"] == sid), []) or [], "measures": ["date of each source", "definition used", "what is included", "later correction"], "sources": [], "rules": ["Say which source holds and what the other one measures.", "When both can be right, say so."], "seeds": []}
@@ -95,7 +99,7 @@ class Self:
         elif not can:
             pick, why = None, "every problem is solved, rests, or waits for the owner"
         else:
-            own = [b for b in can if b["from"] == "found"]; pick = own[0] if own and len(mix) == 5 and "found" not in mix else can[0]       # one run in six goes to something nobody asked for
+            own = [b for b in can if b["from"] == "found"]; pick = own[0] if own and "found" not in mix[-2:] else can[0]       # one run in three goes to something nobody asked for
             why = "it is the turn of a problem that it found itself" if pick["from"] == "found" and pick is not can[0] else f"it brings the most: {round(100 * pick['expect'])} points expected" + (", and it waited" if pick["worth"] > 3 * pick["expect"] + .1 else "")
         if pick:
             self.s["now"] = {"id": pick["id"], "name": pick["name"], "why": why, "at": t, "share": pick["share"], "expect": pick["expect"], "from": pick["from"], "family": pick["family"]}; self.log("chose", **self.s["now"], instead_of=[b["id"] for b in can[1:4]])
@@ -109,7 +113,8 @@ class Self:
         n = self.s.get("now") or {}; c = next((c for c in kh_case.cases(self.cases) if c["id"] == n.get("id")), None)
         if not n.get("id") or not c or (c.get("closed_at") or 0) < n["at"]:
             return
-        r = c["runs"][-1] if c["runs"] else {"from": 0, "to": 0}; got = round(c.get("share", 0) - n["share"], 3); k = self.s["kinds"].setdefault(n["family"], {"first": [], "ways": {}, "runs": 0})
+        # the goal grows with its own questions, so the share can fall while it learns. What counts is what was newly answered (gain)
+        r = c["runs"][-1] if c["runs"] else {"from": 0, "to": 0}; got = r["gain"] if "gain" in r else round(c.get("share", 0) - n["share"], 3); k = self.s["kinds"].setdefault(n["family"], {"first": [], "ways": {}, "runs": 0})
         k["runs"] += 1
         if len(c["runs"]) == 1:
             k["first"] = (k["first"] + [got])[-8:]

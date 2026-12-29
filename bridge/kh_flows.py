@@ -667,6 +667,12 @@ class Flows:
             K = kh_case.Case(self.home / "case", s["params"]["solution"], names); bad = [f for f in c.get("ledger") or [] if not f.get("ok", True)]
             if bad:                                          # what the checker disputes answers nobody
                 K.drop(bad); c["case"].update(share=K.round([], None, s["id"], go=False)["share"])
+            P, keys = K.pairs()                               # does each answer answer its question? Another model family says yes or no, and wrong pairs between them show what its yes is worth
+            if P:
+                r = self._ask_json(s, b, "checker", "You check answers. For each number you get a question and the lines that were given as its answer. Say yes only when the lines answer this very question, with the thing, the kind of number and the time it asks for. Lines about something near it are a no. Reply with JSON only: {\"1\": \"yes\", \"2\": \"no\"}", "\n\n".join(f"{i + 1}. Question: {q}\nLines:\n" + "\n".join(f"- {str(l)[:500]}" for l in L) for i, (q, L, _) in enumerate(P)))
+                if isinstance(r, dict) and any(k in r for k in keys):
+                    v = K.verdict(r, keys); self._tell(s, b, "out", f"A second AI read {sum(1 for k in keys.values() if k)} answers against their questions: " + (f"{v['yes']} hold, {v['no']} do not. It saw through {v['false'] - v['let']} of {v['false']} wrong pairs." if v["used"] else "its yes was worth nothing this time, it let wrong pairs through."))
+                    if v["used"]: c["case"].update(share=K.round([], None, s["id"], go=False)["share"])
             A = K.s.get("answers") or []; roles = K.V["roles"]
             lines = "\n\n".join(f"{r['id']} ({r['name']}, decides {r['decides']}):\n" + ("\n".join(f"- {l}" for x in A if r["id"] in x["for"] for l in x["lines"][:4])[:2600] or "- nothing yet") for r in roles)
             r = self._ask_json(s, b, "worker", "You write the position on a problem for every reader who has to decide with it. For each reader two or three plain sentences: what the lines mean for the decision of that reader, and what that reader should not rely on yet. "

@@ -20,6 +20,7 @@ from pathlib import Path
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 WARE = Path(os.environ.get("KH_WAREHOUSE", AI / "data/usaspending/warehouse"))
 EXTRA = Path(os.environ.get("KH_EXTRA", AI / "data/usaspending/hub-extra"))        # years that came as single downloads (kh_ledger.py absorb)
+MEM, TMP = os.environ.get("KH_MEM", "6GB"), os.environ.get("KH_TMP", "")
 STATE = Path(os.environ.get("KH_TABLES_STATE", AI / "logs/hub-lab/tables-state.json"))        # what it learned about the tables, and whether it proved itself
 SAM = Path(os.environ.get("KH_SAM", AI / "knowledge-bank/DOD-FM-Knowledge-Bank/_raw/04-Reference-Data/SAM-gov"))
 # the names a column may have, best first. The table itself says which one it uses
@@ -72,7 +73,7 @@ class Tables:
     def __init__(self):
         import duckdb
         self.db = duckdb.connect(":memory:")
-        self.db.execute("SET memory_limit='6GB'; SET threads=4; SET enable_progress_bar=false")
+        self.db.execute(f"SET memory_limit='{MEM}'; SET threads=4; SET enable_progress_bar=false" + (f"; SET temp_directory='{TMP}'" if TMP else ""))
         self.notes, self.learned, self.unsure = [], [], []
         try:
             self.st = json.loads(STATE.read_text())
@@ -108,7 +109,13 @@ class Tables:
         if not new:
             new_at = max(Path(f).stat().st_mtime for f in day[""])
             return sorted(day[""]), time.strftime("%Y-%m-%d", time.localtime(new_at))
-        return sorted(day[new]), new
+        out = day[new]
+        if not kind.startswith("accounts/"):                  # the years before the warehouse begins came as single downloads and are loaded by kh_mind.py. Each such year from its newest copy
+            yr = lambda f: (re.findall(r"/fy=(\d{4})/", str(f)) or [""])[-1]; mine, late = {yr(f) for f in out}, {}
+            for f in (EXTRA / kind).rglob("*.parquet") if "" not in mine and (EXTRA / kind).exists() else ():
+                if yr(f) and yr(f) not in mine and not f.name.startswith("."): late.setdefault(yr(f), {}).setdefault((re.findall(r"vintage=([\d-]+)", str(f)) or [""])[-1], []).append(str(f))
+            out = out + [f for v in late.values() for f in v[max(v)]]
+        return sorted(out), new
 
     def columns(self, src) -> dict:
         return {r[0].lower(): r[0] for r in self.db.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()}
