@@ -22,6 +22,7 @@ from pathlib import Path
 import kh_atlas, kh_case, kh_key, kh_owner, kh_review, kh_self, kh_tie
 
 ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
+dashed = lambda p: f"{p[:6]}-{p[6:8]}-{p[8]}-{p[9:]}" if len(p) == 13 else p      # N0002415C2114 as papers print it. An order number of four signs stays as it is
 RUN = re.compile(r"\d{8}-\d{6}-[a-z0-9-]{1,80}")
 MISSIONS = {
     "script": ["ask", "spec", "approve", "build", "verify", "reflex", "report"],
@@ -887,8 +888,7 @@ class Flows:
         if r.get("tie") and not bad:
             t["tie"].append(r["tie"])
         if s["mission"] == "solve":
-            dash = lambda p: f"{p[:6]}-{p[6:8]}-{p[8]}-{p[9:]}"
-            c["leads"] = (c.get("leads") or []) + [f"contract {dash(p)} {p} {names[0]}" for p in (r.get("piids") or [])[:4 if first else 2]]
+            c["leads"] = (c.get("leads") or []) + [f"contract {dashed(p)} {p} {names[0]}" for p in (r.get("piids") or [])[:4 if first else 2]]
         if n:
             self._tell(s, b, "out", f"{n} cards from the tables of contracts and accounts, {len(r.get('piids') or [])} contracts named, in {r.get('seconds')} s. Plain code added them up." + (f" {r['tie']['agree']} of {r['tie']['compared']} contracts agree with the ledger." if r.get("tie") else ""))
         return n

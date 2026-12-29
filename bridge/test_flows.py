@@ -395,4 +395,5 @@ row = lambda pb, what, v: {"by": "table", "subject": f"CVN 79 {what}", "period":
 full = [("Total Ship Estimate", "100.000"), ("Less Advance Procurement FY 2007", "30.000"), ("Less Subsequent Full Funding FY 2014", "50.000"), ("Net P-1 Funding", "20.000")]
 hs = kh_tie.holes([row(2026, *x) for x in full] + [row(2025, *x) for x in full if "Advance" not in x[0]] + [row(2024, "Total Ship Estimate", "90.000")])
 ok("a total that is not covered names the missing page", len(hs) == 2 and "advance procurement" in hs[1] and "2025" in hs[1] and "no source yet" in hs[0], str(hs))
+ok("a short order number does not stop the search", kh_flows.dashed("N0002415C2114") == "N00024-15-C-2114" and kh_flows.dashed("0001") == "0001" and kh_flows.dashed("") == "")
 print(f"{N} of {N} pass")
