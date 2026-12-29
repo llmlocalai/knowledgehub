@@ -35,7 +35,7 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_atlas  # noqa: E402
-import kh_follow_view, kh_graph, kh_news
+import kh_follow_view, kh_graph, kh_ideas, kh_news
 import kh_case  # noqa: E402
 import kh_self  # noqa: E402
 import kh_conductor  # noqa: E402
@@ -621,11 +621,12 @@ def patrol() -> dict:
         subs += [{"names": x["names"][:1]} for i, x in W.know(w["id"])["subjects"].items() if x.get("names") and i not in {y["id"] for y in w["subjects"]}]
     r = tables({"subjects": subs[:40]}, "patrol", tool="kh_follow.py", wait=2400); TRACED["said"] = r.get("error") or r.get("text", "")
     y = tables({"subjects": subs[:40]}, "patrol", tool="kh_line.py", wait=1200)      # then the line of accounting of the program whose turn it is
+    i = tables({}, "run", "1200", tool="kh_ideas.py", wait=2400)                     # its own ideas: what is held and unused, tried against gold, kept when it proves itself. Before the onion, which uses it
     g = tables({"subjects": subs[:40]}, "patrol", tool="kh_peel.py", wait=2400)     # the gold table takes in new papers, and the program whose turn it is is peeled against it
     k = tables({}, "build", tool="kh_graph.py", wait=600)                            # what is proven now becomes links
-    if r.get("rest") and any(not x.get("rest") and not x.get("error") for x in (y, g)):
+    if r.get("rest") and any(not x.get("rest") and not x.get("error") for x in (y, g, i)):
         r["rest"] = False
-    TRACED["said"] = " ".join(str(x.get("error") or x.get("text", "")) for x in (r, y, g, k))[:1500]
+    TRACED["said"] = " ".join(str(x.get("error") or x.get("text", "")) for x in (r, y, i, g, k))[:1800]
     (LAB / "follow").mkdir(parents=True, exist_ok=True)
     with open(LAB / "follow/rounds.jsonl", "a", encoding="utf-8") as h:
         h.write(json.dumps({"at": time.time(), **{k: r.get(k) for k in ("id", "text", "error", "papers", "rest", "seconds")}}, ensure_ascii=False) + "\n")
@@ -649,6 +650,8 @@ def pick_work(start=True) -> dict:
             if k:
                 c[k["id"]] = c.get(k["id"], 0) + 1
         hold += [{"name": r["name"], "paths": r["paths"], "n": c.get(r["id"], 0)} for r in W["records"]]
+    Z = kh_ideas.load(LAB / "ideas.json", {}).get("finds") or []      # what its own ideas brought to light is a problem like any other, and nobody had to give it
+    if Z: led["own ideas"] = [{"text": f["what"]} for f in Z[:3]]
     if sum(r["at"] > time.time() - 86400 for r in S.s["runs"]) >= 4:      # four of its own runs a day: the engine and the learner need the models too
         return {"do": "follow", "id": "", "why": "four runs of its own today are enough"}
     x = S.choose(sols, w, n, make=lambda p: FLOWS._put(f"solutions/{p['id']}.json", kh_lab.clean_solution(p)), ledgers=led, holdings=hold)
@@ -667,6 +670,8 @@ def patrols():
                 busy = any(s["status"] in ("running", "queued") for s in FLOWS.mem.values())
             if busy or (AI / "logs/conductor/OFF").exists() or RISKS and RISKS.held("tables") or time.time() - TRACED["at"] < (43200 if rest else 7200):
                 continue
+            if time.time() - (kh_ideas.load(LAB / "ideas.json", {}).get("at") or 0) > 21600:      # its own ideas have their own turn, four times a day. Before, problems that were given always came first and nothing new was ever tried
+                TRACED["said"] = (lambda r: r.get("error") or r.get("text", ""))(tables({}, "run", "1500", tool="kh_ideas.py", wait=2700))[:1500]; continue
             x = pick_work()                                  # it knows its problems and chooses. What is left of the time goes to following programs through the files
             if x["do"] == "solve":
                 TRACED["at"] = time.time(); continue
@@ -684,7 +689,8 @@ def truth(b: dict) -> dict:
         n = kh_graph.cards(b["names"][0])
     except Exception:  # noqa: BLE001  (without the graph the two others stand)
         n = []
-    return {"text": " ".join(x.get("text", "") for x in (a, p) if not x.get("error")), "cards": [*(a.get("cards") or []), *(p.get("cards") or []), *n], "asks": [*(p.get("asks") or [])[:2], *(a.get("asks") or [])[:2]]}
+    d = tables({k: b.get(k) for k in ("names", "lines")}, tool="kh_ideas.py", wait=300)      # the sources it adopted by itself: money of each line after Congress and transfers, and where the held papers speak of it
+    return {"text": " ".join(x.get("text", "") for x in (a, p, d) if not x.get("error")), "cards": [*(a.get("cards") or []), *(d.get("cards") or []), *(p.get("cards") or []), *n], "asks": [*(p.get("asks") or [])[:2], *(a.get("asks") or [])[:2]]}
 
 
 def news():

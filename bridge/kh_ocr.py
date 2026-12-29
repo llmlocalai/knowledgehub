@@ -67,6 +67,20 @@ def read_page(png: bytes) -> list[tuple[float, float, str, float]]:
     return out
 
 
+def read_boxes(png: bytes) -> list[tuple[float, float, float, float, str]]:
+    """The same eye, with the whole frame of each line: (left, top, right, bottom, text), 0 to 1 from the top left. A column of numbers is known by its right edge."""
+    import Vision
+    from Foundation import NSData
+    h = Vision.VNImageRequestHandler.alloc().initWithData_options_(NSData.dataWithBytes_length_(png, len(png)), None)
+    q = Vision.VNRecognizeTextRequest.alloc().init(); q.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate); q.setUsesLanguageCorrection_(False)
+    ok, _ = h.performRequests_error_([q], None); out = []
+    for o in (q.results() or []) if ok else []:
+        c = o.topCandidates_(1)
+        if c and str(c[0].string()).strip():
+            b = o.boundingBox(); out.append((b.origin.x, 1 - b.origin.y - b.size.height, b.origin.x + b.size.width, 1 - b.origin.y, str(c[0].string())))
+    return out
+
+
 def rows(ls: list) -> str:
     """Pieces that stand at one height are one row, left to right. So a table keeps its rows."""
     out: list = []

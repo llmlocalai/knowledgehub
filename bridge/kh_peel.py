@@ -20,13 +20,14 @@ import json, os, re, statistics, sys, time
 from pathlib import Path
 
 import kh_gold as G
+import kh_ideas as I
 import kh_ledger as L
 import kh_line as N
 from kh_tables import AI, card, q, usd, words
 
 HOME = Path(os.environ.get("KH_PEEL", Path(os.environ.get("KH_LAB", AI / "logs/hub-lab")) / "peel"))
 VAGUE = r"UNDISTRIBUTED|UNMATCHED|UNKNOWN|UNASSIGNED|NOT (?:IDENTIFIED|REPORTED|AVAILABLE)|MISCELLANEOUS|^OTHER$"
-WAYS = {"account": "the whole account, money of the year", "direct": "only direct", "activity": "only the budget activity", "asked": "the activity times the program's share in the budget request", "share": "the activity times the program's share in the budget lines as they came out"}
+WAYS = {"account": "the whole account, money of the year", "direct": "only direct", "activity": "only the budget activity", "asked": "the activity times the program's share in the budget request", "share": "the activity times the program's share in the budget lines as they came out", "funded": "the activity times the program's share in the money after all changes by Congress and all transfers"}
 CHECK = {"generic": "Lines too general to use", "copies": "One amount under several keys", "twins": "The same amount in two accounts", "late": "New obligations after the money ended", "negative": "More taken back than ordered", "jump": "A year that breaks the pattern", "chain": "Balances that do not roll forward",
          "repeat": "The same contract action booked twice", "reversal": "Booked and taken back", "one": "One action holds most of a contract", "over": "Gold is more than the account got", "outside": "Gold lies outside the bracket"}
 load = N.load
@@ -80,6 +81,7 @@ class Peel:
         bas = {}
         for f, py, ba, v in D.execute("SELECT f, py, ba, sum(v) FROM pb WHERE py IS NOT NULL AND dr = 'D' AND ba <> '' GROUP BY 1, 2, 3").fetchall(): bas[(f, py, ba.zfill(4))] = v or 0
         res = {(f, py): (r, p) for f, py, r, p in D.execute(f"SELECT f, py, sum(resources), sum(appropriated) FROM a WHERE y = py AND f IN ({', '.join(map(q, self.accounts))}) GROUP BY 1, 2").fetchall()}
+        own = {(r["account"], I.flat(r["line"])) for r in self.gold.B}; Z = {} if self.gold.sheet else I.funded(self.accounts); bz = {(a, I.flat(l)): ba for (a, l), ba in ba_of.items()}      # sources that the framework adopted by itself: what each line has after Congress, the statutes and the transfers
         for (a, y, late), t in sorted(self.target.items()):
             if (a, y) not in got or late or t["value"] <= 0:
                 continue
@@ -87,7 +89,10 @@ class Peel:
             e = {"account": a, "year": y, "gold": t["value"], "by": t["by"], "ref": t["ref"], "asof": t["asof"], "seen": whole_seen, "years": [f0, f1], "whole": whole, "direct": direct, "activity": activity, "blind": blind, "share": share[0] / share[1] if share and share[1] > 0 else None, "appropriated": appr, "rate": min(1.0, direct / appr) if appr > 0 and direct > 0 and whole_seen else None, "floor": con.get((a, y), (0, 0))[0], "touch": con.get((a, y), (0, 0))[1], "budget": (M.get((a, y)) or {}).get("all")}
             if e["share"] is None and self.gold.sheet and A:      # one ship: its cost sheet against all budget lines of the activity. This says what the neighbours take. It is no second source
                 tot = sum(x[7] for (ex, pb), z in o.B.items() if ex == "p1" and int(pb) == y for x in z["rows"] if f"{x[0]}-{x[1]}" == a and x[2].zfill(4) in A); e["share"] = min(1.0, t["value"] / tot) if tot > 0 else None; e["own"] = bool(tot)
-            e["asked"] = activity * asked[0] / asked[1] if activity and asked and asked[1] > 0 and not e.get("own") else None; e["own"] = e.get("own") or t["by"].startswith("budget lines"); e["split"] = activity * e["share"] if activity and e["share"] else None; self.judge(e, share); self.cells.append(e)
+            e["asked"] = activity * asked[0] / asked[1] if activity and asked and asked[1] > 0 and not e.get("own") else None; e["own"] = e.get("own") or t["by"].startswith("budget lines"); F = Z.get((a, y)) or {}; F = {} if not appr or not .85 <= sum(F.values()) / appr <= 1.15 else F      # a paper that does not hold the whole account is not used to split it
+            nb = {r['line']: r['value'] for r in sorted(self.gold.B, key=lambda r: r['pb']) if r['account'] == a and r['fy'] == y}; F = {} if sum(v for l, v in nb.items() if I.flat(l) not in F) > .05 * sum(nb.values()) else F      # nor one in which a line of the program is missing
+            F = {l: v for l, v in F.items() if A and bz.get((a, l)) in A}; fm, fa = sum(v for l, v in F.items() if (a, l) in own), sum(F.values()); e["net"] = fm or None
+            e["funded"] = activity * fm / fa if activity and fm > 0 and fa > 0 else None; e["split"] = e["funded"] or (activity * e["share"] if activity and e["share"] else None); self.judge(e, share); self.cells.append(e)
 
     def judge(self, e, share):
         """Every explanation of the distance between gold and what is left is tested. The number is closed in, and the grade says how far."""
@@ -180,7 +185,7 @@ class Peel:
         HOME.mkdir(parents=True, exist_ok=True); W = load(HOME / "ways.json", {}); C = load(HOME / "checks.json", {}); E: dict = {}
         for e in self.cells:
             if e["seen"] and e["by"] in ("SAR", "ship cost sheet") and e["rate"] and e["rate"] > .5 and e["expect"] > 20e6:
-                for w, v in (("account", e["whole"]), ("direct", e["direct"]), ("activity", e["activity"]), ("asked", e["asked"]), ("share", None if e.get("own") else e["split"])):
+                for w, v in (("account", e["whole"]), ("direct", e["direct"]), ("activity", e["activity"]), ("asked", e["asked"]), ("share", None if e.get("own") or not e["share"] or not e["activity"] else e["activity"] * e["share"]), ("funded", None if e.get("own") else e.get("funded"))):
                     if v: E.setdefault(w, []).append((abs(v - e["expect"]), e["expect"]))
         for w in WAYS:
             W.setdefault(w, {}).pop(self.id, None)

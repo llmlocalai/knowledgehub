@@ -12,13 +12,16 @@ ENVF="$DIR/bridge.env"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 if [ "$SRC" != "$DIR" ]; then
   mkdir -p "$DIR"; OLDV="$DIR/previous-$(date +%Y%m%d-%H%M%S)"; mkdir "$OLDV"
-  for f in kh_conductor.py kh_atlas.py kh_risk.py kh_raw.py kh_ledger.py kh_follow.py kh_follow_view.py kh_line.py kh_gold.py kh_peel.py kh_news.py kh_graph.py kh_scout.py kh_case.py kh_self.py views-dod-fm.json anchors.json kh_tables.py kh_tie.py kh_books.py kh_ocr.py kh_words.py world-dod-fm.json knowledgehub_bridge.py kh_flows.py kh_lab.py kh_model.py kh_tune.py kh_coach.py kh_search.py kh_services.py kh_signs.py kh_trace.py kh_paper.py kh_tools.py kh_ref.py kh_fact.py kh_setup.py kh_rag.py kh_exam.py kh_zh.py kh_guide.py kh_check.py kh_backup.py kh_fetch.py kh_word.py kh_switch.py kh_guide_exam.py kh_owner.py kh_key.py guide-exam.json raw_inventory.py solutions.json; do
+  for f in kh_conductor.py kh_atlas.py kh_risk.py kh_raw.py kh_ledger.py kh_follow.py kh_follow_view.py kh_line.py kh_gold.py kh_peel.py kh_news.py kh_graph.py kh_ideas.py kh_scout.py kh_case.py kh_self.py views-dod-fm.json anchors.json kh_tables.py kh_tie.py kh_books.py kh_ocr.py kh_words.py world-dod-fm.json knowledgehub_bridge.py kh_flows.py kh_lab.py kh_model.py kh_tune.py kh_coach.py kh_search.py kh_services.py kh_signs.py kh_trace.py kh_paper.py kh_tools.py kh_ref.py kh_fact.py kh_setup.py kh_rag.py kh_exam.py kh_zh.py kh_guide.py kh_check.py kh_backup.py kh_fetch.py kh_word.py kh_switch.py kh_guide_exam.py kh_owner.py kh_key.py guide-exam.json raw_inventory.py solutions.json; do
     [ -f "$DIR/$f" ] && cp -p "$DIR/$f" "$OLDV/"
     cp "$SRC/$f" "$DIR/$f"
   done
   cp "$SRC/../public/foundry-app/guide-pack.json" "$SRC/../public/foundry-app/guide-pack-zh.json" "$DIR/"
   echo "Installed the bridge from $SRC (old files in $OLDV)"
 fi
+# The old Excel format (.xls) needs one small reader. Without it those files are skipped and said so.
+AV="/Volumes/AI_DATA/apps/agent-server/venv/bin/python"
+[ -x "$AV" ] && { "$AV" -c "import xlrd" 2>/dev/null || "$AV" -m pip install -q xlrd==2.0.2 || echo "xlrd could not be installed. Old .xls files stay unread."; }
 LABEL="com.macllp.knowledgehub-bridge"
 LA="$HOME/Library/LaunchAgents"
 LOG="/Volumes/AI_DATA/logs/knowledgehub-bridge.log"

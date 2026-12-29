@@ -53,6 +53,9 @@ def truth(lab, ref) -> dict:
             if Path(db).exists(): out[k] = cached(k, f, db)
         except Exception as e:  # noqa: BLE001  (a file that is being written does not take the page down)
             out[k] = {"text": f"Not readable right now: {type(e).__name__}."}
+    import kh_ideas
+    i = kh_ideas.view(lab)
+    if i: out["ideas"] = i
     s = load(lab / "scout.json", {})
     if s.get("text"): out["scout"] = {"text": s["text"], "finds": [{"title": x["title"], "who": x["who"], "for": x.get("for", ""), "probe": x.get("probe", ""), "url": x.get("machine") or (x["files"][0]["url"] if x["files"] else "")} for x in list(s["finds"].values())[:10]]}
     return out

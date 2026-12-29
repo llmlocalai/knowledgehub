@@ -53,6 +53,16 @@ def build() -> dict:
         s = load(f, {})
         for e in s.get("cells") or [] if f.name not in ("ways.json", "checks.json") else []:
             if e.get("seen"): link("program:" + f.stem, "fits in", thing(f"money:{e['account']}:{e['year']}", "money", f"account {e['account']}, money of FY{e['year']}"), e.get("split") or e.get("roof"), e["year"], "", "fits", f"onion, {e['grade']}", "USAspending File B")
+    import kh_ideas, kh_line                                  # money of each budget line after Congress and transfers, from the sources it adopted by itself
+    L = {}
+    for f in sorted((LAB / "line").glob("*.json")) if (LAB / "line").exists() else []:
+        s = load(f, {})
+        if isinstance(s, dict) and s.get("names"): L["program:" + f.stem] = (s["names"][0], {(f"{e['dept']}-{e['main']}", kh_ideas.flat(e["li"])) for e in s.get("elements") or [] if e.get("whose") == "own"})
+    F = kh_ideas.funded(sorted({a for _, x in L.values() for a, _ in x}))
+    for p, (name, own) in L.items():
+        for (a, y), z in F.items():
+            v = sum(u for l, u in z.items() if (a, l) in own)
+            if v: thing(p, "program", name); link(p, "funded with", thing(f"money:{a}:{y}", "money", f"account {a}, money of FY{y}"), v, y, "", "proven", "own ideas", "held.sqlite")
     n = 0
     if W.DB.exists():
         w = W.connect(); fund: dict = {}
@@ -84,8 +94,8 @@ def connect():
 def trace(name: str, c=None) -> dict:
     """For each account and year of money: what gold says, what the ledger leaves, and what announcements book there for contracts of the program. Three ways to the same place."""
     c = c or connect(); p = "program:" + sid(name); t0 = time.time(); M: dict = {}
-    for r in c.execute("SELECT b, rel, usd, ref, by FROM links WHERE a = ? AND rel IN ('budgeted in', 'fits in')", (p,)):
-        M.setdefault(r["b"], {})["gold" if r["rel"] == "budgeted in" else "ledger"] = r["usd"]; M[r["b"]]["ref_" + r["rel"][:2]] = r["ref"]
+    for r in c.execute("SELECT b, rel, usd, ref, by FROM links WHERE a = ? AND rel IN ('budgeted in', 'fits in', 'funded with')", (p,)):
+        M.setdefault(r["b"], {})[{"budgeted in": "gold", "funded with": "funded"}.get(r["rel"], "ledger")] = r["usd"]; M[r["b"]]["ref_" + r["rel"][:2]] = r["ref"]
     # program -> contract -> orders under it, at most three steps down -> the money that an announcement names
     q = """WITH RECURSIVE k(id, grade, step) AS (SELECT b, grade, 0 FROM links WHERE a = ? AND rel IN ('bought by', 'named with') AND grade <> 'fits' UNION SELECT l.a, k.grade, k.step + 1 FROM links l JOIN k ON l.b = k.id AND l.rel = 'order under' WHERE k.step < 3)
            SELECT m.b money, sum(m.usd) usd, count(DISTINCT m.a) contracts, min(m.day) d0, max(m.day) d1 FROM (SELECT DISTINCT id FROM k) k JOIN links m ON m.a = k.id AND m.rel = 'paid from' GROUP BY 1"""
