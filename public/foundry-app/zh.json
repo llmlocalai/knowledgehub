@@ -7270,5 +7270,13 @@
 "The dollars and the years both have to fit.": "金额和年份都必须吻合。",
 "They need a local model that is free.": "这需要一个空闲的本地模型。",
 "The framework has learned nothing new for three days, or lost a part of what it could do.": "框架三天没有学到新东西，或丢失了部分已有能力。",
-"Contract actions of whole years lie on the disk and are in no table.": "整年的合同记录躺在磁盘上，没有进入任何表。"
+"Contract actions of whole years lie on the disk and are in no table.": "整年的合同记录躺在磁盘上，没有进入任何表。",
+"Which law does a paragraph rest on?": "一个段落依据的是哪部法律？",
+"It hides the citation of a paragraph of the regulation and finds it again from the words.": "它把法规段落中的引用藏起来，再根据文字把它找回来。",
+"Then it reads the paragraphs that name none.": "然后它阅读那些没有引用任何依据的段落。",
+"of hidden citations found": "的隐藏引用被找到",
+"with the most cited law of the chapter": "若只取本章引用最多的法律",
+"silent paragraphs with a likely law": "个无引用段落有了可能的依据",
+"like none that names a law": "个段落与任何有引用的段落都不相似",
+"Likely laws, to be opened before use": "可能的法律依据，使用前须查阅原文"
 }

@@ -292,6 +292,58 @@ def written(A) -> list[dict]:
     return out
 
 
+# ---- the regulation: hide the law that a paragraph cites, and find it again from what the paragraph says
+FMR = Path(os.environ.get("KH_REF", AI / "data/reference/fmr.sqlite"))
+CITES = ((r"\b(\d{1,2})\s*U\.?\s?S\.?\s?C\.?\s*(?:§+|[Ss]ections?|[Ss]ec\.)?\s*(\d{1,5}[a-z]?)(?:-\d+[a-z]?)?(?:\([a-z0-9]+\))*", "{0} U.S.C. {1}"), (r"OMB\s+(?:Circular|Cir\.)\s*(?:No\.?\s*)?A\s*-\s*(\d+)", "OMB Circular A-{0}"), (r"\b(?:TFM|Treasury Financial Manual)[^.;]{0,40}?\b(?:Part|Chapter|\d-)\s?\d+", "Treasury Financial Manual"),
+         (r"\b(?:DoDI|DoDD|DoDM|DoD Instruction|DoD Directive|DoD Manual)\s+(\d{4}\.\d+)", "DoD issuance {0}"), (r"\bSFFAS\s*(?:No\.?\s*)?(\d+)", "SFFAS {0}"), (r"\b(\d+)\s*C\.?F\.?R\.?\s*(?:Part|§)?\s*(\d+)", "{0} CFR {1}"), (r"\b(?:Public Law|P\.L\.|Pub\. L\.)\s*(\d+-\d+)", "Public Law {0}"))
+
+
+def cites(t) -> tuple[set, str]:
+    """The authorities a paragraph names, and the paragraph without them."""
+    out = set()
+    for rx, f in CITES:
+        out |= {f.format(*m.groups()) for m in re.finditer(rx, t)}; t = re.sub(rx, " ", t)
+    return out, t
+
+
+def learn_authority() -> dict | None:
+    if not FMR.exists(): return None
+    c = read(FMR); R = c.execute("SELECT vol, ch, num, coalesce(title, '') title, coalesce(text, '') text, page, file FROM paras WHERE edition = 'current' AND length(text) >= 80").fetchall(); c.close(); D, seen, H = [], set(), 8192
+    for r in R:
+        k, t = cites(f"{r['title']}. {r['text']}"); h = re.sub(r"\W+", "", t.lower())
+        if h not in seen: seen.add(h); D.append((r, k, t))
+    stop = set("shall must that this with from which will have been into their such other under when then than there these those upon each between including section chapter volume paragraph refer".split()); df, toks = Counter(), []
+    for _, _, t in D: w = [x[:7] for x in re.findall(r"[a-z]{4,}", t.lower()) if x not in stop]; w += [f"{a}_{b}" for a, b in zip(w, w[1:])]; toks.append(Counter(w)); df.update(set(w))
+    N, C = len(D), [i for i, d in enumerate(D) if d[1]]; idf = {w: float(np.log(N / k)) for w, k in df.items() if 2 <= k <= .2 * N}
+    if len(C) < 200: return None
+    def vec(ix):
+        M = np.zeros((len(ix), H), np.float32)
+        for r, i in enumerate(ix):
+            for w, k in toks[i].items():
+                if w in idf: j = int(hashlib.md5(w.encode()).hexdigest()[:8], 16); M[r, j % H] += (1 if (j >> 20) & 1 else -1) * (1 + np.log(k)) * idf[w]
+        return M / np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-6)
+    MC = vec(C); G = MC @ MC.T; np.fill_diagonal(G, -1); place = lambda i: (D[i][0]["vol"], D[i][0]["ch"]); near = lambda i: (*place(i), ".".join(str(D[i][0]["num"]).split(".")[:2])); P, Q = [place(i) for i in C], [near(i) for i in C]; hf = np.array([half(p) for p in P])      # a whole chapter is on one side: its paragraphs share words
+    def tell_(g, p, q, way):
+        n, same, sec, pw = way; s = Counter()
+        for j in np.argsort(-g)[:n]:
+            for a in D[C[j]][1]: s[a] += (1 + same * (P[j] == p) + sec * (Q[j] == q)) * max(float(g[j]), 0) ** pw
+        return s.most_common(3)
+    def run(way, m):
+        o = [(tell_(G[r], P[r], Q[r], way), D[C[r]][1], float(G[r].max())) for r in np.flatnonzero(m)]; return [(bool(s) and s[0][0] in t, any(a in t for a, _ in s), g) for s, t, g in o]
+    mean = lambda L, i: sum(x[i] for x in L) / max(1, len(L)); ways = list(itertools.product((3, 8, 20), (0, .5, 2), (0, 2), (1, 2, 4))); way = max(ways, key=lambda w: mean(run(w, hf == 0), 0)); L = run(way, hf == 1)
+    chap = [Counter(a for j in range(len(C)) if j != r and P[j] == P[r] for a in D[C[j]][1]).most_common(1) for r in np.flatnonzero(hf == 1)]; hand = sum(bool(x) and x[0][0] in D[C[r]][1] for x, r in zip(chap, np.flatnonzero(hf == 1))) / max(1, len(chap))
+    cut = [float(np.quantile([x[2] for x in L], z)) for z in (.25, .5, .75)]; bins = [[x for x in L if sum(x[2] >= c_ for c_ in cut) == b] for b in range(4)]; hit = [round(mean(b, 0), 3) for b in bins]; U = [i for i, d in enumerate(D) if not d[1]]; found, none, count = [], Counter(), Counter()
+    for a in range(0, len(U), 1500):                          # the paragraphs that name no authority: what do they look like?
+        ix = U[a:a + 1500]; g = vec(ix) @ MC.T
+        for r, i in enumerate(ix):
+            top = float(g[r].max()); b = sum(top >= c_ for c_ in cut); count[b] += 1
+            if b == 3: s = tell_(g[r], place(i), near(i), way); found.append((top, i, s[0][0]))
+            if b == 0: none[f"Volume {D[i][0]['vol']}"] += 1
+    found.sort(key=lambda x: -x[0]); ref = lambda i: f"DoD FMR Vol. {D[i][0]['vol']}, Ch. {D[i][0]['ch']}, para. {D[i][0]['num']}"
+    return {"id": "authority", "what": "Which law or guidance a paragraph of the FMR rests on", "judged": len(L), "kinds": len({a for i in C for a in D[i][1]}), "right": round(mean(L, 0), 3), "in3": round(mean(L, 1), 3), "by_hand": round(hand, 3), "way": way, "sure": hit, "silent": len(U), "likely": count[3], "nothing": count[0], "where": none.most_common(5),
+            "found": [{"ref": ref(i), "page": D[i][0]["page"], "says": " ".join(D[i][0]["text"].split())[:220], "authority": a, "near": round(g, 2)} for g, i, a in found[:400]]}
+
+
 # ---------------------------------------------------------------- 3. what broke the pattern
 def surprises(W, most=60) -> list[dict]:
     """A way that is nearly always right was wrong here. Each reason that code can test is tested before a question is asked."""
@@ -390,7 +442,9 @@ def closed(n, S, H, B, guesses=(), second=None) -> dict:
 # ---------------------------------------------------------------- 5. a guess of the local model, and its test
 ASK = """You are an analyst of public Defense spending records. You look for the contracts that paid for a part of a ship which no contract text names.
 You propose filters. Code runs them over 60 million contract actions and tells you what came out. A filter may use: words that stand in the contract text, words of the company name, and words of the product name.
-Answer with JSON only: {"guesses": [{"part": "...", "ships": ["..."], "why": "one sentence", "text": ["WORD"], "company": ["WORD"], "product": ["WORD"]}]}. At most 6 guesses. In "ships" name only those of the list that this filter can be about: new ships and overhauled ones do not share equipment. Leave a list empty when you do not use it. Use short words that such records really hold."""
+Answer with JSON only: {"guesses": [{"part": "...", "ships": ["..."], "why": "one sentence", "text": ["WORD"], "company": ["WORD"], "product": ["WORD"]}]}. At most 6 guesses. In "ships" name only those of the list that this filter can be about: new ships and overhauled ones do not share equipment. Leave a list empty when you do not use it. Use words that such records really hold.
+Entries of one list are alternatives: ["RADAR", "SONAR"] finds either. A name or a phrase is one entry: ["GENERAL ATOMICS"], never ["GENERAL", "ATOMICS"]. The lists are joined by AND, so each list you add makes the filter narrower.
+The contracts you look for do not name the ship. A ship's letters or number in "text" find nothing. Think of what the thing is called: the maker, the type of reactor, the name of the radar or the launcher."""
 
 
 def model(msgs, how="medium"):
@@ -401,7 +455,7 @@ def model(msgs, how="medium"):
         return {}
 
 
-def guess(S, H, L, old, ask=model, turns=2) -> list[dict]:
+def guess(S, H, L, old, ask=model, turns=3) -> list[dict]:
     """The holes of a class of ships, looked at together: a filter that explains a part must give the right order of dollars for every ship of the class, not for one."""
     fam = defaultdict(list)
     for n in S:
@@ -417,21 +471,30 @@ def guess(S, H, L, old, ask=model, turns=2) -> list[dict]:
         if not v: return out
         where = f"CAST(fy AS INT) BETWEEN {max(ys[0], (H or {}).get('years', [2007])[0])} AND {min(ys[-1], fiscal())} AND upper(agency) LIKE '%NAVY%'"
         T.db.execute(f"CREATE TEMP TABLE n AS SELECT piid, usd, CAST(fy AS INT) y, upper(coalesce(who, '')) w, upper(coalesce(text, '') || ' ' || coalesce(base, '')) x, upper(coalesce(psc, '')) p FROM a WHERE {where} AND abs(usd) > 100000")
-        tops = T.rows("SELECT w, p, sum(usd) s FROM n GROUP BY 1, 2 ORDER BY s DESC LIMIT 60"); msgs = [{"role": "system", "content": ASK}, {"role": "user", "content": json.dumps({"ships": ns, "parts_without_a_contract": {k: usd(x) for k, x in need.items()}, "years": [ys[0], min(ys[-1], fiscal())], "largest_sellers_to_the_Navy_in_these_years": [f"{w} | {p} | {usd(s)}" for w, p, s in tops], "already_tried": [f"{g['part']}: {g['filter']} gave {usd(g['usd'])}" for g in old if g.get("class") == f][-12:]}, ensure_ascii=False)}]
+        tops = T.rows("SELECT w, p, sum(usd) s FROM n GROUP BY 1, 2 ORDER BY s DESC LIMIT 60"); msgs = [{"role": "system", "content": ASK}, {"role": "user", "content": json.dumps({"ships": ns, "parts_without_a_contract": {k: usd(x) for k, x in need.items()}, "years": [ys[0], min(ys[-1], fiscal())], "contracts_that_name_a_ship_and_have_no_part_yet": [f"{n}: {k}, {usd(v_)}" for n in ns for k, v_ in L[n]["others"][:2] if v_ > 5e7], "largest_sellers_to_the_Navy_in_these_years": [f"{w} | {p} | {usd(s)}" for w, p, s in tops], "already_tried": [f"{g['part']}: {g['filter']} gave {usd(g['usd'])}" for g in old if g.get("class") == f][-12:]}, ensure_ascii=False)}]
         for _ in range(turns):
-            o = ask(msgs).get("guesses") or []; back = []
+            o = ask(msgs).get("guesses") or []; back = []; o = [g for g in o if isinstance(g, dict)]
+            for g in o:                                       # a name that the model took apart is put together again when a seller bears it
+                w_ = [str(x).upper() for x in g.get("company") or []]
+                for a in range(len(w_) - 1):
+                    if a < len(w_) - 1 and any(f"{w_[a]} {w_[a + 1]}" in str(t_[0]) for t_ in tops): w_[a:a + 2] = [f"{w_[a]} {w_[a + 1]}"]
+                g["company"] = w_
             for g in o[:6]:
                 w = lambda k: [re.sub(r"[^A-Z0-9 .-]", "", str(x).upper())[:40] for x in g.get(k) or [] if len(str(x)) >= 3][:5]; c = [f"({' OR '.join('regexp_matches(' + col + ', ' + q('(^|[^A-Z0-9])' + re.escape(x) + '([^A-Z0-9]|$)') + ')' for x in w(k))})" for k, col in (("text", "x"), ("company", "w"), ("product", "p")) if w(k)]; part = next((p for p in need if p.lower() == str(g.get("part", "")).lower()), "")
                 if not c or not part: continue
-                n, k, s = T.rows(f"SELECT count(*), count(DISTINCT piid), coalesce(sum(usd), 0) FROM n WHERE {' AND '.join(c)}")[0]; own = [m_ for m_ in ns if m_ in [str(z) for z in g.get("ships") or []]] or ns; tot = sum(r["whole"] for m_ in own for r in L[m_]["rows"] if r["grade"] == "hole" and r["part"] == part); fit = s / tot if tot else 0; got = dict(T.rows(f"SELECT y, sum(usd) FROM n WHERE {' AND '.join(c)} GROUP BY 1")); plan = Counter()
+                n, k, s = T.rows(f"SELECT count(*), count(DISTINCT piid), coalesce(sum(usd), 0) FROM n WHERE {' AND '.join(c)}")[0]; own = [m_ for m_ in ns if m_ in [str(z) for z in g.get("ships") or []]] or ns; tot = sum(r["whole"] for m_ in own for r in L[m_]["rows"] if r["grade"] == "hole" and r["part"] == part)
+                if not tot: back.append(f"{part} of {', '.join(own)}: already tied to contracts, no guess is needed"); continue
+                fit = s / tot; got = dict(T.rows(f"SELECT y, sum(usd) FROM n WHERE {' AND '.join(c)} GROUP BY 1")); plan = Counter()
                 for m_ in own:
                     for y, v_ in S[m_]["years"].items(): plan[y] += v_
-                a_, b_ = sum(max(0, v_) for v_ in got.values()) or 1, sum(v_ for y, v_ in plan.items() if y <= fiscal()) or 1; when = sum(min(max(0, got.get(y, 0)) / a_, v_ / b_) for y, v_ in plan.items() if y <= fiscal()); st = "fits" if .7 <= fit <= 1.4 and k <= 60 and when >= .6 else "wrong years" if .7 <= fit <= 1.4 and k <= 60 else "too much" if fit > 1.4 else "too little"
+                a_, b_ = sum(max(0, v_) for v_ in got.values()) or 1, sum(v_ for y, v_ in plan.items() if y <= fiscal()) or 1; when = sum(min(max(0, got.get(y, 0)) / a_, v_ / b_) for y, v_ in plan.items() if y <= fiscal()); st = "fits" if .7 <= fit <= 1.4 and k <= 60 and when >= .6 else "too much" if fit > 1.4 else "too little" if fit < .7 else "too many contracts to be one thing" if k > 60 else "wrong years"
                 x = {"class": f, "ships": own, "part": part, "why": str(g.get("why", ""))[:240], "filter": {k_: w(k_) for k_ in ("text", "company", "product") if w(k_)}, "contracts": k, "usd": float(s), "need": float(tot), "fit": round(fit, 2), "when": round(when, 2), "state": st, "at": time.time()}
-                x["text"] = f"Guess, not counted: {k} contracts with {usd(s)} for {', '.join(own)} together, where their cost sheets show {usd(tot)}. {x['why']}"; out.append(x); back.append(f"{part} {x['filter']}: {k} contracts, {usd(s)}, needed {usd(tot)}: {st}")
+                x["text"] = f"Guess, not counted: {k} contracts with {usd(s)} for {', '.join(own)} together, where their cost sheets show {usd(tot)}. {x['why']}"; out.append(x); back.append(f"{part} {x['filter']}: {k} contracts, {usd(s)}, needed {usd(tot)}, {100 * when:.0f} percent in the right years: {st}")
+                if st != "fits" and n:                        # what is really in there. Without a look at the records the next filter is as blind as the first
+                    back += [f"   in it: {w_[:30]} | {b_[:80]} | FY{y0} to FY{y1} | {usd(s_)}" for w_, b_, y0, y1, s_ in T.rows(f"SELECT any_value(w), mode(x), min(y), max(y), sum(usd) z FROM n WHERE {' AND '.join(c)} GROUP BY piid ORDER BY z DESC LIMIT 5")]
             if not back or all(x["state"] == "fits" for x in out if x["class"] == f): break
             ex = [f"{p_}: {w_} | {t_[:90]} | {usd(s_)}" for p_, w_, t_, s_ in T.rows(f"SELECT piid, any_value(w), any_value(x), sum(usd) s FROM n WHERE {' OR '.join('p LIKE ' + q('%' + y + '%') for g in o[:6] for y in [re.sub('[^A-Z ]', '', str(z).upper()) for z in g.get('product') or []] if len(y) > 3) or 'FALSE'} GROUP BY 1 ORDER BY s DESC LIMIT 14")]
-            msgs += [{"role": "assistant", "content": json.dumps({"guesses": o})}, {"role": "user", "content": "What came out:\n" + "\n".join(back) + ("\nLargest contracts for the products you named:\n" + "\n".join(ex) if ex else "") + "\nMake the ones that do not fit narrower or wider, or try another idea. JSON only."}]
+            msgs += [{"role": "assistant", "content": json.dumps({"guesses": o})}, {"role": "user", "content": "What came out:\n" + "\n".join(back) + ("\nLargest contracts for the products you named:\n" + "\n".join(ex) if ex else "") + "\nUse words that really stand in these records to make a filter narrower or wider, or try another idea. Words in one list are alternatives, so a common word makes the filter wide. JSON only."}]
         T.db.close()
     return out
 
@@ -488,6 +551,10 @@ def round_(seconds=1500, quiet=False, ask=model, light=False) -> dict:
         M["broken"] = [{"line": o["rule"]["line"], "name": o["rule"]["name"], "from": o["rule"]["from"], "holds": o["rule"]["elsewhere"][1], **{k: o[k] for k in ("size", "got", "want", "fy", "account", "why")}} for o in odd[:80]]; M["broken_n"] = len(odd); M["written"] = written(A)
         if len(r["rules"]) != len(w): did.append(f"rules of the SF 133: {len(r['rules'])} found by itself, before {len(w)}")
         del A
+    a = learn_authority()
+    if a:
+        w = (M.get("authority") or {}).get("right"); M["authority"] = a
+        if w is None or abs(a["right"] - w) > .0005: did.append(f"authority of FMR paragraphs: right in {100 * a['right']:.1f} percent of {a['judged']:,} hidden citations" + (f", before {100 * w:.1f}" if w is not None else ""))
     S = sheets(); H = holders(S); B = learn_builder(S, H); M["builder"] = B; Z = M["second"] = learn_second(S, H); G = M.get("guesses") or []
     C = {n: closed(n, S, H, B, [g for g in G if n in g["ships"]], Z) for n in S if H and H["ships"].get(n, {}).get("by")}; C = {n: c for n, c in C.items() if .1 <= c["share"] <= 1.3}      # more than the ship costs: the contract is for several ships and its text does not part them
     if not quiet and left() > 300 and not (AI / "logs/conductor/OFF").exists():
@@ -506,6 +573,8 @@ def tell(M) -> list[str]:
     if s: h = s["by_hand"].get("the net of the newest report"); L.append(f"I can say what a budget line really got. Right within one percent in {100 * s['right']:.1f} of 100 lines I had never seen ({s['judged']:,} tried)" + (f". The way that was given to me was right in {100 * h[1]:.1f}." if h else "."))
     if r: L.append(f"I found {len(r)} rules of the SF 133 by myself, in the reports of other departments. For Defense {sum(x['defense'][1] >= .99 for x in r)} of them hold in at least 99 of 100 reports.")
     if M.get("written"): w = M["written"]; L.append(f"{len(w)} written edits of Treasury became tests. {sum(x['broken'] == 0 for x in w)} hold in every Defense report I have.")
+    a = M.get("authority")
+    if a: L.append(f"I can name the law or guidance an FMR paragraph rests on when its citation is hidden. Right in {100 * a['right']:.1f} of 100 cases out of {a['kinds']} possible ones, among my first three in {100 * a['in3']:.1f}. Taking the one most cited in the chapter is right in {100 * a['by_hand']:.1f}."); L.append(f"{a['silent']:,} FMR paragraphs name no authority. For {a['likely']:,} I have a likely one, right in {pct(a['sure'][3])} of 100 such cases. {a['nothing']:,} are like no paragraph that cites one.")
     if B: L.append(f"The money of a ship's largest contractor stands for {', '.join(B['parts'])}. Tested on {B['ships']} ships, the middle ratio is {B['middle']:.2f}.")
     if C: d = sum(c["due"] for c in C.values()); L.append(f"{len(C)} ships are drawn up as an account that has to add up. Contracts explain {pct(sum(min(c['traced'], c['due']) for c in C.values()) / d)} percent of {usd(d)}.")
     if f.get("made"): L.append(f"{f['open']:,} forecasts for {usd(f['usd'])} wait for the paper that will judge them." + (f" Of {f['judged']} judged, {f['right']} were right and {f['inside']} inside the range." if f.get("judged") else ""))
@@ -521,6 +590,9 @@ def cards(names) -> dict:
         F += [{"fact": f"{n}, {r['part']}: {usd(r['whole'])} in the cost sheet, " + (f"{usd(r['traced'])} on contracts of {r['who'].title()} ({pct(r['traced'] / r['whole'])} percent)." if r["traced"] else "no contract tied to it.")} for r in c["rows"]]
         F += [{"fact": f"{n}: {usd(v)} more on contracts of {k.title()} that name the ship. Which part of the cost sheet it stands for is not proven."} for k, v in c["others"] if v > 1e6][:3]
         out.append(card(c["ref"], f"The account of {n}: what it costs, what contracts explain, and the hole.", F, ["Contract obligations and budget estimates are two measures. They come near each other and are not the same thing.", *[r["note"] for r in c["rows"] if r["grade"] != "hole"][:3]])); asks = [x["search"] for x in M["questions"] if x["about"] == n][:3]
+    a = M.get("authority")
+    if a and re.search(r"(?i)financial management regulation|7000\.14|\bFMR\b", " ".join(names)):
+        out.append(card("data/reference/fmr.sqlite", "FMR paragraphs that name no authority, and the one they probably rest on.", [{"fact": f"{x['ref']}, page {x['page']}: likely {x['authority']}. It says: {x['says']}"} for x in a["found"][:12]], [f"A likely authority was right in {pct(a['sure'][3])} of 100 cases like these. Open the law before you use it.", f"{a['nothing']:,} paragraphs are like none that cites an authority. That does not prove that they have none."])); asks += [f"{x['authority']} {x['says'][:60]}" for x in a["found"][:2]]
     S = [s for s in M.get("surprises") or [] if rx.search(s["title"])][:6]
     if S: out.append(card("data/reference/held.sqlite and gold.sqlite", f"Budget lines of {names[0]} that did not come out as expected.", [{"fact": f"{s['title']}, account {s['account']}, line {s['line']}, FY{s['fy']}: {usd(s['want'])} in the last report of the year, {usd(s['got'])} in the budget book. " + (f"Reason found: {s['why']}." if s["why"] else "No reason found yet.")} for s in S], ["The first number is right for nearly all other lines."]))
     if DB.exists():
@@ -533,7 +605,7 @@ def view(lab=LAB) -> dict | None:
     M = load(Path(lab) / "mind/mind.json", None)
     if not M: return None
     s, r = M.get("lines") or {}, (M.get("rules") or {}).get("rules") or []
-    return {"at": M.get("at"), "say": tell(M), "lines": {k: s.get(k) for k in ("right", "off", "judged", "lessons", "ways", "by_hand", "curve", "held", "answered")}, "rules": {"n": len(r), "sample": [x for x in r if x["last"]][:4] + [x for x in r if not x["last"]][:4]}, "written": sorted(M.get("written") or [], key=lambda x: -x["broken"])[:8], "builder": M.get("builder"),
+    return {"at": M.get("at"), "say": tell(M), "lines": {k: s.get(k) for k in ("right", "off", "judged", "lessons", "ways", "by_hand", "curve", "held", "answered")}, "rules": {"n": len(r), "sample": [x for x in r if x["last"]][:4] + [x for x in r if not x["last"]][:4]}, "written": sorted(M.get("written") or [], key=lambda x: -x["broken"])[:8], "builder": M.get("builder"), "authority": {**{k: v for k, v in (M.get("authority") or {}).items() if k != "found"}, "found": ((M.get("authority") or {}).get("found") or [])[:12]} if M.get("authority") else None,
             "closed": sorted(({k: c[k] for k in ("name", "whole", "due", "not_due", "traced", "share", "hole", "rows")} for c in (M.get("closed") or {}).values()), key=lambda c: (c["name"] != "CVN 79", -c["whole"]))[:14], "surprises": (M.get("surprises") or [])[:10], "broken": (M.get("broken") or [])[:10], "questions": (M.get("questions") or [])[:10], "guesses": (M.get("guesses") or [])[-8:][::-1], "forecasts": M.get("forecasts"), "log": (M.get("log") or [])[-30:]}
 
 

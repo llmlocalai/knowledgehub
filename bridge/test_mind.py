@@ -111,6 +111,15 @@ Z = kh_self.Self(W / "lab"); q = [{"key": "hole XYZ 12 Reactor", "text": "XYZ 12
 y = Z.choose([sol("given")], {}, 0, make=made.append, ledgers={"own questions": q}, holdings=[]); t("a question of its own becomes a problem", len(made) == 1 and made[0]["family"] == "Asked by itself" and made[0]["entities"] == ["XYZ 12"]); t("and gets its turn before the given ones when none had one", y["id"] == made[0]["id"])
 t("the same question is not opened twice", Z.discover([sol("given"), made[0]], {"own questions": q}, []) is None)
 
+# ---- the regulation: hide the citation and find it again
+R2 = random.Random(3); ROOT = ["".join(R2.choice("bcdfglmnprst") + R2.choice("aeiou") for _ in range(3)) for _ in range(80)]; LAWS = {f"{31 + i % 6} U.S.C. {1500 + 7 * i}": R2.sample(ROOT, 6) for i in range(30)}; COMMON = ["officer", "payment", "account", "office", "record", "approval", "amount", "document"]
+f = sqlite3.connect(W / "data/reference/fmr.sqlite"); f.execute("CREATE TABLE paras(id INTEGER PRIMARY KEY, edition TEXT, vol TEXT, ch TEXT, num TEXT, title TEXT, text TEXT, page INT, file TEXT)"); own = {}
+for i in range(1200):
+    l = R2.choice(list(LAWS)); tx = " ".join(R2.choice(LAWS[l]) for _ in range(9)) + " " + " ".join(R2.choice(COMMON) for _ in range(9)); silent = i % 3 == 0; own[f"{i}.1.1"] = l if silent else None
+    f.execute("INSERT INTO paras(edition, vol, ch, num, title, text, page, file) VALUES ('current', ?, ?, ?, '', ?, 1, 'x')", (str(i % 5), str(i % 40), f"{i}.1.1", f"The {tx}." + ("" if silent else f" See {l}(a).")))
+f.commit(); f.close(); a = K.learn_authority(); t("a hidden citation is found from what the paragraph says", a["right"] > .8 and a["kinds"] == 30); t("better than the one most cited in the chapter", a["by_hand"] < .4); t("the hidden text holds no trace of the law", K.cites("Pay it under 31 U.S.C. 1552(a) and OMB Circular No. A-11.") == ({"31 U.S.C. 1552", "OMB Circular A-11"}, K.cites("Pay it under 31 U.S.C. 1552(a) and OMB Circular No. A-11.")[1]) and "1552" not in K.cites("Pay it under 31 U.S.C. 1552(a).")[1])
+t("silent paragraphs get a likely authority, and it is said how often that is right", a["silent"] == 400 and a["likely"] and sum(own[x["ref"].split("para. ")[1]] == x["authority"] for x in a["found"]) / len(a["found"]) > .8 and 0 < a["sure"][3] <= 1)
+
 # ---- the risk watch
 import kh_risk
 D = 86400; now = time.time(); Rk = type("R", (), {"ai": W, "now": staticmethod(lambda: now)}); lg = lambda d, r, c=.6, n=100: {"at": now - d * D, "right": r, "closed": c, "rules": n, "guesses": 0}
