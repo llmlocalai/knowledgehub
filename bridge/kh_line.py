@@ -355,6 +355,11 @@ class Line:
             self.cards.insert(0, card(f"SLOA :: line of accounting of {n}", f"The accounting elements of {n}, from its own papers.", F, ["Not in public papers: cost center, project (WBS), work order, funding center."]))
         else:
             self.asks += [f"{n} track to budget appropriation program element line item", f"{n} budget line item P-1 account"]
+        try:                                                 # the same lines in all years, and what OMB released for the program (kh_loa.py)
+            import kh_loa
+            self.cards[1 if F else 0:1 if F else 0] = [card(r, h, f, ["Each budget line is the whole line. It can hold other programs too."] if "budget lines" in r else []) for r, h, f in kh_loa.about(self.names, {(e["dept"], e["main"], e["li"]) for e in self.E if e["whose"] in ("own", "class")})]
+        except Exception as e:  # noqa: BLE001
+            self.finds.append({"kind": "fault", "what": f"lines of all years: {type(e).__name__}: {str(e)[:160]}"})
         years = sorted({y for *_, y in self.cell}); best = max((w for w, z in self.score.items() if z["n"] >= 2 and z["right"] > 0), key=lambda w: 2 * self.score[w]["right"] / (2 * self.score[w]["right"] + self.score[w]["wrong"] + self.score[w]["missed"]), default=""); z = self.score.get(best) or {}; r = z.get("right", 0) + z.get("wrong", 0)
         use = {(fa, y) for fa, ba, y in self.cell if (fa, ba) not in self.wide}; whole = sum(v for k, v in self.whole.items() if k in use); left = sum((w["py"] if self.py and self.C[(fa, ba)]["years"] == {self.py} else w["ba"]) for (fa, ba, y), w in self.cell.items() if (fa, ba) not in self.wide)
         text = f"{n}: {len(self.E)} accounting elements from {len(self.sars)} SARs, {len(self.lines)} budget lines, {len(self.C) - len(self.wide)} filters that cut, {len(self.wide)} too wide." + (f" File B, FY{years[0]} to FY{years[-1]}: {100 * left / whole:.1f} percent of the accounts is left." if years and whole > 0 else "") + (f" On contracts the best filter is the {best}: {100 * z['right'] / r:.0f} percent of the dollars it picks are right." + (" That is not enough to count a contract by it." if z["right"] < .8 * r else "") if r else "")
