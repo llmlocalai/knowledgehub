@@ -281,6 +281,7 @@ class Case:
             t = f"{f['subject']}. {f['fact']}"
             if rx.search(t) and (self.P.search(t) or not need_name):
                 m = re.search(rx.pattern + r"[^$]{0,90}", f["fact"], re.I); a = kh_tie.amounts(f["fact"][m.start():]) if m else []; a = a or kh_tie.amounts(f.get("value") or "") or kh_tie.amounts(f["fact"])
+                if a and len(a) > 1 and m and re.search(r"\bfrom \$[\d.,]+ (?:million|billion) to \$", f["fact"][m.start():]): a = a[1:]      # "raised from A to B": B is the amount that holds now. Until 2026-12-29 the old limit of CVN 79 was read as the new one
                 out.append({**f, "usd": a[0][0] if a else None, "y": when(f), "what": next((k for k in self.V.get("kinds") or [] if m and k in re.search(rx.pattern, f["fact"], re.I)[0].lower()), ""), "dollars": base(f), "piid": next(iter(re.findall(r"\b[A-Z0-9]{6}-?\d\d-?[A-Z]-?[A-Z0-9]{4}\b", t)), "").replace("-", "")})
         return sorted(out, key=lambda x: -x["y"])
 
@@ -362,7 +363,21 @@ class Case:
             for f in one:
                 say(f"Only one source carries this: {f['fact']}", f)
             L or say("Nothing found so far that forbids the use of these numbers. That is not a proof that they are right.")
+        b = self.books().get(q["id"])                         # rows of the program reports, the budget books, the award file and the outside reports, each with its page (kh_answer.py)
+        if b:
+            old = [l for l in L if l not in b["lines"]]; L = (old[:4] + b["lines"] if self.hull and do in ("headroom", "growth", "outside") else b["lines"] + old[:2])[:14]; refs = b["refs"] + refs
+            if b["full"] and not (old and self.hull and do == "headroom"): why = ""      # a limit in doubt stays in doubt
+            elif not old: why = "public papers answer only a part of it"
         return {"id": q["id"], "ask": q["ask"], "for": q["for"], "state": "answered" if L and not why else "partly" if L else "open", "lines": L, "refs": list(dict.fromkeys(refs))[:8], "why": why}
+
+    def books(self) -> dict:
+        if not hasattr(self, "_b"):
+            try:
+                import kh_answer
+                self._b = {} if self.V.get("own") else kh_answer.answers(self.names); self.hull = bool(kh_answer.find(self.names)[1])
+            except Exception as e:                            # tables are missing or broken: the case goes on with its facts and says so
+                self._b, self.hull = {}, False; self.s["books"] = f"{type(e).__name__}: {e}"[:200]
+        return self._b
 
     def stuck(self) -> list[dict]:
         """Questions that two runs could not answer. The words may be wrong, not the world."""
@@ -394,7 +409,9 @@ class Case:
         """Questions of its own. They stood in a drawer: 66 were written in three days and none was ever answered, because none was part of the goal. Now each one counts like a question of the readers."""
         out = []
         for i, w in enumerate(self.s["wonder"][-8:]):
-            ws = {x[:6] for x in re.findall(r"[a-z]{5,}", w["find"].lower())}; F = [f for f in self.s["facts"] if len(ws & {x[:6] for x in re.findall(r"[a-z]{5,}", f["fact"].lower())}) >= max(3, .5 * len(ws))][:4]
+            ws = {x[:6] for x in re.findall(r"[a-z]{5,}", w["find"].lower())}; pool = self.s["facts"] + [{"fact": l, "ref": r} for b in self.books().values() for l, r in zip(b["lines"], b["refs"])]; nums = {x.replace(",", "") for x in re.findall(r"\d[\d,]*\.\d+|\d{2,3},\d{3}", w["find"])}
+            near = lambda f: (len(nums & {x.replace(",", "") for x in re.findall(r"\d[\d,]*\.\d+|\d{2,3},\d{3}", f["fact"])}), len(ws & {x[:6] for x in re.findall(r"[a-z]{5,}", f["fact"].lower())}))
+            F = sorted((f for f in pool if near(f)[1] >= max(3, .5 * len(ws)) or near(f)[0] and near(f)[1] >= 2 or near(f)[1] >= max(4, .3 * len(ws)) and f in pool[len(self.s["facts"]):]), key=lambda f: (-near(f)[0], -near(f)[1]))[:4]
             a = {"id": f"own-{hashlib.sha256(w['find'].encode()).hexdigest()[:6]}", "ask": w["find"], "for": ["own"], "state": "partly" if F else "open", "lines": [f["fact"] for f in F], "refs": [f["ref"] for f in F], "why": "found, and not yet read by the second AI" if F else "nothing was found yet", "own": True}
             a = self.check(a); a["state"] = "answered" if a["state"] != "open" and (self.s.get("fit") or {}).get(a["key"]) == 1 else a["state"]; w["hit"] = a["state"] == "answered"; out.append(a)
         return out

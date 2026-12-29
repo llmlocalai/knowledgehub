@@ -654,6 +654,8 @@ def pick_work(start=True) -> dict:
     if Z: led["own ideas"] = [{"text": f["what"]} for f in Z[:3]]
     ask = (kh_mind.load(LAB / "mind/mind.json", {}).get("questions") or [])[:12]      # what its own lessons left open goes first: nobody had to ask it
     if ask: led = {"own questions": [{"key": x["key"], "text": x["ask"], "about": x["about"], "search": x["search"]} for x in ask], **led}
+    due = kh_mind.load(LAB / "asks-state.json", {}).get("owed") or []      # what the owner asked for and what is measured as not done stands before everything else (kh_ask.py)
+    if due: led = {"asks of the owner": due, **led}
     for i, was, now in kh_case.recount(LAB / "case"):      # a case that was closed under the old measure is measured again
         S.log("measured again", id=i, was=was, now=now)
     if sum(r["at"] > time.time() - 86400 for r in S.s["runs"]) >= 4:      # four of its own runs a day: the engine and the learner need the models too
@@ -702,6 +704,20 @@ def school():
         except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
             MIND["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
         time.sleep(900)
+
+
+def debts():
+    """Once a day, at night: the tables of all programs are built again from what is new, and every ask of the owner is held against them by code (kh_ask.py). Until 2026-12-29 nothing in here knew what the owner had asked for."""
+    time.sleep(900)
+    while True:
+        try:
+            s = kh_mind.load(LAB / "asks-state.json", {}); old = time.time() - (s.get("night") or 0); h = time.localtime().tm_hour
+            if not (AI / "logs/conductor/OFF").exists() and not (RISKS and RISKS.held("tables")) and (old > 72000 and 1 <= h < 6 or old > 129600):
+                r = tables({}, "night", tool="kh_ask.py", wait=3500); MIND["asks"] = str(r.get("error") or r.get("text", ""))[:1500]
+                s = kh_mind.load(LAB / "asks-state.json", {}); s.update(night=time.time(), said=MIND["asks"], owed=r.get("asks") or s.get("owed") or []); (LAB / "asks-state.json").write_text(json.dumps(s, indent=1, ensure_ascii=False), encoding="utf-8")
+        except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
+            MIND["asks"] = f"The round failed: {type(e).__name__}: {e}"[:300]
+        time.sleep(1200)
 
 
 def truth(b: dict) -> dict:
@@ -1180,7 +1196,7 @@ if __name__ == "__main__":
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
         CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]))
         FLOWS.held_fn = RISKS.held
-        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=news, daemon=True, name="news").start()
+        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=news, daemon=True, name="news").start()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         FLOWS.closing = True

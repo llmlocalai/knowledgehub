@@ -35,6 +35,7 @@ KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the 
     ("self", "The framework has not chosen any work for two days.", "self.awake", ["ticket"]),
     ("self", "The framework expects much more of itself than it reaches.", "self.honest", ["ticket"]),
     ("self", "The framework has learned nothing new for three days, or lost a part of what it could do.", "self.learns", ["ticket"]),
+    ("self", "Something the owner asked for is measured as not done and stands still.", "asks.kept", ["ticket"]),
     ("tables", "Contract actions of whole years lie on the disk and are in no table.", "awards.lying", ["ticket"]),
     ("models", "Model replies are still cut off on the real models.", "models.room", ["ticket"]),
     ("bridge", "The running bridge is not the code in git.", "bridge.same", ["ticket"]),
@@ -349,6 +350,16 @@ def learns(R, r=None):
     return d < 1 and now["right"] >= best - .02 and now["closed"] >= full - .02 and (R.now() - fresh) / DAY <= 3, say
 
 
+def kept(R, r=None):
+    """An ask of the owner that is measured as not done may not stand still for three days (kh_ask.py)."""
+    try: S = json.loads((Path(R.ai) / "logs/hub-lab/asks-state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError): return None, "No ask was measured yet."
+    A = [a for a in S.get("asks") or [] if a["state"] != "met"]
+    if (R.now() - (S.get("at") or 0)) / DAY > 2: return False, f"Nobody measured the asks for {(R.now() - (S.get('at') or 0)) / DAY:.1f} days."
+    H = S.get("history") or {}; still = [a["id"] for a in A if all((R.now() - (H.get(f"{a['id']}: {p['what']}") or [[R.now()]])[-1][0]) / DAY > 3 for p in a["parts"] if p["state"] != "met")]
+    return not still, f"{len(S.get('asks') or []) - len(A)} of {len(S.get('asks') or [])} asks are met. " + (f"No progress for three days: {', '.join(still)}." if still else "The others moved within three days." if A else "")
+
+
 def lying(R, r=None):
     M = _mind(R); n = (M.get("loaded") or {}).get("lying")
     return (None, "No round has looked yet.") if n is None else (n == 0, f"{n} files wait to be loaded. The tables hold FY{M['loaded']['years'][0]} to FY{M['loaded']['years'][-1]}." if M["loaded"].get("years") else f"{n} files wait to be loaded.")
@@ -472,7 +483,7 @@ def port(n):
     return f
 
 
-CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
+CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
 
 if __name__ == "__main__":
     a = sys.argv[1:]

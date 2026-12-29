@@ -17,6 +17,7 @@ if [ "$SRC" != "$DIR" ]; then
     [ -f "$DIR/$f" ] && cp -p "$DIR/$f" "$OLDV/"
     cp "$SRC/$f" "$DIR/$f"
   done
+  mkdir -p "$DIR/programs" && cp "$SRC"/programs/*.py "$DIR/programs/"      # the steps of the money picture (kh_programs.py)
   cp "$SRC/../public/foundry-app/guide-pack.json" "$SRC/../public/foundry-app/guide-pack-zh.json" "$DIR/"
   echo "Installed the bridge from $SRC (old files in $OLDV)"
 fi

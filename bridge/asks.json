@@ -1,0 +1,275 @@
+[
+ {
+  "id": "weapon-programs-picture",
+  "asked": "2026-12-29",
+  "words": "based on all the informaiton we used, try to paint a picture on all weapon programs, associated SFIS, LOA, highlight confidence on those, and aossciated dollar fitures, and ppbe status, for example, budget, enacted, obligation amount etc... cost amount... etc...",
+  "tables": [
+   "programs/programs.json",
+   "programs/lines.json",
+   "programs/years.json",
+   "programs/parts.json",
+   "programs/elements.json",
+   "programs/tests.json",
+   "programs/sure.json",
+   "programs/deals.json",
+   "programs/units.json"
+  ],
+  "parts": [
+   {
+    "what": "all weapon programs: DoD's own list of systems, our FY2027 money within 5 percent of DoD's",
+    "weight": 3,
+    "want": 0.95,
+    "measure": "select avg(ok) from (select dod, max(abs(sum27-dod27) <= .05*max(dod27,1)) ok from programs where dod is not null group by dod)",
+    "missing": "select dod, 'DoD', round(max(dod27)), 'ours', round(max(sum27)) from programs where dod is not null group by dod having abs(max(sum27)-max(dod27)) > .05*max(dod27) order by abs(max(sum27)-max(dod27)) desc",
+    "words": [
+     "program",
+     "weapon",
+     "procurement",
+     "line"
+    ],
+    "angles": [
+     {
+      "name": "line titles",
+      "used": "select count(*) from lines where proof like '%itle%'"
+     },
+     {
+      "name": "SAR, track to budget",
+      "used": "select count(*) from lines where proof like '%SAR%'"
+     },
+     {
+      "name": "program codes in the justification books",
+      "used": "select code_all from tests"
+     },
+     {
+      "name": "the loop on three years",
+      "used": "select count(*) from parts where how='three years equal'"
+     },
+     {
+      "name": "the split by service and appropriation on each system's page of DoD's book (six numbers a year instead of one)",
+      "used": "select count(*) from parts where proof like '%by service%'"
+     },
+     {
+      "name": "learn on several years of DoD's book at once",
+      "used": "select count(*) from parts where proof like '%several books%'"
+     }
+    ]
+   },
+   {
+    "what": "all lines: dollars that stand on a named program (without classified lines)",
+    "want": 0.98,
+    "measure": "select sum(case when pid<>'rest' then f2126+coalesce(req27,0)+coalesce(mand27,0) end)/sum(f2126+coalesce(req27,0)+coalesce(mand27,0)) from lines where b4<>'9999999999' and title not like '%lassified%'",
+    "missing": "select account, b4, title from lines where pid='rest' and b4<>'9999999999' and title not like '%lassified%' order by f2126 desc"
+   },
+   {
+    "what": "SFIS and line of accounting: elements found of the 17 that public sources can hold",
+    "weight": 2,
+    "want": 0.9,
+    "measure": "select avg(min(elements,17)/17.0) from programs where coalesce(auto,0)=0 and fund>0",
+    "missing": "select program, elements, 'of 17' from programs where coalesce(auto,0)=0 and fund>100 order by elements, fund desc",
+    "limit": "Funding center, cost center, WBS and work order stand only in the ledgers.",
+    "angles": [
+     {
+      "name": "budget exhibits",
+      "used": "select count(*) from lines"
+     },
+     {
+      "name": "award file: offices, object class, vendor",
+      "used": "select count(*) from elements"
+     },
+     {
+      "name": "File C: obligations by award and account (read on 2026-12-27: it holds 0.2 to 6.2 percent of the obligations, no use here)",
+      "used": "select 1"
+     },
+     {
+      "name": "J-book contract tables (P-5a, R-3) for programs whose awards carry no code",
+      "used": "select count(*) from elements where element like '%P-5a%'"
+     }
+    ]
+   },
+   {
+    "what": "confidence in obligated: dollars that are not Low",
+    "weight": 2,
+    "want": 0.9,
+    "measure": "select sum(share) from sure where item='Obligated' and grade in('High','Medium')",
+    "missing": "select program, 'between', round(lo), 'and', round(hi) from programs where coalesce(auto,0)=0 and c_obl='Low' order by hi-lo desc",
+    "words": [
+     "obligation",
+     "execution",
+     "account"
+    ],
+    "angles": [
+     {
+      "name": "rate of the budget activity (File B)",
+      "used": "select count(*) from programs where ob>0"
+     },
+     {
+      "name": "contracts paid only from the program's own accounts",
+      "used": "select count(*) from programs where floor>0"
+     },
+     {
+      "name": "File C: obligations by award and account (read on 2026-12-27: it holds 0.2 to 6.2 percent of the obligations, no use here)",
+      "used": "select 1"
+     },
+     {
+      "name": "contracts found through the contractors that P-5a and R-3 name",
+      "used": "select count(*) from programs where w_obl like '%P-5a%'"
+     }
+    ]
+   },
+   {
+    "what": "PPBE, planning: weapon programs with a plan for FY2028 to FY2031",
+    "want": 0.9,
+    "measure": "select avg(plan is not null) from programs where coalesce(auto,0)=0 and all27>0",
+    "missing": "select program from programs where coalesce(auto,0)=0 and all27>0 and plan is null order by all27 desc"
+   },
+   {
+    "what": "PPBE, budget and execution: request, enacted, obligated and spent for each program with FY2026 money",
+    "want": 0.98,
+    "measure": "select avg(req26 is not null and en26 is not null and ob is not null and out is not null) from programs where coalesce(auto,0)=0 and fund26>0"
+   },
+   {
+    "what": "cost: dollars of weapon programs with a total acquisition cost",
+    "want": 0.9,
+    "weight": 2,
+    "measure": "select sum(case when total is not null or book_total is not null then fund end)/sum(fund) from programs where coalesce(auto,0)=0",
+    "missing": "select program, round(fund) from programs where coalesce(auto,0)=0 and total is null and book_total is null order by fund desc",
+    "words": [
+     "cost",
+     "program",
+     "estimate"
+    ],
+    "angles": [
+     {
+      "name": "SAR and MSAR",
+      "used": "select count(*) from programs where total is not null"
+     },
+     {
+      "name": "total cost printed in the justification books",
+      "used": "select count(*) from programs where book_total is not null"
+     },
+     {
+      "name": "CRS reports on weapon programs",
+      "used": "select count(*) from programs where w_cost like '%CRS%'"
+     },
+     {
+      "name": "GAO weapon assessments",
+      "used": "select count(*) from programs where w_cost like '%GAO%'"
+     }
+    ]
+   },
+   {
+    "what": "cost: dollars of weapon programs with operating and support cost",
+    "want": 0.7,
+    "measure": "select sum(case when operate>0 then fund end)/sum(fund) from programs where coalesce(auto,0)=0",
+    "missing": "select program, round(fund) from programs where coalesce(auto,0)=0 and coalesce(operate,0)=0 order by fund desc",
+    "limit": "Only programs that must send a SAR print it."
+   },
+   {
+    "what": "does the method hold: figures right in DoD's FY2025 book, which it never saw",
+    "weight": 2,
+    "want": 0.9,
+    "measure": "select exam2025_new from tests",
+    "angles": [
+     {
+      "name": "learn on several years of DoD's book at once",
+      "used": "select count(*) from parts where proof like '%several books%'"
+     }
+    ]
+   },
+   {
+    "what": "cost: programs with a 2026 report whose contracts show price, ceiling and performance",
+    "weight": 1,
+    "want": 0.9,
+    "measure": "select avg(coalesce(deals,0)>0) from programs where report='2026-04'",
+    "missing": "select program from programs where report='2026-04' and coalesce(deals,0)=0 order by all27 desc",
+    "words": [],
+    "angles": [
+     {
+      "name": "the contract section of every MSAR (deals.py)",
+      "used": "select count(*) from deals"
+     }
+    ],
+    "limit": "The reports of the Virginia class, DDG 51 and Trident II leave the price fields empty."
+   }
+  ]
+ },
+ {
+  "id": "cvn79-and-f35-for-every-reader",
+  "asked": "2026-12-26",
+  "words": "for cvn79, capture cost, reconcile among the records, get to the bottom of the underlying data, infer what may be used, and draw different conclusions for all possible stakeholders",
+  "tables": [
+   "logs/hub-lab/case/weapon-cost-cvn79.json",
+   "logs/hub-lab/case/weapon-cost-f35.json"
+  ],
+  "parts": [
+   {
+    "what": "CVN 79: questions of the readers that are answered with proof",
+    "weight": 2,
+    "want": 0.8,
+    "measure": "select avg(state='answered') from weapon_cost_cvn79",
+    "missing": "select ask from weapon_cost_cvn79 where state<>'answered'",
+    "words": [
+     "cost",
+     "carrier",
+     "program"
+    ],
+    "angles": [
+     {
+      "name": "justification books as data (jbook.sqlite: line 2001, projects, P-5 cost categories, contracts)",
+      "used": "select count(*) from weapon_cost_cvn79 where refs like '%justification book%'"
+     },
+     {
+      "name": "contract prices, ceilings and performance from the program reports (deals.json)",
+      "used": "select count(*) from weapon_cost_cvn79 where refs like '%MSAR%'"
+     },
+     {
+      "name": "the loop on DoD's weapon book",
+      "used": "select count(*) from weapon_cost_cvn79 where refs like '%weapon book%'"
+     },
+     {
+      "name": "what GAO, CBO and the auditors say (outside.sqlite)",
+      "used": "select count(*) from weapon_cost_cvn79 where refs like '%gao-%' or refs like '%shipbuilding.pdf%' or refs like '%Auditor%'"
+     },
+     {
+      "name": "the second AI reads the answers to its own questions",
+      "used": "select count(*) from weapon_cost_cvn79 where id like 'own-%' and state='answered'"
+     }
+    ]
+   },
+   {
+    "what": "F-35: questions of the readers that are answered with proof",
+    "weight": 2,
+    "want": 0.8,
+    "measure": "select avg(state='answered') from weapon_cost_f35",
+    "missing": "select ask from weapon_cost_f35 where state<>'answered'",
+    "words": [
+     "cost",
+     "aircraft",
+     "program"
+    ],
+    "angles": [
+     {
+      "name": "justification books as data (jbook.sqlite: aircraft lines, spares by weapon, projects)",
+      "used": "select count(*) from weapon_cost_f35 where refs like '%justification book%'"
+     },
+     {
+      "name": "contract prices, ceilings and performance from the program reports (deals.json)",
+      "used": "select count(*) from weapon_cost_f35 where refs like '%MSAR%'"
+     },
+     {
+      "name": "the loop on DoD's weapon book",
+      "used": "select count(*) from weapon_cost_f35 where refs like '%weapon book%'"
+     },
+     {
+      "name": "what GAO, CBO and the auditors say (outside.sqlite)",
+      "used": "select count(*) from weapon_cost_f35 where refs like '%gao-%' or refs like '%shipbuilding.pdf%' or refs like '%Auditor%'"
+     },
+     {
+      "name": "the second AI reads the answers to its own questions",
+      "used": "select count(*) from weapon_cost_f35 where id like 'own-%' and state='answered'"
+     }
+    ]
+   }
+  ]
+ }
+]

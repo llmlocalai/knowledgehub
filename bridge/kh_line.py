@@ -26,6 +26,13 @@ NARROW = .1
 HOME = Path(os.environ.get("KH_LINE", Path(os.environ.get("KH_LAB", AI / "logs/hub-lab")) / "line"))
 FOLLOW = Path(os.environ.get("KH_FOLLOW", AI / "logs/hub-lab/follow"))
 SARS = BANK / "_raw/10-Congressional-Direction/Mandated-Reports/Selected-Acquisition-Reports"
+
+
+def sar_files(d) -> list[Path]:
+    """The program reports of one year. Some were saved by hand one folder higher: until 2026-12-29 nobody read those, and the Ford class stood with its 2022 total."""
+    y = "2027" if d == "PB_2027_MSARs" else next(iter(re.findall(r"20\d\d", d)), "none"); own = sorted((SARS / d).rglob("*.pdf"))
+    return own + sorted(f for f in (BANK / "10-Congressional-Direction/Mandated-Reports/Selected-Acquisition-Reports").glob("*.pdf") if re.search(r"M?SAR", f.name) and y in re.sub(r"_20\d\d-\d\d-\d\d", "", f.name) and f.name not in {o.name for o in own})
+
 BOOKS = (BANK / "11-Budget-Justification", BANK / "_raw/11-Budget-Justification")
 SAM = BANK / "_raw/04-Reference-Data/SAM-gov/Contract-Opportunities"
 SLOA = {"dept": "A1 department", "main": "A3 main account", "py": "A27 and A28 period of availability", "ba": "budget activity, in Files B and C the program activity", "pe": "program element", "li": "B4 budget line item", "oc": "B6 object class"}
