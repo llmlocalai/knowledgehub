@@ -16,7 +16,7 @@ function deskItems(x) {
   for (const r of D.runs) add({ id: r.run, kind: "run", grp: "stop", t: r.spec?.title || r.ask, w: { ...r, id: r.run, mission: "script", title: r.ask, gate: { title: "", body: r.body } } });
   for (const c of D.engine.waiting) add({ id: c.id, kind: "change", grp: "stop", t: c.idea.split(/(?<=\.) /)[0] || c.surface, c });
   for (const t of (x.L.lab?.tickets || []).filter(t => t.status === "answered")) add({ id: t.id, kind: "rule", grp: "stop", t: t.reply?.rule || t.mission, k: t });
-  for (const f of (x.L.facts?.rows || []).filter(f => f.state === "ready")) add({ id: `fact${f.id}`, kind: "fact", grp: "judge", t: f.fact, f, at: f.at });
+  if (D.goals?.modes?.facts !== "auto") for (const f of (x.L.facts?.rows || []).filter(f => f.state === "ready")) add({ id: `fact${f.id}`, kind: "fact", grp: "judge", t: f.fact, f, at: f.at });
   for (const f of D.finished) add({ id: f.id, kind: "mark", grp: "judge", t: f.ask || f.title, at: f.at, w: f });
   for (const h of D.hands) add({ id: h.id, kind: "hand", grp: "hand", t: h.what, h });
   for (const g of (x.L.setup?.gaps || []).filter(g => !g.have)) add({ id: `gap ${g.what}`, kind: "hand", grp: "hand", t: g.what, h: { ...g, done: "The files are in the folder." } });
@@ -90,7 +90,7 @@ function deskNow(x) {
   if (!cur) return `<div class="calm"><h3>Nothing needs you.</h3><p class="say1">${x.L.on ? "The Mac works on its own. This page fills when it needs a judgment or a pair of hands." : "This page has no reading from the Mac yet. Press Sync now at the top."}</p>${x.L.on ? `<div class="row"><button class="b blu big1" data-dtab="ask">Ask for something new</button>${late ? `<button class="b big1" data-dk="wake">Show the ${late} you put off</button>` : ""}</div>` : ""}${D?.log?.length ? `<h4>What you decided lately</h4><ul class="land">${D.log.slice(0, 8).map(l => `<li><b>${x.esc(l.text)}</b><span>${ago(l.at)}</span></li>`).join("")}</ul>` : ""}${reviewed(x)}${msgY(x)}</div>`;
   Y.id = cur.id; const [q, why, bodyH, foot] = CARD[cur.kind](cur, x), noSend = x.L.write ? "" : `<p class="dkm">The site cannot send answers right now.</p>`;
   return `<div class="dk2"><nav class="dkq" aria-label="What waits">${Object.entries(GRP).map(([g, [n]]) => { const l = now.filter(o => o.grp === g); return l.length ? `<h4>${n} <span>${l.length}</span></h4>${l.map(o => `<button data-did="${x.esc(o.id)}" aria-current="${o === cur}"><b>${x.esc(o.t)}</b>${o.at ? `<small>${ago(o.at)}</small>` : ""}</button>`).join("")}` : ""; }).join("")}${late ? `<button class="lt" data-dk="wake">Show the ${late} you put off</button>` : ""}</nav>
-  <article class="dkc"><div class="dkh"><span class="k">${i + 1} of ${now.length}. ${GRP[cur.grp][0]}</span><h3>${q}</h3><p>${why}</p></div><div class="dkbd">${bodyH}</div><footer>${msgY(x)}${noSend}<div class="foot">${foot}<button class="b dkb lt" data-dk="later"><b>Later</b><small>Back tomorrow</small></button></div></footer></article></div>${reviewed(x)}`;
+  <article class="dkc"><div class="dkh"><span class="k">${i + 1} of ${now.length}. ${GRP[cur.grp][0]}</span><h3>${q}</h3><p>${why}</p></div><div class="dkbd">${bodyH}${reviewed(x)}</div><footer>${msgY(x)}${noSend}<div class="foot">${foot}<button class="b dkb lt" data-dk="later"><b>Later</b><small>Back tomorrow</small></button></div></footer></article></div>`;
 }
 
 // ---------- ask: a vague wish becomes an ask that cannot be misread
