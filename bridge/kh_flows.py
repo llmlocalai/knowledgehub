@@ -19,7 +19,7 @@ from __future__ import annotations
 import json, os, re, threading, time, uuid
 from pathlib import Path
 
-import kh_atlas, kh_case, kh_key, kh_owner, kh_self, kh_tie
+import kh_atlas, kh_case, kh_key, kh_owner, kh_review, kh_self, kh_tie
 
 ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
 RUN = re.compile(r"\d{8}-\d{6}-[a-z0-9-]{1,80}")
@@ -105,7 +105,7 @@ class Flows:
         self.sig: dict[str, list] = {}
         self.cv = threading.Condition(threading.RLock())
         self.lease = threading.Lock()
-        self.lease_by = ""
+        self.lease_by = ""; self.breath = float(os.environ.get("KH_BREATH", 1.5))      # the pause that lets the next mission have the models
         self.root.mkdir(parents=True, exist_ok=True)
         again = []
         for f in sorted(self.root.glob("*.json"))[-200:]:
@@ -290,7 +290,7 @@ class Flows:
 
     def _open(self) -> int:
         """Missions that count against the limit of four. A result of a problem that only waits for a person uses no model, so it holds nobody up, whoever started it."""
-        return sum(1 for s in self.mem.values() if s["status"] in LIVE and not (s["mission"] == "solve" and s["status"] == "waiting" and (s.get("auto") or s.get("line") or s["params"].get("solution"))))
+        return sum(1 for s in self.mem.values() if s["status"] in LIVE and not s.get("review") and not (s["mission"] == "solve" and s["status"] == "waiting" and (s.get("auto") or s.get("line") or s["params"].get("solution"))))
 
     @staticmethod
     def _older(s, o) -> bool:
@@ -320,7 +320,7 @@ class Flows:
     def _next(self) -> None:
         """Start the next mission of the list: one at a time, and none while four missions are open."""
         with self.cv:
-            if any(s.get("line") and s["status"] in ("running", "paused") for s in self.mem.values()) or self._open() >= 4:
+            if any(s.get("line") and s["status"] in ("running", "paused") and not s.get("review") for s in self.mem.values()) or self._open() >= 4:
                 return
             s = min((s for s in self.mem.values() if s["status"] == "queued"), key=lambda s: (s["started"], s["id"]), default=None)
             if not s:
@@ -1009,12 +1009,15 @@ class Flows:
                     self._tell(s, b, "out", f"{n} facts are disputed: their page is about a part, and they speak of the whole.")
             fresh = [f for f in c.get("ledger") or [] if f.get("round") or f.get("pending")]      # with what earlier runs found and nobody judged yet
             led = [f for f in fresh if f.get("by") != "table"]      # a person judges what a model read. A table that adds up needs nobody
+            alone = m == "solve" and led and kh_owner.modes()["facts"] == "auto" and self._review(s, b, led)      # code and a second AI judge what a model read. The owner is asked only when they are not good enough
             if m == "solve" and c.get("case"):               # the owner sees what it means before he judges the facts
                 c["case"]["report"] = self._voices(s, b)
             if m == "solve":
                 self.tables_join(s, b)
             if m == "solve" and fresh and not led:
                 self._tell(s, b, "out", f"{len(fresh)} new facts, all from tables that prove themselves. Nothing to judge.")
+                return None
+            if alone:
                 return None
             body = "\n".join(f"- {f['fact']} ({f['ref']})" + ("" if f.get("ok", True) else "  DISPUTED: " + f.get("why", "")) for f in led)
             k, note = self._wait_owner(s, b, f"{len(led)} new facts in {s['round']} rounds. Accept them, or send the lead back with a direction." + (f" {len(fresh) - len(led)} more come from tables that prove themselves and have joined already." if len(fresh) > len(led) else ""), body)
@@ -1358,6 +1361,40 @@ class Flows:
     def still_listed(self, s) -> int:
         """How many searches of the brief's own list are still to be made."""
         return 0
+
+    def _review(self, s, b, led) -> bool:
+        """Code and a second AI from another family judge each new fact (kh_review.py). True when their word is good enough to go on without the owner."""
+        c, todo = s["ctx"], [f for f in led if not f.get("review")]
+        if not todo:
+            return kh_review.trusted()
+        if not kh_review.trusted():
+            self._tell(s, b, "note", "The second AI let too many false copies through lately, so the facts wait for you."); return False
+        page = {p["ref"]: p["text"] for o in list(self.mem.values()) if o is s or s["params"].get("solution") and o["params"].get("solution") == s["params"].get("solution") for p in o["ctx"].get("passages") or []}
+        a = self._aware(s); names = [s["title"], *((a or {}).get("names") or [])]; by = {f["id"]: f for f in c.get("ledger") or []}
+        clash = {i for x in c.get("breaks") or [] for v in x["values"].values() for i in v if any(by.get(j, {}).get("by") == "table" for w in x["values"].values() if w is not v for j in w)}
+        def rule(f, text):                                   # a number of a part given as one of the whole
+            g = {**f, "ok": True}; return g["why"] if a and kh_atlas.bound(g, text, a["names"]) else ""
+        def turn(role, system):
+            def go(parts):
+                if self.lease_by != s["id"]: self._take_lease(s, b)      # one group at a time, so a mission of the owner gets the models in between
+                try: return self._ask_parts(s, b, role, system, "", parts, "\n\n", rules=[])
+                except Fail as e: self._tell(s, b, "note", f"One group was not read: {str(e)[:160]}"); return []
+                finally: self._drop_lease(s); time.sleep(self.breath)
+            return go
+        with self.cv:
+            s["review"] = True; self._save(s)
+        self._tell(s, b, "note", f"Code and a second AI from another family now judge {len(todo)} facts. Nobody has to.")
+        def saved():
+            with self.cv: self._save(s)
+        try:
+            book = kh_review.review(todo, page, turn("checker", kh_review.ASK), turn("worker", kh_review.AGAIN), names, lambda t: self._tell(s, b, "note", t), saved, rule, clash)
+        finally:
+            with self.cv: s.pop("review", None); self._save(s)
+        out = [f for f in todo if not f["ok"]]; who = kh_review.keep(book, s["title"], s["id"], out, "a second AI of another family"); s["reviewed"] = {k: book[k] for k in ("n", "yes", "no", "again", "false", "caught")}
+        if c.get("case") and s["params"].get("solution"):    # a fact that was refused or worded again leaves the case as it was
+            K = kh_case.Case(self.home / "case", s["params"]["solution"], names[1:] or names); K.drop(out + [{**f, "fact": f["was"]} for f in todo if f.get("was")]); K.round([], None, go=False)
+        self._tell(s, b, "out", f"{book['yes']} of {book['n']} facts accepted, {book['again']} of them were written again first. {book['no']} left out. The second AI caught {book['caught']} of {book['false']} false copies hidden in its work.")
+        return kh_review.trusted(who) and not (len(todo) >= 8 and book["yes"] == 0)
 
     # ---- report
     def _report(self, s):

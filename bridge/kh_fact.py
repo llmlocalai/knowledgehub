@@ -8,14 +8,17 @@
 Seven checks, six of them plain code:  quote  the copied words are in the paragraph      numbers  every number in the fact is in the paragraph
   edition  the paragraph is in the current edition     reading  the paragraph itself passed its reading checks
   limits  words such as must, may, only, except are not lost     alone  read without its paragraph, the fact still says what it is about     judge  a second AI from another family agrees the paragraph says it
-quote or numbers fails -> thrown out.  Anything else fails -> look again.  All pass -> ready for the owner.  Only the owner makes it gold."""
+quote or numbers fails -> thrown out.  Anything else fails -> look again.  All pass -> ready.
+
+  settle                         every ready fact is read once more by the second AI, with a false copy of it beside it. Yes to the fact and no to the copy -> proved.
+A proved fact is used in search, behind gold, and says who checked it. Only the owner makes gold, and only gold becomes a study or exam card. Since 2026-12-28 nobody has to: his yes is a bonus."""
 from __future__ import annotations
 
 import hashlib, json, os, re, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import kh_ref  # noqa: E402
+import kh_ref, kh_review  # noqa: E402
 
 DB = kh_ref.OUT / "facts.sqlite"
 ROWS = kh_ref.AI / "logs/hub-lab/rows.jsonl"
@@ -137,7 +140,23 @@ def redo() -> int:
             with c: c.execute("UPDATE facts SET fact=?, quote=?, question=?, key=?, checks=?, state=?, why=?, writer=?, judge=?, note=? WHERE id=? AND state IN ('ready','look')", (r["fact"], r["quote"], r["question"], r["key"][:120], json.dumps(ck), st, why, writer, judge, note, r["id"]))
         except sqlite3.IntegrityError:
             with c: c.execute("UPDATE facts SET state='look', why='the same fact is already in the table' WHERE id=?", (r["id"],))
-    c.close(); m.close(); print(f"DONE {n['kept']} kept, {n['written']} written again and ready for you, {n['look']} to look at"); return 0
+    c.close(); m.close(); print(f"DONE {n['kept']} kept, {n['written']} written again and ready for you, {n['look']} to look at"); return settle()
+
+
+def settle() -> int:
+    c = connect(); m = kh_ref.connect(ro=True); n = {"proved": 0, "look": 0}
+    for r in [dict(r) for r in c.execute("SELECT * FROM facts WHERE state='ready' ORDER BY id")]:
+        p = m.execute("SELECT * FROM paras WHERE edition=? AND vol=? AND ch=? AND part=? AND num=?", (r["edition"], r["vol"], r["ch"], r["part"], r["num"])).fetchone()
+        if not p: continue
+        text = f"{topic(p)}. {p['text']}"; lie = kh_review.false_copy({"fact": r["fact"]}, text); rows = [{"fact": r["fact"]}] + ([{"fact": lie}] if lie else []); ck = [{} for _ in rows]
+        if r["id"] % 2 and lie: rows.reverse()                 # the place must not give it away
+        try: who = dispute(p, rows, ck, list(range(len(rows))))
+        except Exception as e: print(f"{r['ref']}: the second AI did not answer: {str(e)[:120]}"); continue  # noqa: BLE001
+        i = next(i for i, x in enumerate(rows) if x["fact"] == r["fact"]); y, fooled = ck[i].get("judge") is True, any(k.get("judge") for j, k in enumerate(ck) if j != i); old = json.loads(r["checks"] or "{}")
+        st, why = ("proved", "code and a second AI agree, and it refused a false copy" if lie else "code and a second AI agree") if y and not fooled else ("look", "the second AI also accepted a false copy of it" if fooled else "the second AI says the paragraph does not state this: " + str(ck[i].get("judge_why", "")))
+        n[st] += 1; print(f"{st.upper():7}{r['ref']}: {r['fact'][:120]}\n       {why}", flush=True)
+        with c: c.execute("UPDATE facts SET state=?, why=?, judge=?, checks=? WHERE id=? AND state='ready'", (st, why[:300], who, json.dumps({**old, "copy": not fooled if lie else None, **({"judge": y, "judge_why": ck[i].get("judge_why", "")})}), r["id"]))
+    c.close(); m.close(); print(f"DONE {n['proved']} proved, {n['look']} to look at"); return 0
 
 
 def draft(ids: list[int]) -> int:
@@ -168,7 +187,7 @@ def draft(ids: list[int]) -> int:
                 print(f"  {'READY ' if st == 'ready' else 'LOOK  ' if st == 'look' else 'OUT   '} {str(f['fact'])[:150]}\n         {why}", flush=True)
         c.close()
     print(f"DONE {made['ready']} ready for you, {made['look']} to look at again, {made['out']} thrown out")
-    return 0
+    return settle() if made["ready"] else 0
 
 
 def mark(fid: int, yes: bool, note: str) -> dict:
@@ -196,7 +215,7 @@ def mark(fid: int, yes: bool, note: str) -> dict:
 def recheck() -> int:
     c = connect(); m = kh_ref.connect(ro=True); n = bad = 0
     with c:
-        for r in c.execute("SELECT * FROM facts WHERE state='gold'").fetchall():
+        for r in c.execute("SELECT * FROM facts WHERE state IN ('gold','proved')").fetchall():
             n += 1
             p = m.execute("SELECT * FROM paras WHERE edition=? AND vol=? AND ch=? AND part=? AND num=?", (r["edition"], r["vol"], r["ch"], r["part"], r["num"])).fetchone()
             if not p or (p["sha"] != r["para_sha"] and norm(r["quote"]) not in norm(f"{p['title']}. {p['text']}")):
@@ -212,7 +231,7 @@ def table(limit=150) -> dict:
     c = connect()
     n = {r[0]: r[1] for r in c.execute("SELECT state, COUNT(*) FROM facts GROUP BY state")}
     rows = [{**{k: r[k] for k in ("id", "at", "fact", "quote", "question", "key", "ref", "page", "state", "why", "writer", "judge", "decided", "note", "taught")}, "checks": json.loads(r["checks"] or "{}")}
-            for r in c.execute("SELECT * FROM facts ORDER BY CASE state WHEN 'ready' THEN 0 WHEN 'look' THEN 1 WHEN 'gold' THEN 2 ELSE 3 END, id DESC LIMIT ?", (limit,))]
+            for r in c.execute("SELECT * FROM facts ORDER BY CASE state WHEN 'ready' THEN 0 WHEN 'look' THEN 1 WHEN 'gold' THEN 2 WHEN 'proved' THEN 3 ELSE 4 END, id DESC LIMIT ?", (limit,))]
     c.close()
     return {"counts": n, "rows": rows}
 
@@ -226,13 +245,13 @@ def cards(q: str, n=2) -> list[dict]:
     if len(w) < 2:
         return []
     c = connect(); got = []
-    for r in c.execute("SELECT id, fact, quote, question, ref, page FROM facts WHERE state='gold'"):
+    for r in c.execute("SELECT id, fact, quote, question, ref, page, state FROM facts WHERE state IN ('gold','proved')"):
         t = set(norm(f"{r['fact']} {r['question']}").split()); s = len(w & t) / len(w)
-        if s >= .6: got.append((s, r))
+        if s >= .6: got.append((s + (.001 if r["state"] == "gold" else 0), r))
     c.close()
-    return [{"source": f"{r['ref']}, page {r['page']}", "chunk": f"gold-{r['id']}", "text": f"{r['fact']} Exact words: \"{r['quote']}\"", "relevance": round(s, 2), "source_authority": "gold fact, approved by the owner"} for s, r in sorted(got, key=lambda x: -x[0])[:n]]
+    return [{"source": f"{r['ref']}, page {r['page']}", "chunk": f"gold-{r['id']}", "text": f"{r['fact']} Exact words: \"{r['quote']}\"", "relevance": round(s, 2), "source_authority": "gold fact, approved by the owner" if r["state"] == "gold" else "proved fact, checked by code and a second AI"} for s, r in sorted(got, key=lambda x: -x[0])[:n]]
 
 
 if __name__ == "__main__":
     cmd, *a = sys.argv[1:]
-    sys.exit(draft([int(x) for x in a[0].split(",")]) if cmd == "draft" else redo() if cmd == "redo" else recheck())
+    sys.exit(draft([int(x) for x in a[0].split(",")]) if cmd == "draft" else redo() if cmd == "redo" else settle() if cmd == "settle" else recheck())

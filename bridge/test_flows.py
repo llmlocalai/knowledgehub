@@ -36,6 +36,7 @@ put("apps/agent-server/tools/knowledge_base.py", '''
         return {"results": [{"source": "01-Regulations/Treasury-CARS/a.pdf", "chunk": h, "text": f"The CVN 79 end cost for fiscal year 20{h} was $1,2{h} million in the shipbuilding request."}]}
 ''')
 put("apps/agent-server/tools/recall_claims.py", "async def recall_claims(q, k=8):\n    return {'claims': [{'id': 7, 'claim': 'Expired funds stay open for adjustments for five years.', 'source': 'fmr'}]}\n")
+put("apps/evolve/owner.json", json.dumps({"modes": {"facts": "ask"}}))      # these missions ask a person. What code and a second AI judge alone is in test_review.py
 put("apps/harness/contract.json", json.dumps({"roles": {"specialist": "stub/9b"}})); put("apps/harness/h/__init__.py", "")
 put("apps/harness/h/llm.py", '''
     import json, os, re

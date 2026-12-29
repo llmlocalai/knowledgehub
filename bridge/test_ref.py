@@ -58,15 +58,18 @@ ok("a failed check needs a reason, out stays out", no(lambda: kh_fact.mark(b, Tr
 ok("a gold fact comes up in search", kh_fact.cards("When must a component return funds?")[0]["source_authority"].startswith("gold"))
 e = put("ready", "Any amount not supported by documentary evidence must be de-obligated."); c = kh_fact.connect()
 with c: c.execute("UPDATE facts SET num='9.14.2', quote=?, key='de-obligated', ref='DoW FMR Vol. 3, para. 9.14.2' WHERE id=?", (uq, e))
-c.close(); real = kh_fact.model
-kh_fact.model = lambda role, s, u: ({"fact": "Any unliquidated amount in an expired account that is not supported by documentary evidence must be de-obligated.", "quote": uq, "question": "What happens to an unsupported amount in an expired account?", "key": "de-obligated"}, "27b") if role == "worker" else ({"verdicts": [{"n": 1, "ok": True, "why": "yes"}]}, "judge")
+c.close(); real = kh_fact.model; import re as _re
+fair = lambda u: {"verdicts": [{"n": int(n), "ok": "must" in t, "why": "x"} for n, t in _re.findall(r"^(\d+)\. (.*)$", u.split("Facts:")[1], _re.M)]}      # it refuses the false copy, where must became may
+kh_fact.model = lambda role, s, u: ({"fact": "Any unliquidated amount in an expired account that is not supported by documentary evidence must be de-obligated.", "quote": uq, "question": "What happens to an unsupported amount in an expired account?", "key": "de-obligated"}, "27b") if role == "worker" else (fair(u), "judge")
 kh_fact.redo(); kh_fact.model = real; r = next(x for x in kh_fact.table()["rows"] if x["id"] == e)
-ok("a weak draft is written again, and the owner still decides", r["state"] == "ready" and "expired" in r["fact"] and r["note"].startswith("It was: Any amount") and r["writer"] == "27b" and [x for x in kh_fact.table()["rows"] if x["id"] == a][0]["state"] == "gold")
+ok("a weak draft is written again, and code and the second AI settle it", r["state"] == "proved" and "expired" in r["fact"] and r["note"].startswith("It was: Any amount") and r["writer"] == "27b" and [x for x in kh_fact.table()["rows"] if x["id"] == a][0]["state"] == "gold")
 h = put("ready", "A component must return funds within 30 days, except when the Comptroller approves."); c = kh_fact.connect()
 with c: c.execute("UPDATE facts SET key='a month', checks=? WHERE id=?", (json.dumps({"judge": True}), h))
-c.close(); kh_fact.model = lambda role, s, u: ({"fact": "Rewritten for no reason, per DoW FMR.", "quote": q, "question": "When?", "key": "30 days"}, "27b") if role == "worker" else ({"verdicts": [{"n": 1, "ok": True, "why": "yes"}]}, "judge")
+c.close(); kh_fact.model = lambda role, s, u: ({"fact": "Rewritten for no reason, per DoW FMR.", "quote": q, "question": "When?", "key": "30 days"}, "27b") if role == "worker" else (fair(u), "judge")
 kh_fact.redo(); kh_fact.model = real; r = next(x for x in kh_fact.table()["rows"] if x["id"] == h)
-ok("when only the key is wrong, only the key changes", r["key"] == "30 days" and r["fact"].startswith("A component must return") and r["state"] == "ready")
+ok("when only the key is wrong, only the key changes", r["key"] == "30 days" and r["fact"].startswith("A component must return") and r["state"] == "proved")
+w = put("ready", "A component must return funds within 30 days, so says a sleepy AI."); kh_fact.model = lambda role, s, u: ({"verdicts": [{"n": n, "ok": True} for n in (1, 2)]}, "judge"); kh_fact.settle(); kh_fact.model = real
+ok("a second AI that accepts the false copy settles nothing", next(x for x in kh_fact.table()["rows"] if x["id"] == w)["state"] == "look")
 ok("a fact that names its own regulation is looked at again", g(good + " This is DoW FMR policy.") == "look")
 with kh_ref.connect() as c: c.execute("UPDATE paras SET text='The rule is gone.', sha='zz' WHERE id=1")
 kh_fact.recheck(); ok("a changed rule takes the gold away", kh_fact.table()["counts"].get("gold", 0) == 0)

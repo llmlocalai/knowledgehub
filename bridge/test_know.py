@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for kh_tie.py, kh_books.py, kh_ocr.py and kh_words.py. No model, no database, nothing outside a temporary folder.   python3 test_know.py"""
 import json, os, sys, tempfile
+import os; os.environ["KH_FACTS"] = "ask"      # a person judges here. What code and a second AI judge alone is in test_review.py
 from pathlib import Path
 T = Path(tempfile.mkdtemp(prefix="kh-know-")); os.environ["KH_AI_DATA"] = str(T); sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_books as B, kh_ocr as O, kh_tie as K, kh_words as W  # noqa: E402

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """test_ledger.py - Files A, B and C on a small copy with the real shape and the real faults. Needs the agent-server venv.  python3 test_ledger.py"""
 import csv, io, json, os, sys, tempfile, time, zipfile
+import os; os.environ["KH_FACTS"] = "ask"      # a person judges here. What code and a second AI judge alone is in test_review.py
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); T = Path(tempfile.mkdtemp(prefix="khled-")); W, B = T / "w", T / "bank"
 os.environ.update(KH_AI_DATA=str(T), KH_BANK=str(B), KH_WAREHOUSE=str(W), KH_EXTRA=str(T / "extra"), KH_TABLES_STATE=str(T / "st.json"), KH_ANCHORS=str(T / "a.json"), KH_SF133=str(T / "none"), AGENT_SENTINEL_DIR=str(T / "s"))

@@ -21,7 +21,7 @@ put("logs/evolve/self.json", {"at": time.time(), "now": "measuring", "goals": [{
     "waiting": [{"id": "e1222-200000-abc", "surface": "h/stages.py", "cluster": "x", "why": "passed", "idea": "i", "tier": "code", "edits": [{"file": "h/stages.py", "find": "a", "replace": "b"}], "stats": {}}]})
 
 # ---- goals and limits
-g = O.goals(O.owner()); ok("the charter stands when the owner said nothing", g["purpose"].startswith("The purpose") and g["list"][0]["target"] == .9 and g["modes"] == {"text": "auto", "code": "ask"} and g["list"][3]["met"])
+g = O.goals(O.owner()); ok("the charter stands when the owner said nothing", g["purpose"].startswith("The purpose") and g["list"][0]["target"] == .9 and g["modes"] == {"facts": "auto", "text": "auto", "code": "ask"} and g["list"][3]["met"])
 O.act({"op": "target", "id": "G1", "to": .5}, PY); O.act({"op": "purpose", "text": "One  framework that\nimproves itself on this Mac"}, PY); O.act({"op": "direction", "text": "CVN 79 first"}, PY); O.act({"op": "mode", "tier": "code", "to": "auto"}, PY)
 g = O.goals(O.owner()); ok("his words win, and a goal is met by his number", g["purpose"] == "One framework that improves itself on this Mac" and g["list"][0]["met"] and g["direction"] == "CVN 79 first" and g["modes"]["code"] == "auto")
 ok("a goal that must stay at zero stays", "fixed" in bad(O.act, {"op": "target", "id": "G2", "to": .5}, PY) and "between" in bad(O.act, {"op": "target", "id": "G3", "to": 31}, PY) and "number" in bad(O.act, {"op": "target", "id": "G1", "to": "x"}, PY) and "no such" in bad(O.act, {"op": "target", "id": "G77", "to": 1}, PY))
@@ -41,6 +41,7 @@ import fcntl
 with open(T / "logs/evolve/engine.lock", "a") as lk: fcntl.flock(lk, fcntl.LOCK_EX); v = O.act({"op": "change", "id": "e1222-200000-abc", "do": "refuse", "why": "too clever"}, PY); ok("during a shift it waits its turn", "after the run" in v["status"] and O.engine()["running"])
 
 # ---- missions: what a person judges, one by one
+os.environ.pop("KH_FACTS", None); O.act({"op": "mode", "tier": "facts", "to": "ask"}, PY); ok("he can take the facts back", O.modes()["facts"] == "ask")
 SEEN = []
 def model(role, m):
     s, u = m[0]["content"], m[1]["content"]; SEEN.append((role, s, u)); a = {"model": role, "seconds": 1}

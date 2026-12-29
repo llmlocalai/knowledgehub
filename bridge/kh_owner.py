@@ -14,7 +14,7 @@ from pathlib import Path
 
 import kh_trace
 
-import kh_key
+import kh_key, kh_review
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 EVOLVE, STATE = AI / "apps/evolve", AI / "logs/evolve"
@@ -90,6 +90,12 @@ def brief_text(b: dict) -> str:
                                             f"Look first in: {b['where']}" if b.get("where") else "", f"This must not happen: {b['never']}" if b.get("never") else ""]))
 
 
+def modes(o=None, ch=None) -> dict:
+    """What may go on without him. Facts: he gave them to code and a second AI on 2026-12-28 (kh_review.py)."""
+    o, ch = o or owner(), ch if ch is not None else _read(EVOLVE / "charter.json", {})
+    return {"facts": os.environ.get("KH_FACTS") or o["modes"].get("facts") or "auto", **{t: o["modes"].get(t) or (ch.get("autonomy") or {}).get(t, "ask") for t in ("text", "code")}}
+
+
 # ---- the engine
 def _locked() -> bool:
     """True while a shift of the self-improvement engine runs."""
@@ -162,7 +168,7 @@ def goals(o: dict) -> dict:
         out.append({"id": g["id"], "quality": g.get("quality", ""), "name": re.sub(r":.*", "", g["name"]), "less": less, "why": g["why"], "value": v, "target": t, "met": met, "say": m.get("say") or "", "raised": (s.get("bars") or {}).get(g["id"], 0),
                     "next": next(({"who": b["who"], "title": b["title"], "say": b["say"], "check": b["check"]} for b in board if b["goal"] == g["id"] and not b["ok"]), None)})
     return {"purpose": o["purpose"] or ch.get("purpose", ""), "direction": o["direction"], "list": out, "qualities": ch.get("qualities") or {}, "never": ch.get("never") or [], "compass": s.get("compass"), "tree": s.get("tree"), "ideas": s.get("ideas") or {},
-            "modes": {t: o["modes"].get(t) or (ch.get("autonomy") or {}).get(t, "ask") for t in ("text", "code")}}
+            "modes": modes(o, ch)}
 
 
 # ---- everything that waits for a person
@@ -207,9 +213,9 @@ def stopped(flows) -> list[dict]:
 
 
 def finished(flows) -> list[dict]:
-    """Finished work nobody has marked yet. The mark is what the lab learns from."""
+    """Finished work that only its owner can mark: he set his own points and one is not met. The rest was checked: facts one by one, an answer against its passages."""
     with flows.cv:
-        fs = sorted((s for s in flows.mem.values() if s["status"] == "done" and not s.get("rating") and s["mission"] in ("answer", "script", "solve")), key=lambda s: -(s.get("finished") or 0))[:8]
+        fs = sorted((s for s in flows.mem.values() if s["status"] == "done" and not s.get("rating") and s["mission"] in ("answer", "script", "solve") and (modes()["facts"] == "ask" or (s["params"].get("brief") or {}).get("right") and not all(p.get("met") for p in s.get("own") or [{}]))), key=lambda s: -(s.get("finished") or 0))[:8]
         return [{"id": s["id"], "mission": s["mission"], "title": s["title"], "ask": s["ask"][:600], "at": s.get("finished"), "answer": str(s["ctx"].get("answer") or s.get("result") or "")[:3500],
                  "sources": [{"id": p["id"], "ref": p["ref"], "text": p["text"][:700]} for p in s["ctx"].get("passages") or [] if p["id"] in (s["ctx"].get("cited") or [])][:6], "right": (s["params"].get("brief") or {}).get("right") or [], "own": s.get("own") or []} for s in fs]
 
@@ -228,7 +234,7 @@ def by_hand() -> list[dict]:
     if a.is_dir() and b.is_dir():
         old = [p.name for p in sorted(a.glob("k*.py")) if not (b / p.name).exists() or (b / p.name).read_bytes() != p.read_bytes()]
         if old:
-            out.append({"id": "bridge", "what": "Install the newer bridge", "why": "The program that links this site to the Mac is older than the one that is ready.", "file": "Install-Bridge.command", "done": "The two copies are the same.", "say": f"{len(old)} files differ"})
+            out.append({"id": "bridge", "what": "Install the newer bridge", "why": "The program that links this site to the Mac is older than the one that is ready.", "file": "git/knowledgehub/bridge/Start-KnowledgeHub-Bridge.command", "done": "The two copies are the same.", "say": f"{len(old)} files differ"})
     if (AI / "Evolve-Every-Night.command").exists() and not engine()["nightly"]:
         out.append({"id": "nightly", "what": "Let it improve every night", "why": "One shift from 10 PM to 3 AM. It steps aside for your missions.", "file": "Evolve-Every-Night.command", "done": "The clock of macOS has the entry.", "say": "not set up"})
     d = _read(AI / "logs/pg-restore-test.status.json", {})
@@ -249,7 +255,7 @@ def desk(flows, py: str = "") -> dict:
     w, r, h = waiting(flows), runs(flows), by_hand()
     f, st = finished(flows), stopped(flows)
     now = len(st) + len(w) + len(r) + len([c for c in e["waiting"] if not c["sent"]])       # where work stands still until a person speaks
-    return {"at": time.time(), "now": now, "waiting": w, "stopped": st, "runs": r, "finished": f, "hands": h, "engine": e, "goals": goals(o), "rules": o["rules"], "key": kh_key.state(), "log": decisions(), "brain": [d for d in decisions(400) if d.get("what") == "brain"][:60]}
+    return {"at": time.time(), "now": now, "waiting": w, "stopped": st, "runs": r, "finished": f, "hands": h, "engine": e, "goals": goals(o), "rules": o["rules"], "review": kh_review.view(), "key": kh_key.state(), "log": decisions(), "brain": [d for d in decisions(400) if d.get("what") == "brain"][:60]}
 
 
 # ---- what the owner says
@@ -278,10 +284,10 @@ def act(b: dict, py: str) -> dict:
         say = f"{'Purpose' if op == 'purpose' else 'What matters most now'}: {text or 'cleared'}"
     elif op == "mode":
         t, to = b.get("tier"), b.get("to")
-        if t not in ("text", "code") or to not in ("auto", "ask"):
+        if t not in ("text", "code", "facts") or to not in ("auto", "ask"):
             raise Bad("say which kind of change, and whether it may go live by itself")
         o["modes"][t] = to
-        say = f"{'Instructions' if t == 'text' else 'Python code'}: {'may go live by itself' if to == 'auto' else 'waits for my yes'}"
+        say = f"{'Facts: ' + ('code and a second AI judge them' if to == 'auto' else 'each waits for my yes') if t == 'facts' else ('Instructions' if t == 'text' else 'Python code') + ': ' + ('may go live by itself' if to == 'auto' else 'waits for my yes')}"
     elif op == "rule.add":
         f = b.get("for") if b.get("for") in FOR else "all"
         if not 10 <= len(text) <= 240:

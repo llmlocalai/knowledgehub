@@ -672,6 +672,8 @@ def patrols():
                 continue
             if time.time() - (kh_ideas.load(LAB / "ideas.json", {}).get("at") or 0) > 21600:      # its own ideas have their own turn, four times a day. Before, problems that were given always came first and nothing new was ever tried
                 TRACED["said"] = (lambda r: r.get("error") or r.get("text", ""))(tables({}, "run", "1500", tool="kh_ideas.py", wait=2700))[:1500]; continue
+            if kh_fact.table(1)["counts"].get("ready"):      # nobody has to say yes: code and a second AI settle them
+                subprocess.run([PY, str(Path(__file__).resolve().parent / "kh_fact.py"), "settle"], cwd=HARNESS, capture_output=True, text=True, timeout=2400, env={**os.environ, "KH_HARNESS": str(HARNESS)})
             x = pick_work()                                  # it knows its problems and chooses. What is left of the time goes to following programs through the files
             if x["do"] == "solve":
                 TRACED["at"] = time.time(); continue

@@ -2,6 +2,7 @@
 """test_follow.py - a made-up Defense Department with hidden answers: contracts of three programs, most of them without a program on record. The tracer has to find them,
 and must not take the traps. Needs the agent-server venv.  python3 test_follow.py"""
 import json, os, random, subprocess, sys, tempfile, time
+import os; os.environ["KH_FACTS"] = "ask"      # a person judges here. What code and a second AI judge alone is in test_review.py
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); T = Path(tempfile.mkdtemp(prefix="khtr-")); W, B, H = T / "w", T / "bank", T / "home"
 os.environ.update(KH_AI_DATA=str(T), KH_BANK=str(B), KH_WAREHOUSE=str(W), KH_EXTRA=str(T / "extra"), KH_TABLES_STATE=str(T / "st.json"), KH_ANCHORS=str(T / "an.json"), KH_SF133=str(T / "none"), KH_FOLLOW=str(H), KH_FOLLOW_READ="60", AGENT_SENTINEL_DIR=str(T / "s"))

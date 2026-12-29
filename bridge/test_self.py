@@ -2,6 +2,7 @@
 """test_self.py - the framework chooses its own work. Real passages of four manuals and reports (self-sample.json), problems that are not weapon cost, and a clock moved by hand.
 The models are stand-ins: one that writes a sound plan, one that promises nonsense. What is tested is the machine around them.  python3 test_self.py"""
 import json, os, re, sys, tempfile, time
+import os; os.environ["KH_FACTS"] = "ask"      # a person judges here. What code and a second AI judge alone is in test_review.py
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); T = Path(tempfile.mkdtemp(prefix="khself-")); os.environ.update(KH_AI_DATA=str(T), AGENT_SENTINEL_DIR=str(T / "s"))
 import kh_atlas, kh_case as C, kh_lab, kh_self as K, kh_risk

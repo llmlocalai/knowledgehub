@@ -2,6 +2,7 @@
 """test_case.py - the case on real pages: the Navy shipbuilding book for FY2027 and two acquisition reports, cut to what is needed (case-sample.json).
 The answers were worked out by hand first.  python3 test_case.py"""
 import json, os, sys, tempfile, time
+import os; os.environ["KH_FACTS"] = "ask"      # a person judges here. What code and a second AI judge alone is in test_review.py
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); T = Path(tempfile.mkdtemp(prefix="khcase-")); os.environ.update(KH_AI_DATA=str(T), AGENT_SENTINEL_DIR=str(T / "s"))
 import kh_case as C, kh_atlas, kh_lab
