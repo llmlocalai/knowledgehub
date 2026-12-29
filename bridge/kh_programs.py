@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 AI = Path(os.environ.get("KH_AI_DATA") or "/Volumes/AI_DATA")
 WORK = Path(os.environ.get("WP_WORK") or AI / "data/programs-work")
 OUT = Path(os.environ.get("WP_OUT") or AI / "data/reference/programs")
-STEPS = ["sar", "deals", "exec", "recon", "key", "build1", "link", "fit", "exam", "apply", "exec2", "con", "con2", "cost", "build2", "extra", "final", "export"]
+STEPS = ["sar", "deals", "exec", "recon", "key", "build1", "link", "fit", "years", "multi", "apply", "exec2", "con", "con2", "cost", "build2", "extra", "final", "export"]
 
 
 def main(first=None):

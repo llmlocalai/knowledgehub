@@ -9,6 +9,6 @@ have={r[0] for r in d.execute("select distinct src from prog").fetchall()}
 for y in sorted(ys,reverse=True):
     if y in have: continue
     if time.time()-t0>140: break
-    d.execute(f"insert into prog select action_date_fiscal_year::int, coalesce(dod_acquisition_program_code,''), any_value(dod_acquisition_program_description), '', coalesce(treasury_accounts_funding_this_award,''), sum(federal_action_obligation::double), count(*), count(distinct award_id_piid), {y} from read_parquet({ys[y]}, union_by_name=true) where awarding_agency_code='097' or funding_agency_name ilike '%defense%' group by 1,2,5")
+    d.execute(f"insert into prog select action_date_fiscal_year::int, coalesce(dod_acquisition_program_code,''), max(dod_acquisition_program_description), '', coalesce(treasury_accounts_funding_this_award,''), sum(federal_action_obligation::double), count(*), count(distinct award_id_piid), {y} from read_parquet({ys[y]}, union_by_name=true) where awarding_agency_code='097' or funding_agency_name ilike '%defense%' group by 1,2,5")
     print(y,len(ys[y]),round(time.time()-t0),flush=True)
 print('left',sorted(set(ys)-{r[0] for r in d.execute("select distinct src from prog").fetchall()}))

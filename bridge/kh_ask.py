@@ -96,7 +96,7 @@ def work(R):
 
 
 def say(R):
-    pc = lambda v: f"{100 * v:.0f}%" if isinstance(v, float) else str(v)
+    pc = lambda v: f"{int(1000 * v + 1e-6) / 10:g}%" if isinstance(v, float) else str(v)      # cut, not rounded: 89.6 is not 90
     for a in R:
         print(f"\n{a['state'].upper()}: {a['id']} (asked {a['asked']})")
         for p in a["parts"]:

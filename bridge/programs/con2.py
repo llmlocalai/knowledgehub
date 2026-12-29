@@ -3,7 +3,7 @@ import duckdb; from seed import seeds
 from collections import defaultdict,Counter
 S=seeds(); C={c:s['name'] for s in S for c in s['codes']}; RX=[(s['name'],re.compile(s['text'],re.I)) for s in S if s['text']]
 d=duckdb.connect(os.path.expandvars('$WP_WORK/w.duckdb'))
-R=d.execute("select fy,piid,parent,code,base,txt,mp,tas,acts,who,office,fund,usd,n from ct").fetchall()
+R=d.execute("select fy,piid,parent,code,base,txt,mp,tas,acts,who,office,fund,usd,n from ct order by all").fetchall()
 V=defaultdict(lambda:defaultdict(float)); how={}; memo={}
 def names(t):
     if t not in memo: memo[t]=tuple(n for n,r in RX if r.search(t))

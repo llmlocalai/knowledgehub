@@ -26,7 +26,7 @@ TOP=defaultdict(list)
 for (n,p,par),x in CN['X'].items(): TOP[n].append((x['usd'],x['usd21'],p,par,x['who'],x['how']))
 END={}                                                       # last year a TAS takes new obligations
 XT=json.load(open(H+'extra.json')); PT=json.load(open(H+'parts.json')); FIT={}
-for e in json.load(open(H+'fit.json')):
+for e in json.load(open(H+'multi.json')):
     for p in e['ours']: FIT[p]=e
 out=[]
 for s in S:
@@ -84,7 +84,7 @@ for s in S:
     conf['cost']='None' if not p0 or not p0['tot'] else 'High' if p0['asof']=='2026-04' and not p0['odd'] else 'Medium' if p0['asof']>='2023' else 'Low'; why['cost']='No SAR or MSAR in the library.' if not p0 else f"{'MSAR' if p0['asof']>='2023' else 'SAR'} of {p0['asof']}."+(' It prints all money as appropriated although years are left, so that field is not used.' if p0['odd'] else '')
     tx=hows.get('text',0)/s21 if s21 else 0
     big=s21/1e6>1.25*max(1,g('ob'))
-    conf['con']='None' if s21<1e6 else 'Low' if big else 'High' if tx<.15 else 'Medium' if tx<.7 else 'Low'; why['con']='No contract names it.' if s21<1e6 else f"{1-tx:.0%} of the dollars carry the program code of the award file, the rest is found by name."+(' More than its own budget lines hold, so sustainment, foreign sales or other programs are in it.' if big else ' A floor: contracts without code or name are missing.')
+    conf['con']='None' if s21<1e6 else 'Low' if big else 'High' if tx<.15 else 'Medium' if tx<.7 else 'Low'; why['con']='No contract names it.' if s21<1e6 else f"{max(0,1-tx):.0%} of the dollars carry the program code of the award file, the rest is found by name."+(' More than its own budget lines hold, so sustainment, foreign sales or other programs are in it.' if big else ' A floor: contracts without code or name are missing.')
     # what runs out
     def left(a28):
         t=0

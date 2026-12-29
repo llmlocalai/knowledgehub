@@ -12,7 +12,7 @@ F-16 Falcon|Air Force|Aircraft||125|\bF-16||
 F/A-18E/F and EA-18G|Navy|Aircraft|^EA_18G|549,378,126|F/A-18|\bF-18|EA-18||F/?A-?18|EA-?18
 Navy next generation fighter (F/A-XX)|Navy|Aircraft|||^Next Generation Fighter||
 B-52 modernization (CERP and RMP)|Air Force|Aircraft|^B_?52||\bB-52||\bB-?52
-B-2 Spirit|Air Force|Aircraft|^B_2|755,376,431|\bB-2\b||\bB-?2\b
+B-2 Spirit|Air Force|Aircraft|^B_2|755,376,431|\bB-2[AB]?\b||\bB-?2\b
 B-1 Lancer|Air Force|Aircraft||168,288|\bB-1\b|\bB-1B||\bB-?1B\b
 KC-46A Pegasus|Air Force|Aircraft|^KC_?46|387|KC-46||KC-?46
 KC-135|Air Force|Aircraft||181|KC-135||KC-?135

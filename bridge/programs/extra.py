@@ -53,23 +53,23 @@ f,_=KT.Tables().files('contracts'); f=[x for x in f if int(re.findall(r'/fy=(\d{
 d.execute(f"create table c as select n,award_id_piid p,parent_award_id_piid q,funding_office_code fo,funding_office_name fn,awarding_office_code ao,awarding_office_name an,recipient_uei u,recipient_name r,product_or_service_code ps,product_or_service_code_description pd,object_classes_funding_this_award oc,treasury_accounts_funding_this_award ta,sum(federal_action_obligation::double) v from read_parquet({f},union_by_name=true) c join a on a.p=c.award_id_piid and a.q=coalesce(c.parent_award_id_piid,'') group by all")
 def top(cols,lim,cut=.02):
     out=defaultdict(list)
-    for r in d.execute(f"select n,{cols},sum(v) v from c where {cols.split(',')[0]} is not null and {cols.split(',')[0]}<>'' group by all having sum(v)>0 order by v desc").fetchall():
+    for r in d.execute(f"select n,{cols},sum(v) v from c where {cols.split(',')[0]} is not null and {cols.split(',')[0]}<>'' group by all having sum(v)>0 order by round(sum(v)) desc,{cols}").fetchall():
         if len(out[r[0]])<lim: out[r[0]].append([*r[1:-1],round(r[-1]/1e6,1)])
     return out
 for nm,cols,lim in(('funding_office','fo,fn',4),('contracting_office','ao,an',4),('vendor','u,r',5),('product','ps,pd',4)):
     for n,z in top(cols,lim).items(): X[n][nm]=z
 OC=defaultdict(Counter); FA=defaultdict(Counter); cov=defaultdict(lambda:[0,0,0,0])
-for n,oc,ta,v in d.execute("select n,oc,ta,sum(v) from c group by 1,2,3").fetchall():
+for n,oc,ta,v in d.execute("select n,oc,ta,sum(v) from c group by 1,2,3 order by 1,2,3").fetchall():
     cov[n][0]+=v; cov[n][1]+=v if oc else 0; cov[n][2]+=v if ta else 0
     for o in (oc or '').split(';'):
         if o.strip(): OC[n][o.strip()]+=v
     for t in {re.sub(r'^(\d{3})-.*?-(\d{4})-\d{3}$',r'\1-\2',x.strip()) for x in (ta or '').split(';') if x.strip()}: FA[n][t]+=v
-for n in cov: X[n]['object_class']=[[k,round(v/1e6,1)] for k,v in OC[n].most_common(5) if v>0]; X[n]['funding_accounts']=[[k,round(v/1e6,1)] for k,v in FA[n].most_common(8) if v>0]; X[n]['award_cover']=[round(q/1e6,1) for q in cov[n]]
+for n in cov: X[n]['object_class']=[[k,round(v/1e6,1)] for k,v in sorted(OC[n].items(),key=lambda q:(-round(q[1]),q[0]))[:5] if v>0]; X[n]['funding_accounts']=[[k,round(v/1e6,1)] for k,v in sorted(FA[n].items(),key=lambda q:(-round(q[1]),q[0]))[:8] if v>0]; X[n]['award_cover']=[round(q/1e6,1) for q in cov[n]]
 # a floor for obligated: awards since FY2021 whose funding accounts are all this program's own accounts and all of FY2021 or later
 acc=defaultdict(set)
 for k,o in own.items(): acc[o[0]].add(k[0])
 fl=defaultdict(float)
-for n,ta,v in d.execute("select n,ta,sum(v) from c where ta is not null and ta<>'' group by 1,2").fetchall():
+for n,ta,v in d.execute("select n,ta,sum(v) from c where ta is not null and ta<>'' group by 1,2 order by 1,2").fetchall():
     T=[re.match(r'^(\d{3})-(\d{4})/\d{4}-(\d{4})-',x.strip()) for x in ta.split(';') if x.strip()]
     if T and all(t and int(t[2])>=2021 and f'{t[1]}-{t[3]}' in acc[n] for t in T): fl[n]+=v
 for n,v in fl.items(): X[n]['floor']=round(v/1e6,1)

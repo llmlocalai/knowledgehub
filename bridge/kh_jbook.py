@@ -114,7 +114,24 @@ def parts(e, pb):
                 p = f"{path} / {n}" if path else n; m = kid(c, "ResourceSummary", "TotalCost"); m = m if m is not None else kid(c, "TotalCost", "TotalCost"); m = m if m is not None else kid(c, "CategorySubtotal", "TotalCost"); m = m if m is not None else kid(c, "ResourceSummary", "TotalObligationAuthority")
                 out.extend((t, p[:200], y, v) for k, y, v, w in cols(m, pb) if k == "year" and v)
             go(c, p)
-    go(e, ""); return list(dict.fromkeys(out))
+    go(e, "")
+    # shipbuilding: outfitting and post delivery by class (P-29, P-30), and what it costs to complete ships of earlier years (P-27)
+    for g in (x for x in e.iter() if tag(x) == "OutfittingAndDeliveryCost"):
+        n = SHIP.get(txt(g, "ShipNomenclature", "ShipType"), txt(g, "ShipNomenclature", "ShipType"))
+        for t, w in (("ShipClassOutfittingTotal", "Outfitting"), ("ShipClassDeliveryTotal", "Post delivery")):
+            out.extend(("Ship", f"{w}: {n}", y, v) for k, y, v, _ in cols(kid(g, t), pb) if k == "year" and v)
+    if h_line(e) == "5300":
+        for g in (x for x in e.iter() if tag(x) == "OtherResourceSummaryEntry"):
+            n = SHIP.get(txt(g, "Name"), txt(g, "Name")); out.extend(("Ship", f"Cost to complete: {n}", y, v) for k, y, v, _ in cols(kid(g, "Cost"), pb) if k == "year" and v)
+    m: dict = {}
+    for t, n, y, v in [x for x in out if x[0] == "Ship"]:
+        m[t, n, y] = m.get((t, n, y), 0) + v                  # a class can stand on several sheets
+    return list(dict.fromkeys(x for x in out if x[0] != "Ship")) + [(*k, round(v, 3)) for k, v in m.items()]
+
+
+h_line = lambda e: txt(e, "LineItemNumber")
+SHIP = {"CO CLASS": "Columbia class submarine", "Columbia Class Submarine": "Columbia class submarine", "VIRGINIA": "Virginia class submarine", "SSN": "Virginia class submarine", "CVN RCOH": "CVN Refueling Overhaul", "CVN-RCOH": "CVN Refueling Overhaul", "CVN": "CVN 78 Ford class", "TAO Fleet Oiler": "T-AO 205 Fleet Oiler",
+        "TAO": "T-AO 205 Fleet Oiler", "T-AO": "T-AO 205 Fleet Oiler", "DDG": "DDG 51", "DDG-51": "DDG 51", "LPD Flight II": "LPD 17 Flight II", "LPD 17 FLT II": "LPD 17 Flight II", "LHA": "LHA 6 America class"}
 
 
 def element(e):

@@ -12,7 +12,8 @@
    "programs/tests.json",
    "programs/sure.json",
    "programs/deals.json",
-   "programs/units.json"
+   "programs/units.json",
+   "programs/book.json"
   ],
   "parts": [
    {
@@ -42,7 +43,7 @@
      },
      {
       "name": "the loop on three years",
-      "used": "select count(*) from parts where how='three years equal'"
+      "used": "select count(*) from parts where proof like '%years equal%'"
      },
      {
       "name": "the split by service and appropriation on each system's page of DoD's book (six numbers a year instead of one)",
@@ -51,6 +52,32 @@
      {
       "name": "learn on several years of DoD's book at once",
       "used": "select count(*) from parts where proof like '%several books%'"
+     }
+    ]
+   },
+   {
+    "what": "DoD's own list: rows of the system pages (research or procurement, by service) that are equal in all three years",
+    "weight": 2,
+    "want": 0.9,
+    "measure": "select 1.0*rows_equal/rows_dod from tests",
+    "missing": "select dod, 'DoD', round(max(dod27)), 'open, three years together', round(max(row_gap)) from programs where dod is not null and row_gap>5 group by dod order by max(row_gap) desc",
+    "words": [
+     "modification",
+     "spares",
+     "procurement"
+    ],
+    "angles": [
+     {
+      "name": "learn on several years of DoD's book at once",
+      "used": "select count(*) from parts where proof like '%several books%'"
+     },
+     {
+      "name": "modification lists by aircraft (P-3A) for the Navy aircraft whose procurement row stays open",
+      "used": "select count(*) from parts where proof like '%P-3A%'"
+     },
+     {
+      "name": "the Columbia class in FY2026: $1,973 million of mandatory money that the P-1 does not print by ship",
+      "used": "select count(*) from parts where proof like '%P.L. 119-21 spend plan%'"
      }
     ]
    },
@@ -165,7 +192,7 @@
     "limit": "Only programs that must send a SAR print it."
    },
    {
-    "what": "does the method hold: figures right in DoD's FY2025 book, which it never saw",
+    "what": "does the method hold: figures right in DoD's FY2025 book, learned from the other books only",
     "weight": 2,
     "want": 0.9,
     "measure": "select exam2025_new from tests",
@@ -173,6 +200,34 @@
      {
       "name": "learn on several years of DoD's book at once",
       "used": "select count(*) from parts where proof like '%several books%'"
+     },
+     {
+      "name": "what each line and project says of the system in its own text, nine budgets",
+      "used": "select count(*) from parts where proof like '%text of the line names%'"
+     },
+     {
+      "name": "modification lists by aircraft (P-3A) for the Navy aircraft whose procurement row stays open",
+      "used": "select count(*) from parts where proof like '%P-3A%'"
+     }
+    ]
+   },
+   {
+    "what": "does the method hold, harder: the same book, learned only from older books, as it would be next February",
+    "weight": 1,
+    "want": 0.9,
+    "measure": "select exam2025_strict from tests",
+    "angles": [
+     {
+      "name": "learn on several years of DoD's book at once",
+      "used": "select count(*) from parts where proof like '%several books%'"
+     },
+     {
+      "name": "what each line and project says of the system in its own text, nine budgets",
+      "used": "select count(*) from parts where proof like '%text of the line names%'"
+     },
+     {
+      "name": "modification lists by aircraft (P-3A) for the Navy aircraft whose procurement row stays open",
+      "used": "select count(*) from parts where proof like '%P-3A%'"
      }
     ]
    },
