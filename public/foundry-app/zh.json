@@ -7254,5 +7254,21 @@
 "Its guesses about the holes": "它对缺口的猜测",
 "A local model proposes filters, code runs them over all contract actions. The dollars and the years both have to fit.": "本地模型提出筛选条件，代码在全部合同记录上运行。金额和年份都必须吻合。",
 "None yet. They need a local model that is free.": "还没有。这需要一个空闲的本地模型。",
-"{0} explained": "已解释 {0}"
+"{0} explained": "已解释 {0}",
+"It hides a number that is proven, works it out from other papers and looks at the truth.": "它把一个已证实的数字藏起来，用其他文件把它推算出来，再对照真实答案。",
+"A way that is right on cases it had never seen is kept as a skill.": "在从未见过的案例上也正确的方法，才作为技能保留。",
+"Only what no test of its own could settle.": "只列出它自己的测试无法解决的问题。",
+"The most dollars stand first.": "金额最大的排在最前。",
+"It starts missions on these by itself.": "它会自己为这些问题启动任务。",
+"An answer is finished when the whole is explained.": "整体都得到解释，答案才算完成。",
+"What is left over is the hole, and the hole is the next question.": "剩下的就是缺口，而缺口就是下一个问题。",
+"A skill that is nearly always right was wrong here.": "一项几乎总是正确的技能在这里错了。",
+"Code tests the plain reasons first.": "代码先检验最简单的原因。",
+"Treasury's edits for the reports it takes in, held against Defense.": "财政部对其接收报告的校验规则，用来检验国防部的数据。",
+"An edit may be overridden, so a broken one is a question and no finding.": "校验可以被豁免，因此未通过只是一个问题，不是结论。",
+"A local model proposes filters, code runs them over all contract actions.": "本地模型提出筛选条件，代码在全部合同记录上运行。",
+"The dollars and the years both have to fit.": "金额和年份都必须吻合。",
+"They need a local model that is free.": "这需要一个空闲的本地模型。",
+"The framework has learned nothing new for three days, or lost a part of what it could do.": "框架三天没有学到新东西，或丢失了部分已有能力。",
+"Contract actions of whole years lie on the disk and are in no table.": "整年的合同记录躺在磁盘上，没有进入任何表。"
 }

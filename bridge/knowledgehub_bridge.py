@@ -690,15 +690,15 @@ MIND = {"said": ""}
 
 
 def school():
-    """The part that learns has its own clock (kh_mind.py). It needs no model for its lessons, so it does not wait for a mission. Only its guesses do. Before, everything that was not a mission waited until no mission ran."""
+    """The part that learns has its own clock (kh_mind.py). It needs no model for its lessons, so it does not wait for a mission. For its guesses the model answers shortly while a mission runs. Before, everything that was not a mission waited until no mission ran."""
     time.sleep(240)
     while True:
         try:
             with FLOWS.cv:
                 busy = any(s["status"] in ("running", "queued") for s in FLOWS.mem.values())
-            M = kh_mind.load(LAB / "mind/mind.json", {}); due = time.time() - (M.get("at") or 0) > 3 * 3600; think = not busy and time.time() - (M.get("guessed") or 0) > 8 * 3600
+            M = kh_mind.load(LAB / "mind/mind.json", {}); due = time.time() - (M.get("at") or 0) > 3 * 3600; think = time.time() - (M.get("guessed") or 0) > 8 * 3600
             if not (AI / "logs/conductor/OFF").exists() and not (RISKS and RISKS.held("tables")) and (due or think):
-                r = tables({}, "round", "1500", *([] if think else ["quiet"]), tool="kh_mind.py", wait=2700); MIND["said"] = str(r.get("error") or r.get("text", ""))[:1500]
+                r = tables({}, "round", "1500", *(["quiet"] if not think else ["light"] if busy else []), tool="kh_mind.py", wait=2700); MIND["said"] = str(r.get("error") or r.get("text", ""))[:1500]
         except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
             MIND["said"] = f"The round failed: {type(e).__name__}: {e}"[:300]
         time.sleep(900)

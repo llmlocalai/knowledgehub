@@ -2,7 +2,7 @@
 """kh_mind.py - the part that learns. It gives itself lessons out of what is held, keeps what it learned as a skill with a measured error, uses the skill where no paper prints the answer,
 and turns what it did not expect into the next question. Run with the agent-server venv.
 
-usage: kh_mind.py round [seconds] [quiet]    one round: gaps, lessons, what broke the pattern, the whole of each program, guesses, forecasts, score. quiet: no model is asked
+usage: kh_mind.py round [seconds] [quiet]    one round: gaps, lessons, what broke the pattern, the whole of each program, guesses, forecasts, score. quiet: no model is asked. light: the model answers without long thinking, because a mission needs it too
        kh_mind.py card CVN 79                the closed account of a program, as text for any agent
        kh_mind.py say                        what it can do now, how well, and what it wants to know next
        {"names": [...]} on stdin             the same for a mission: cards and questions
@@ -393,7 +393,7 @@ You propose filters. Code runs them over 60 million contract actions and tells y
 Answer with JSON only: {"guesses": [{"part": "...", "ships": ["..."], "why": "one sentence", "text": ["WORD"], "company": ["WORD"], "product": ["WORD"]}]}. At most 6 guesses. In "ships" name only those of the list that this filter can be about: new ships and overhauled ones do not share equipment. Leave a list empty when you do not use it. Use short words that such records really hold."""
 
 
-def model(msgs, how="none"):
+def model(msgs, how="medium"):
     try:
         r = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "kh_model.py"), "worker", how], input=json.dumps(msgs), capture_output=True, text=True, timeout=900); t = r.stdout; i = t.find("@@KH@@"); o = json.loads(t[i + 6:]) if i >= 0 else {}
         m = re.search(r"\{.*\}", o.get("text") or "", re.S); return json.loads(m[0]) if m else {}
@@ -470,7 +470,7 @@ def questions(M) -> list[dict]:
     return sorted(Q, key=lambda x: -x["usd"] * k.get(x["kind"], 1))
 
 
-def round_(seconds=1500, quiet=False, ask=model) -> dict:
+def round_(seconds=1500, quiet=False, ask=model, light=False) -> dict:
     t0 = time.time(); M = load(HOME / "mind.json", {}); did = []; left = lambda: seconds - (time.time() - t0)
     L = lying(); n = 0
     for z, m, fy, f in L:                                     # first what is held and lies unread
@@ -491,7 +491,8 @@ def round_(seconds=1500, quiet=False, ask=model) -> dict:
     S = sheets(); H = holders(S); B = learn_builder(S, H); M["builder"] = B; Z = M["second"] = learn_second(S, H); G = M.get("guesses") or []
     C = {n: closed(n, S, H, B, [g for g in G if n in g["ships"]], Z) for n in S if H and H["ships"].get(n, {}).get("by")}; C = {n: c for n, c in C.items() if .1 <= c["share"] <= 1.3}      # more than the ship costs: the contract is for several ships and its text does not part them
     if not quiet and left() > 300 and not (AI / "logs/conductor/OFF").exists():
-        g = guess(S, H, C, G, ask); M["guessed"] = time.time()
+        g = guess(S, H, C, G, (lambda m: ask(m, "none")) if light else ask); M["guessed"] = time.time()
+        if not g: did.append("the model gave no guess that could be tried")
         if g: did.append(f"{len(g)} guesses tried, {sum(x['state'] == 'fits' for x in g)} fit"); G = (G + g)[-80:]; C = {n: closed(n, S, H, B, [x for x in G if n in x["ships"]], Z) for n in C}
     M["guesses"], M["closed"] = G, C; M["questions"] = questions(M)[:60]; due, tr = sum(c["due"] for c in C.values()), sum(min(c["traced"], c["due"]) for c in C.values())
     k = {"at": time.time(), "seconds": round(time.time() - t0), "right": s["right"], "off": s["off"], "rules": len((M.get("rules") or {}).get("rules") or []), "closed": round(tr / due, 4) if due else 0, "cvn79": (C.get("CVN 79") or {}).get("share"), "questions": len(M["questions"]), "settled": sum(bool(x["why"]) for x in (M["surprises"] + (M.get("broken") or []))), "guesses": sum(g["state"] == "fits" for g in G), "did": did}
@@ -539,7 +540,7 @@ def view(lab=LAB) -> dict | None:
 if __name__ == "__main__":
     a = sys.argv[1:]
     try:
-        if a[:1] == ["round"]: o = round_(int(a[1]) if len(a) > 1 and a[1].isdigit() else 1500, "quiet" in a)
+        if a[:1] == ["round"]: o = round_(int(a[1]) if len(a) > 1 and a[1].isdigit() else 1500, "quiet" in a, light="light" in a)
         elif a[:1] == ["say"]: print("\n".join(tell(load(HOME / "mind.json", {})) or ["It has not learned anything yet."])); sys.exit()
         elif a[:1] == ["card"]: o = cards([" ".join(a[1:])]); print("\n\n".join(c["text"] for c in o["cards"]) or "Nothing yet."); sys.exit()
         else: o = cards([str(n)[:80] for n in (json.load(sys.stdin).get("names") or []) if words([n])][:8] or ["?"])

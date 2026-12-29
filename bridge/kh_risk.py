@@ -34,6 +34,8 @@ KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the 
     ("tables", "What was followed can not be true: more than a whole account, or a finished year that shrinks.", "trace.sane", ["trace", "ticket"]),
     ("self", "The framework has not chosen any work for two days.", "self.awake", ["ticket"]),
     ("self", "The framework expects much more of itself than it reaches.", "self.honest", ["ticket"]),
+    ("self", "The framework has learned nothing new for three days, or lost a part of what it could do.", "self.learns", ["ticket"]),
+    ("tables", "Contract actions of whole years lie on the disk and are in no table.", "awards.lying", ["ticket"]),
     ("models", "Model replies are still cut off on the real models.", "models.room", ["ticket"]),
     ("bridge", "The running bridge is not the code in git.", "bridge.same", ["ticket"]),
     ("bridge", "A part of the bridge that another part needs is missing.", "bridge.whole", ["ticket", "owner"]),
@@ -338,6 +340,25 @@ def sane(R, r=None):
     return not c["less"], " ".join(c["less"])[:500] if c["less"] else f"The sums of {c['n']} programs fit into their accounts and years."
 
 
+def learns(R, r=None):
+    """The score that collecting can not raise (kh_mind.py): hidden numbers worked out, and accounts that add up. It may not stand still for three days, and it may not fall."""
+    M = _mind(R); L = [x for x in M.get("log") or [] if x.get("at")]
+    if len(L) < 2: return None, "Fewer than two rounds are on record."
+    now, old = L[-1], [x for x in L[:-1] if R.now() - x["at"] < 14 * DAY]; best = max((x["right"] for x in old), default=0); full = max((x["closed"] for x in old), default=0); d = (R.now() - now["at"]) / DAY
+    fresh = max((x["at"] for a, x in zip(L, L[1:]) if x["right"] > a["right"] + .0005 or x["closed"] > a["closed"] + .001 or x["rules"] > a["rules"] or x["guesses"] > a["guesses"]), default=L[0]["at"]); say = f"Right on {100 * now['right']:.1f} of 100 hidden numbers, best {100 * max(best, now['right']):.1f}. Contracts explain {100 * now['closed']:.1f} percent, best {100 * max(full, now['closed']):.1f}. Last round {d:.1f} days ago."
+    return d < 1 and now["right"] >= best - .02 and now["closed"] >= full - .02 and (R.now() - fresh) / DAY <= 3, say
+
+
+def lying(R, r=None):
+    M = _mind(R); n = (M.get("loaded") or {}).get("lying")
+    return (None, "No round has looked yet.") if n is None else (n == 0, f"{n} files wait to be loaded. The tables hold FY{M['loaded']['years'][0]} to FY{M['loaded']['years'][-1]}." if M["loaded"].get("years") else f"{n} files wait to be loaded.")
+
+
+def _mind(R) -> dict:
+    try: return json.loads((Path(R.ai) / "logs/hub-lab/mind/mind.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError): return {}
+
+
 def awake(R, r=None):
     m = R.me() if R.me else None
     if not m or not m.get("at"):
@@ -451,7 +472,7 @@ def port(n):
     return f
 
 
-CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
+CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
 
 if __name__ == "__main__":
     a = sys.argv[1:]

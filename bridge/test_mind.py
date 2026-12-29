@@ -110,4 +110,10 @@ x.s.pop("measure"); x.s["share"] = 1.0; x.keep(); json.dump({**P, "id": "p1"}, o
 Z = kh_self.Self(W / "lab"); q = [{"key": "hole XYZ 12 Reactor", "text": "XYZ 12: the cost sheet shows a reactor and no contract.", "about": "XYZ 12", "search": "reactor"}]; made = []; sol = lambda i: {"id": i, "name": i, "family": "f", "entities": []}
 y = Z.choose([sol("given")], {}, 0, make=made.append, ledgers={"own questions": q}, holdings=[]); t("a question of its own becomes a problem", len(made) == 1 and made[0]["family"] == "Asked by itself" and made[0]["entities"] == ["XYZ 12"]); t("and gets its turn before the given ones when none had one", y["id"] == made[0]["id"])
 t("the same question is not opened twice", Z.discover([sol("given"), made[0]], {"own questions": q}, []) is None)
+
+# ---- the risk watch
+import kh_risk
+D = 86400; now = time.time(); Rk = type("R", (), {"ai": W, "now": staticmethod(lambda: now)}); lg = lambda d, r, c=.6, n=100: {"at": now - d * D, "right": r, "closed": c, "rules": n, "guesses": 0}
+put = lambda L, l=0: (W / "lab/mind/mind.json").write_text(json.dumps({"log": L, "loaded": {"lying": l, "years": ["2007", "2026"]}})); (W / "logs").mkdir(exist_ok=True); (W / "logs/hub-lab").exists() or os.symlink(W / "lab", W / "logs/hub-lab")
+put([lg(2, .8), lg(1, .85), lg(.1, .85)]); t("a school that goes up is no risk", kh_risk.learns(Rk)[0] is True); put([lg(2, .9), lg(.1, .7)]); t("one that lost what it could do is", kh_risk.learns(Rk)[0] is False); put([lg(9, .8), lg(8, .8), lg(.1, .8)]); t("so is one that stands still", kh_risk.learns(Rk)[0] is False); t("files that wait to be loaded are named", kh_risk.lying(Rk)[0] is True and (put([], 3), kh_risk.lying(Rk)[0])[1] is False)
 print(f"{ok} of {ok + bad} right"); sys.exit(bool(bad))
