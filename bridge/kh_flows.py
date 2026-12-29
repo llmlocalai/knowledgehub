@@ -128,9 +128,8 @@ class Flows:
             new = [self.mem[j] for j in again if self._older(self.mem[j], self.mem[i])]
             if new:                                          # its questions stand in the newest run of the problem
                 s, n = self.mem[i], max(new, key=lambda x: x["started"]); self._take_over(n, s); s.update(status="stopped", finished=time.time()); again = [j for j in again if j != i]; self._save(s); self._save(n)
-        if again:
-            t = threading.Timer(1, lambda: [self._go(fid) for fid in again])      # after everything else is set up
-            t.daemon = True; t.start()
+        t = threading.Timer(1, lambda: self._wake(again))      # after everything else is set up
+        t.daemon = True; t.start()
         t = threading.Timer(5, self._next)                   # a list that waited when the bridge stopped goes on
         t.daemon = True; t.start()
 
@@ -1367,6 +1366,28 @@ class Flows:
     def still_listed(self, s) -> int:
         """How many searches of the brief's own list are still to be made."""
         return 0
+
+    def _wake(self, again) -> None:
+        for s in list(self.mem.values()):
+            try: self._recheck(s)
+            except Exception as e: self._event(s, s.get("at") or "", "note", f"The accepted facts were not read again: {type(e).__name__}: {str(e)[:120]}")      # noqa: BLE001  (one odd record does not hold up the missions)
+        for fid in again: self._go(fid)
+
+    def _recheck(self, s) -> int:
+        """Plain code learned something new: it reads the facts that were accepted before once more. In an open mission they are judged and written again, in a finished one they are taken out."""
+        c = s.get("ctx") or {}; L = [f for f in c.get("ledger") or [] if f.get("ok") and str((f.get("review") or {}).get("by", "")).startswith("code and")]
+        if not L or c.get("rechecked") == kh_review.RULES or not getattr(self, "home", None): return 0
+        page = {p["ref"]: p["text"] for o in list(self.mem.values()) if o is s or s["params"].get("solution") and o["params"].get("solution") == s["params"].get("solution") for p in o["ctx"].get("passages") or []}; names = (c.get("aware") or {}).get("names") or []; bad = []
+        for f in L:
+            t = page.get(f["ref"], ""); g = {**f, "ok": True}; w = t and (kh_review.unit(f, t) or (g["why"] if names and kh_atlas.bound(g, t, names) else ""))
+            if w: bad.append(f); f.update(ok=False, why=w, scope=g.get("scope", f.get("scope", "")), review={"by": "code", "at": time.time()})
+        c["rechecked"] = kh_review.RULES
+        if bad:
+            if c.get("case") and s["params"].get("solution"): K = kh_case.Case(self.home / "case", s["params"]["solution"], names or [s["title"]]); K.drop(bad); K.round([], None, go=False)
+            if s["status"] not in ("done", "stopped", "failed"):
+                for f in bad: f.pop("review")                # the two AIs write it again from its page
+            self._event(s, s.get("at") or "", "note", f"Code has a new rule and read {len(L)} accepted facts again. {len(bad)} do not hold: {bad[0]['why'][:200]}")
+        self._save(s); return len(bad)
 
     def _review(self, s, b, led) -> bool:
         """Code and a second AI from another family judge each new fact (kh_review.py). True when their word is good enough to go on without the owner."""

@@ -60,6 +60,25 @@ def known(ref: str, names=()) -> set[str]:
     return there(re.sub(r"[_\-]+", " ", str(ref).split("::")[0])) | there(" ".join(names))
 
 
+RULES = 2                                                      # goes up when code learns to see a new kind of fault: facts accepted before are read again (kh_flows._recheck)
+UNIT = {"thousand": r"thousands?|k\b|000\b", "million": r"millions?|mil\b|mm?\b", "billion": r"billions?|bn?\b"}
+
+
+def unit(f: dict, page: str) -> str:
+    """"$61,163 million" from a table in thousands: the number stands there and is wrong by a factor of 1,000. Empty when the unit is on the page."""
+    t = f"{f.get('fact', '')} {f.get('value', '')}"; say = lambda u: re.search(rf"(?:\bin (?:\w+ )?|\$ ?|\b(?:TY|BY|CY|FY) ?(?:\d{{4}} ?)?\$? ?|dollars in )(?:{UNIT[u]})", page, re.I)
+    for m in re.finditer(r"(?<![A-Za-z][-‑–])(?<![\d.,A-Za-z])(\d[\d,]*(?:\.\d+)?)(?:[ -](thousand|million|billion)\b|(?<=\d)([KMB])\b)", t):
+        u = {"k": "thousand", "m": "million", "b": "billion"}.get((m[3] or "").lower(), (m[2] or "").lower()); n = m[1].rstrip(",")
+        if m[3] and t[max(0, m.start() - 2):m.start()].strip()[-1:] != "$": continue      # Volume 2B is no amount
+        P = [p for p in re.finditer(r"\d[\d,]*(?:\.\d+)?", page) if val(p[0].rstrip(".,")) == val(n)]
+        if not P or any(re.match(rf"[\s\-|*]{{0,3}}(?:{UNIT[u]})", page[p.end():p.end() + 12], re.I) for p in P) or say(u): continue
+        if re.search(rf"\b{u}s?\b", page, re.I) and not any(say(w) for w in UNIT if w != u): continue      # the page uses the word, and no other unit rules it
+        other = next((w for w in UNIT if w != u and say(w)), "")
+        if other: return f"The page counts in {other}s, so {n} is not {n} {u}."
+        if u != "thousand" and re.fullmatch(r"\d{1,3}(?:,\d{3})+", n): return f"The page does not say that {n} is in {u}s. Whole numbers with a comma are thousands in most budget tables. Leave the unit out, or say that the page does not print it."
+    return ""
+
+
 def code(f: dict, page: str, names=()) -> str:
     """What plain code finds wrong. Empty when it finds nothing."""
     q = norm(f.get("quote", ""))
@@ -67,6 +86,7 @@ def code(f: dict, page: str, names=()) -> str:
     have = there(page) | known(f.get("ref", ""), names); big = re.search(r"\b(?:million|billion|thousand)\b", f.get("fact", "") + str(f.get("value", "")), re.I)
     no = [x for x in dict.fromkeys(raw(f"{f.get('fact', '')} {f.get('value', '')}")) if val(x) not in have and not (big and scaled(val(x), have))]
     if no: return f"The page does not hold the number {', '.join(no[:4])}."
+    if w := unit(f, page): return w
     if re.match(r"\s*(?:this|these|those|such|it|they)\b", f.get("fact", ""), re.I): return "Read alone, it does not say what it is about."
     return ""
 

@@ -31,6 +31,8 @@ PG = "(U) F-35 Engine Subprogram\n(U) Current Estimate Compared with Current Bas
 f = {"fact": "The F-35 all-variant total acquisition cost current estimate is $65,212.6M.", "subject": "total acquisition cost", "quote": "Acquisition Cost\n 66,631.9\n 65,212.6", "ok": True}
 g = {**f, "fact": "The F-35 engine acquisition cost current estimate is $65,212.6M."}; h = {**f}; n = {**f}
 ok("a number of a part given as one of the whole is disputed", A.bound(f, PG, ["F-35"]) and not f["ok"] and "Engine Subprogram" in f["why"] and f["scope"] == "F-35 Engine Subprogram", f)
+EP = "UNCLASSIFIED\nF-35 December 2017 SAR\nF-35 Engine i\nCurrent UCR Baseline\nPAUC 21.611"; e = {"fact": "The program acquisition unit cost of all F-35 variants is $21.611 million.", "quote": "PAUC 21.611", "ok": True}
+ok("a heading that names the part without the word subprogram counts too, also in a bad scan", A.bound(e, EP, ["F-35"]) and "F-35 Engine" in e["why"] and not A.bound({**e, "ok": True, "fact": "The unit cost of the F-35 engine is $21.611 million."}, EP, ["F-35"]) and not A.bound({**e, "ok": True}, "The F-35 is an aircraft\nPAUC 21.611", ["F-35"]))
 ok("said as the part it stands", not A.bound(g, PG, ["F-35"]) and g["ok"] and g["scope"]); ok("a heading below the quote, or of something else, changes nothing", not A.bound(h, f["quote"] + "\n" + PG.splitlines()[0], ["F-35"]) and h["ok"] and not A.bound(n, "0358: Utility and Subsystem\n" + f["quote"], ["F-35"]) and n["ok"])
 src = (HERE / "kh_atlas.py").read_text(); ok("no subject stands in the code", not re.search(r"F-35|CVN|Navy|Treasury", src.split('"""', 2)[2]))
 

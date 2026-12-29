@@ -45,12 +45,15 @@ def letters(long: str, short: str) -> bool:
 PARTPAGE = re.compile(r"^[ \t]*(?:\(U\)[ \t]*)?([^\n]{0,60}\bsub-?(?:program|system)s?\b[^\n]{0,30})$", re.I | re.M)
 
 
+PARTNAME = re.compile(r"^[ \t]*([^\n]{2,40}?[ \t]+(?:engine|aircraft|airframe|propulsion|missile|launcher|radar|sensor|vehicle|payload|interceptor|munition|hull|reactor))\b[^\nA-Za-z]{0,3}[a-z]?[ \t]*$", re.I | re.M)      # "<name> Engine", a heading without the word subprogram. Two or three signs of a bad scan may follow
+
+
 def scope(f: dict, text: str, names) -> str:
     """The part of the subject that a page is about, from the last heading above the quote. A table under "X Engine Subprogram" says nothing about the whole X."""
     if not text:
         return ""
     q = str(f.get("quote") or ""); at = next((i for i in (text.find(x) for x in (q, *q.splitlines()[::-1]) if len(x.strip()) > 3) if i >= 0), 0)
-    hs = [m[1].strip() for m in PARTPAGE.finditer(text) if m.start() <= at and any(low(n) in low(m[1]) for n in names if n)]
+    hs = [m[1].strip() for m in sorted([*PARTPAGE.finditer(text), *(m for m in PARTNAME.finditer(text) if any(re.fullmatch(re.escape(low(n)) + r" ?\w+", low(m[1]).strip()) for n in names if n))], key=lambda m: m.start()) if m.start() <= at and any(low(n) in low(m[1]) for n in names if n)]
     return hs[-1] if hs else ""
 
 

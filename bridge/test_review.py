@@ -66,4 +66,9 @@ ok("the mission ends without a person", s["status"] == "done" and s["gate"] is N
 ok("nothing of it waits on the desk", not O.waiting(A) and not O.finished(A)); ok("the record names what was left out", any("without a review" in x["fact"] for x in R.view()["runs"][0]["out"]) and R.view()["yes"] == 4, R.view())
 ok("the models are free again", A.lease_by == "" and A.lease.acquire(timeout=1)); 
 Z = lab("z", sleepy); R.keep({"n": 30, "yes": 30, "no": 0, "again": 0, "false": 30, "caught": 10, "code": 0}, "old", "x", [], "w"); s = run(Z); ok("when the second AI fails its test, the facts come to the owner again", s["status"] == "waiting" and "too many false copies" in json.dumps(s["events"]), (s["status"], s["why"]))
-Z.signal(s["id"], {"signal": "stop"}); print(f"{N[0]} of {N[1]} pass"); os._exit(N[0] != N[1])
+Z.signal(s["id"], {"signal": "stop"}); PT = "|P-35 Category||FY 2013||\n|||QTY|COST||\n|Major Hardware|||1; 61,163|||\n|FY 13|CVN 79|MAR-20||1|61,163|"
+F = lambda t, v="": {"id": "u", "fact": t, "value": v, "quote": "Major Hardware|||1; 61,163", "ref": "a.pdf::1"}
+ok("a guessed unit is refused: whole number with a comma said as million, no unit on the page", "in millions" in R.unit(F("CVN 79 major hardware cost $61,163 million in FY 2013."), PT))
+ok("a table in thousands makes million wrong, and thousand right", "counts in thousands" in R.unit(F("Major hardware cost $61,163 million."), "(Dollars in Thousands)\n" + PT) and not R.unit(F("Major hardware cost $61,163 thousand."), "(Dollars in Thousands)\n" + PT))
+ok("the unit beside the number, a scaled number, a name and a volume are left alone", not any((R.unit(F("Asked for $93.7 million."), "services ($93.7M)"), R.unit(F("Asked for $61.163 million."), PT), R.unit(F("The F-35B cost is in Volume 2B."), "35 and 2 in millions"), R.unit(F("$3,272.9M was asked."), "Total AP|3272.9|"))))
+print(f"{N[0]} of {N[1]} pass"); os._exit(N[0] != N[1])
