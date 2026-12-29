@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { Activity, BookMarked, Armchair, BookOpen, Boxes, Building2, ClipboardList, Cpu, Database, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Network, Map as MapIcon, Medal, PackageCheck, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
+import { Activity, BookCopy, BookMarked, Armchair, BookOpen, Boxes, Building2, ClipboardList, Cpu, Database, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Network, Map as MapIcon, Medal, PackageCheck, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
 
 export type NavItem = { href: Route; label: string; icon: LucideIcon; hint?: string };
 
@@ -31,12 +31,13 @@ export const MENUS: { label: string; items: NavItem[] }[] = [
   {
     label: "Library",
     items: [
+      { href: "/catalog" as Route, label: "Source book", icon: BookCopy, hint: "Every source: state, value, use" },
       { href: "/brain" as Route, label: "Brain", icon: Network, hint: "Ships, budgets and dollars, linked" },
       { href: "/plan" as Route, label: "Download plan", icon: ClipboardList, hint: "What, why, where, how and who" },
       { href: "/fmr" as Route, label: "FMR master list", icon: BookMarked, hint: "Every paragraph, with its page" },
       { href: "/facts" as Route, label: "Gold facts", icon: Medal, hint: "Checked six ways, approved by you" },
       { href: "/search", label: "Search", icon: Search, hint: "Ask the knowledge base" },
-      { href: "/sources", label: "Sources", icon: Database, hint: "Collect one or all" },
+      { href: "/sources", label: "Collectors", icon: Database, hint: "Collect one or all" },
       { href: "/raw", label: "Raw store", icon: FolderArchive, hint: "Original files, by domain" },
       { href: "/jbooks", label: "J-books", icon: BookOpen, hint: "Budget justification books" },
       { href: "/pipeline", label: "Pipeline", icon: GitBranch, hint: "Nine stages, one button each" },

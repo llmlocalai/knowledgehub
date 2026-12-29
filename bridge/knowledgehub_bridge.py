@@ -35,7 +35,7 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_atlas  # noqa: E402
-import kh_follow_view, kh_graph, kh_ideas, kh_news
+import kh_catalog, kh_follow_view, kh_graph, kh_ideas, kh_news
 import kh_case  # noqa: E402
 import kh_self  # noqa: E402
 import kh_conductor  # noqa: E402
@@ -1067,6 +1067,11 @@ class H(BaseHTTPRequestHandler):
                 if not f.exists():
                     return self._send(404, {"error": "no raw inventory yet: run the raw.audit action"})
                 return self._send(200, json.loads(f.read_text()))
+            if p == "catalog":
+                return self._send(200, kh_catalog.view(lambda: tables({}, "indexed", tool="kh_catalog.py", wait=120).get("paths")))
+            if p == "catalog-docs":
+                g = {k: v[0][:200] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+                return self._send(200, kh_catalog.docs(g.get("q", ""), g.get("kind", ""), g.get("cat", ""), g.get("status", ""), int(g["page"]) if g.get("page", "").isdigit() else 0))
             if p == "sources":
                 return self._send(200, {"sources": sources()})
             if p == "downloads":

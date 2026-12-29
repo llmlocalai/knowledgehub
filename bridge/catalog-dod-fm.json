@@ -1,0 +1,881 @@
+{
+ "cats": [
+  [
+   "01-Regulations",
+   "Rules and standards"
+  ],
+  [
+   "02-DoD-Guidance",
+   "DoD and service guidance"
+  ],
+  [
+   "04-Reference-Data",
+   "Spending and contract data"
+  ],
+  [
+   "06-Financial-Systems",
+   "Finance systems"
+  ],
+  [
+   "07-Financial-Statements-and-Audit-Reports",
+   "Financial statements and audits"
+  ],
+  [
+   "08-CRS-Congressional-Research-Service",
+   "CRS reports"
+  ],
+  [
+   "09-Statute-and-Enactment",
+   "Laws and bills"
+  ],
+  [
+   "10-Congressional-Direction",
+   "Congressional reports"
+  ],
+  [
+   "11-Budget-Execution",
+   "Budget execution"
+  ],
+  [
+   "11-Budget-Justification",
+   "Budget books"
+  ],
+  [
+   "12-Oversight",
+   "Oversight"
+  ],
+  [
+   "13-Executive-Guidance",
+   "White House and OMB"
+  ],
+  [
+   "14-Workforce-and-Roles",
+   "Workforce"
+  ],
+  [
+   "15-Media-and-Trade",
+   "Trade press"
+  ],
+  [
+   "16-Analysis",
+   "Analysis"
+  ],
+  [
+   "own",
+   "Tables made here"
+  ]
+ ],
+ "rules": [
+  {
+   "m": "^01-Regulations/FMR",
+   "v": 3,
+   "why": "The FMR sets the finance rules for all of DoD.",
+   "use": [
+    "Find the rule behind an accounting or funds question, with paragraph and page.",
+    "Test whether a paragraph rests on law, OMB or Treasury."
+   ],
+   "data": "Paragraphs, volume and chapter, cited laws, change dates."
+  },
+  {
+   "m": "^01-Regulations/FASAB",
+   "v": 2,
+   "why": "FASAB sets the federal accounting standards.",
+   "use": [
+    "Decide how to value and depreciate ships and equipment.",
+    "Support an audit position with the standard."
+   ],
+   "data": "SFFAS numbers, definitions, paragraphs."
+  },
+  {
+   "m": "GAO-Standards|Green-Yellow",
+   "v": 2,
+   "why": "These are the audit and internal control standards.",
+   "use": [
+    "Write control tests and corrective action plans."
+   ],
+   "data": "Principles, requirements, audit steps."
+  },
+  {
+   "m": "OMB-Circulars",
+   "v": 3,
+   "why": "A-11, A-123 and A-136 rule budget, control and reporting.",
+   "use": [
+    "Read SF 133 lines and apportionment rules correctly.",
+    "Check the form of financial statements."
+   ],
+   "data": "Line definitions, deadlines, statement formats."
+  },
+  {
+   "m": "Treasury-CARS",
+   "v": 2,
+   "why": "CARS is where Treasury records each payment and collection.",
+   "use": [
+    "Reconcile Fund Balance with Treasury."
+   ],
+   "data": "Account symbols, BETC codes, report columns."
+  },
+  {
+   "m": "Treasury-GTAS",
+   "v": 2,
+   "why": "GTAS checks every trial balance sent to Treasury.",
+   "use": [
+    "Run Treasury's edit checks before submission."
+   ],
+   "data": "Validations, edits, file format."
+  },
+  {
+   "m": "USSGL-Supplement|USSGL-Impl|USSGL-TFM$",
+   "v": 3,
+   "why": "The USSGL is the account list and posting logic of the whole government.",
+   "use": [
+    "Check whether a journal entry posts to the right accounts.",
+    "Tie the budget accounts to the proprietary accounts."
+   ],
+   "data": "Account numbers, transaction codes, crosswalks to statements."
+  },
+  {
+   "m": "Treasury-USSGL-TFM",
+   "v": 2,
+   "why": "The Treasury manual tells agencies how to pay, collect and report.",
+   "use": [
+    "Find the Treasury step behind a payment or a closing task."
+   ],
+   "data": "Chapters, bulletins, account titles."
+  },
+  {
+   "m": "Air-Force-FM",
+   "v": 2,
+   "why": "These are the Air Force budget and accounting rules.",
+   "use": [
+    "Read Air Force fund codes and execution rules."
+   ],
+   "data": "Fund codes, element of expense codes, rules."
+  },
+  {
+   "m": "Army-FM",
+   "v": 2,
+   "why": "Army finance pages, mostly budget books and highlights.",
+   "use": [
+    "Compare Army programs year by year."
+   ],
+   "data": "Budget lines, program amounts."
+  },
+  {
+   "m": "Navy-FM",
+   "v": 3,
+   "why": "The Navy's counterpart of the Army's DFAS manual.",
+   "use": [
+    "Read a Navy line of accounting: activity, command and ship."
+   ],
+   "data": "Subheads, budget offices, unit codes."
+  },
+  {
+   "m": "DoD-Issuances",
+   "v": 2,
+   "why": "DoD instructions that finance work must follow.",
+   "use": [
+    "Find who is responsible and what is required."
+   ],
+   "data": "Roles, requirements, dates."
+  },
+  {
+   "m": "FIAR-Guidance",
+   "v": 3,
+   "why": "FIAR is DoD's own method to get ready for audit.",
+   "use": [
+    "Plan audit evidence and remediation steps."
+   ],
+   "data": "Control objectives, evidence lists, phases."
+  },
+  {
+   "m": "OUSD-Comptroller",
+   "v": 2,
+   "why": "Memos of the Comptroller change practice before the FMR does.",
+   "use": [
+    "See which rule changed and when."
+   ],
+   "data": "Policy, effective dates."
+  },
+  {
+   "m": "SFIS",
+   "v": 3,
+   "why": "SFIS defines the data elements of every DoD line of accounting.",
+   "use": [
+    "Join budget, contract and ledger data by the same elements.",
+    "Check whether a system carries the required attributes."
+   ],
+   "data": "SLOA elements, chart of accounts, posting rules by year."
+  },
+  {
+   "m": "PSC",
+   "v": 1,
+   "why": "The product and service codes say what a contract buys.",
+   "use": [
+    "Group contracts by what they buy."
+   ],
+   "data": "Code, title."
+  },
+  {
+   "m": "SAM-gov",
+   "v": 2,
+   "why": "SAM.gov lists registered vendors and open solicitations.",
+   "use": [
+    "Identify a contractor and its parent.",
+    "See work that is coming before it is awarded."
+   ],
+   "data": "UEI, CAGE code, names, solicitation numbers."
+  },
+  {
+   "m": "Award-Data-Archive",
+   "v": 3,
+   "why": "Every DoD contract and grant action since FY2007.",
+   "use": [
+    "Trace a weapon's money contract by contract.",
+    "Find who was paid, when and from which account."
+   ],
+   "data": "Contract number, amount, dates, vendor, program, account."
+  },
+  {
+   "m": "Budget-Execution-Account-Data",
+   "v": 3,
+   "why": "Files A, B and C show what each account got, obligated and paid.",
+   "use": [
+    "Compare what Congress gave with what was obligated.",
+    "Find activities and object classes that behave oddly."
+   ],
+   "data": "Treasury account, budget activity, object class, obligations, outlays. File C is thin."
+  },
+  {
+   "m": "DoD-Funded-Other",
+   "v": 2,
+   "why": "DoD money that other agencies put on contract.",
+   "use": [
+    "Find spending that DoD's own awards do not show."
+   ],
+   "data": "Funding agency, awarding agency, amount."
+  },
+  {
+   "m": "Subawards",
+   "v": 2,
+   "why": "Subcontracts that prime contractors report.",
+   "use": [
+    "See the suppliers below the prime contractor."
+   ],
+   "data": "Prime contract, subcontractor, amount. Reported by firms, so gaps exist."
+  },
+  {
+   "m": "USAspending",
+   "v": 2,
+   "why": "Code lists and records that explain the USAspending files.",
+   "use": [
+    "Turn codes into names."
+   ],
+   "data": "Accounts, agencies, programs."
+  },
+  {
+   "m": "War-gov",
+   "v": 3,
+   "why": "Contract news comes out on the day of the award.",
+   "use": [
+    "Learn of an award before it reaches USAspending.",
+    "Separate the ceiling from the money obligated."
+   ],
+   "data": "Value, ceiling, obligated amount, year of money, account, place of work."
+  },
+  {
+   "m": "Financial-Systems",
+   "v": 1,
+   "why": "Vendor guides for SAP and Oracle.",
+   "use": [
+    "Understand how GFEBS and Navy ERP store a posting."
+   ],
+   "data": "Tables, fields, process steps."
+  },
+  {
+   "m": "DoD-OIG-Financial",
+   "v": 3,
+   "why": "Audit opinions and weaknesses for each DoD entity, year by year.",
+   "use": [
+    "Track which weakness closes and which returns.",
+    "Set priorities for a clean opinion by 2028."
+   ],
+   "data": "Opinion, material weaknesses, findings, recommendations."
+  },
+  {
+   "m": "^07-",
+   "v": 2,
+   "why": "The yearly financial reports of DoD and its components.",
+   "use": [
+    "Compare balances and notes across years."
+   ],
+   "data": "Statements, notes, asset values."
+  },
+  {
+   "m": "CRS.*Weapon",
+   "v": 3,
+   "why": "CRS explains weapon programs to Congress in plain words.",
+   "use": [
+    "Get history, cost and open questions of a program."
+   ],
+   "data": "Costs by year, quantities, issues for Congress."
+  },
+  {
+   "m": "^08-CRS",
+   "v": 2,
+   "why": "Neutral background on almost every policy topic.",
+   "use": [
+    "Explain a law or a budget term to a reader."
+   ],
+   "data": "Summaries, tables, cited laws."
+  },
+  {
+   "m": "/NDAA-Congressional",
+   "v": 2,
+   "why": "What Congress added above the request.",
+   "use": [
+    "List items that no service asked for."
+   ],
+   "data": "Line, amount added."
+  },
+  {
+   "m": "/Bills",
+   "v": 1,
+   "why": "Earlier versions of the laws.",
+   "use": [
+    "See how a line changed from bill to law."
+   ],
+   "data": "Funding tables by line, House and Senate marks."
+  },
+  {
+   "m": "Enactment/NDAA",
+   "v": 3,
+   "why": "The NDAA authorizes programs line by line.",
+   "use": [
+    "Compare request and authorized amount for each line."
+   ],
+   "data": "Line number, request, authorized amount, cost limits."
+  },
+  {
+   "m": "Appropriations-Acts|Public-Laws|Continuing-Resol",
+   "v": 3,
+   "why": "Only these laws give DoD money to spend.",
+   "use": [
+    "Prove amount, purpose and years of an appropriation."
+   ],
+   "data": "Account, amount, availability, conditions."
+  },
+  {
+   "m": "Statutes-at-Large|US-Code",
+   "v": 2,
+   "why": "The permanent law and its history.",
+   "use": [
+    "Cite the exact authority for a rule."
+   ],
+   "data": "Sections, enactment dates."
+  },
+  {
+   "m": "Appropriations-Committee|Armed-Services-Committee|Committee-and-Conf",
+   "v": 2,
+   "why": "Committee reports explain why Congress changed an amount.",
+   "use": [
+    "Find the reason for a cut or an increase."
+   ],
+   "data": "Line tables, reasons, directed reports."
+  },
+  {
+   "m": "Committee-Prints",
+   "v": 2,
+   "why": "Bill texts and conference results in one volume.",
+   "use": [
+    "Read the authorized amounts of the final agreement."
+   ],
+   "data": "Request, House, Senate, final amount."
+  },
+  {
+   "m": "Explanatory-Statements",
+   "v": 3,
+   "why": "The explanatory statement carries the final amount of each budget line.",
+   "use": [
+    "Compare request and final bill line by line.",
+    "Find the reason for each change."
+   ],
+   "data": "Line, request, final amount, reason. Many tables are pictures and must be read first."
+  },
+  {
+   "m": "Hearings",
+   "v": 1,
+   "why": "Leaders explain programs and risks under oath.",
+   "use": [
+    "Find what an official said about a program."
+   ],
+   "data": "Speaker, statement, date."
+  },
+  {
+   "m": "Selected-Acquisition",
+   "v": 3,
+   "why": "SARs give the official cost of each major weapon.",
+   "use": [
+    "Set the true cost and quantity to test other data against.",
+    "Explain cost growth by cause."
+   ],
+   "data": "Funding by year and account, unit cost, quantity, contracts, breaches."
+  },
+  {
+   "m": "Mandated-Reports",
+   "v": 2,
+   "why": "Reports that Congress ordered from agencies.",
+   "use": [
+    "Find facts that no other source prints."
+   ],
+   "data": "Program status, costs, plans."
+  },
+  {
+   "m": "DD-1414",
+   "v": 3,
+   "why": "The DD 1414 is the agreed starting point for moving money.",
+   "use": [
+    "Check the base before a reprogramming is judged."
+   ],
+   "data": "Line, request, base amount."
+  },
+  {
+   "m": "DD-1416",
+   "v": 3,
+   "why": "The DD 1416 shows each budget line from request to what is left.",
+   "use": [
+    "See what Congress, the statutes and transfers did to a program.",
+    "Find lines that lost or gained large amounts."
+   ],
+   "data": "Request, enacted, statutory change, reprogramming, net, each quarter."
+  },
+  {
+   "m": "Reprogramming",
+   "v": 3,
+   "why": "Each action moves money between programs and says why.",
+   "use": [
+    "Explain why a line does not match its budget."
+   ],
+   "data": "From line, to line, amount, reason, date."
+  },
+  {
+   "m": "^11-Budget-Execution",
+   "v": 2,
+   "why": "Reports on how O&M and other money was used.",
+   "use": [
+    "Compare plan and execution of O&M."
+   ],
+   "data": "Activity, budget, obligations, carryover."
+  },
+  {
+   "m": "Exhibits-M1|Dash-1",
+   "v": 3,
+   "why": "One workbook lists every line of the whole DoD budget.",
+   "use": [
+    "Use as the key that joins all other budget sources."
+   ],
+   "data": "Account, activity, line, title, three years, quantity."
+  },
+  {
+   "m": "Shipbuilding|02_Procurement|30_Procurement",
+   "v": 3,
+   "why": "Procurement books explain what is bought and at what unit cost.",
+   "use": [
+    "Split a ship or aircraft into its cost elements.",
+    "Forecast the cost of the next unit."
+   ],
+   "data": "Cost sheets, quantities, contractors, delivery dates."
+  },
+  {
+   "m": "RDT",
+   "v": 3,
+   "why": "R&D books show the projects behind each program element.",
+   "use": [
+    "Follow a program before it is bought."
+   ],
+   "data": "Program element, project, milestones, contracts."
+  },
+  {
+   "m": "Operation|O_and_M|20_Oper",
+   "v": 2,
+   "why": "O&M books explain the cost of running the force.",
+   "use": [
+    "Find the operating cost of a weapon or a base."
+   ],
+   "data": "Subactivity, price and program growth, personnel."
+  },
+  {
+   "m": "Military-Personnel",
+   "v": 1,
+   "why": "Pay and strength of the force.",
+   "use": [
+    "Estimate crew cost of a weapon."
+   ],
+   "data": "Strength, rates, totals."
+  },
+  {
+   "m": "Construction|Family-Housing|Realignment|BRAC|NATO",
+   "v": 1,
+   "why": "Buildings and bases, project by project.",
+   "use": [
+    "Add piers and hangars to the cost of a weapon."
+   ],
+   "data": "Project number, place, amount."
+  },
+  {
+   "m": "Working-Capital",
+   "v": 2,
+   "why": "Funds that sell goods and services inside DoD.",
+   "use": [
+    "Explain rates, and gains and losses."
+   ],
+   "data": "Rates, cash, orders, results."
+  },
+  {
+   "m": "Health",
+   "v": 1,
+   "why": "The budget of military medicine.",
+   "use": [
+    "Study health cost by activity."
+   ],
+   "data": "Activity, amounts, workload."
+  },
+  {
+   "m": "^11-Budget-Justification",
+   "v": 2,
+   "why": "Overview books and special accounts.",
+   "use": [
+    "Get the big picture before the detail."
+   ],
+   "data": "Totals, themes, tables."
+  },
+  {
+   "m": "CBO",
+   "v": 2,
+   "why": "CBO estimates cost independent of the Navy and DoD.",
+   "use": [
+    "Hold DoD's estimate against a second opinion."
+   ],
+   "data": "Estimates, assumptions, data tables."
+  },
+  {
+   "m": "DOTE",
+   "v": 2,
+   "why": "Independent test results of weapons.",
+   "use": [
+    "Link cost growth to test problems."
+   ],
+   "data": "Findings, status, recommendations."
+  },
+  {
+   "m": "GAO-Appropriations-Law",
+   "v": 3,
+   "why": "The GAO Red Book is the standard work on fiscal law.",
+   "use": [
+    "Settle a purpose, time or amount question."
+   ],
+   "data": "Rules, decisions, case numbers."
+  },
+  {
+   "m": "^12-Oversight",
+   "v": 2,
+   "why": "Auditors name problems, causes and what must change.",
+   "use": [
+    "Track open recommendations.",
+    "Test our own numbers against an auditor's."
+   ],
+   "data": "Findings, dollars at risk, recommendations, status."
+  },
+  {
+   "m": "^13-",
+   "v": 1,
+   "why": "Orders and memos that change priorities.",
+   "use": [
+    "See which new order affects a budget."
+   ],
+   "data": "Requirements, deadlines."
+  },
+  {
+   "m": "^14-",
+   "v": 1,
+   "why": "Job standards and finance certification.",
+   "use": [
+    "Fit an agent's answer to a real role."
+   ],
+   "data": "Roles, duties, skills."
+  },
+  {
+   "m": "^15-",
+   "v": 1,
+   "why": "The press often reports trouble before an official paper does.",
+   "use": [
+    "Get an early warning on a program. Never use it as proof."
+   ],
+   "data": "Headlines, dates, programs."
+  },
+  {
+   "m": "^16-",
+   "v": 1,
+   "why": "Studies on reform of the budget process.",
+   "use": [
+    "Back a reform idea with evidence."
+   ],
+   "data": "Findings, proposals."
+  }
+ ],
+ "same": [
+  "reprogramming-actions",
+  "historical-budget-index-by-fy",
+  "jbooks-archive",
+  "congressional-budget-justification-index",
+  "service-fm-navy-usmc",
+  "opm-pay-plans-and-fws"
+ ],
+ "words": {
+  "02_Army": "Army",
+  "03_Navy-MarineCorps": "Navy and Marine Corps",
+  "04_AirForce-SpaceForce": "Air Force and Space Force",
+  "05_Defense-Wide": "Defense-wide",
+  "01_DoW-OSD-Summary": "Whole department",
+  "01_DoW-Budget-Exhibits-M1-O1-P1-R1-C1-RF1": "Budget workbooks of every line",
+  "40_RDTandE": "R&D",
+  "03_RDT_and_E": "R&D",
+  "RDTE": "R&D",
+  "20_Operation-and-Maintenance": "Operation and maintenance",
+  "Operation-and-Maintenance": "Operation and maintenance",
+  "01_Operation_and_Maintenance": "Operation and maintenance",
+  "10_Military-Personnel": "Military personnel",
+  "Military-Personnel": "Military personnel",
+  "30_Procurement": "Procurement",
+  "02_Procurement": "Procurement",
+  "50_Military-Construction": "Military construction",
+  "07_Military_Construction": "Military construction",
+  "Military-Construction": "Military construction",
+  "55_Family-Housing": "Family housing",
+  "04_Family_Housing": "Family housing",
+  "57_Base-Realignment-and-Closure": "Base closure",
+  "05_BRAC": "Base closure",
+  "60_Working-Capital-and-Revolving-Funds": "Working capital funds",
+  "06_Defense_Working_Capital_Fund": "Working capital funds",
+  "70_Defense-Health-Program": "Military health",
+  "09_Military_Health_System": "Military health",
+  "90_Other-Accounts": "Other accounts",
+  "00_Summary-Overview-Briefings": "Overview and briefings",
+  "_Overview-Books": "Overview and briefings",
+  "06_Special-Funds-and-Transfer-Accounts": "Special funds",
+  "11_NATO_Security_Investment_Program": "NATO investment",
+  "Navy-Shipbuilding-SCN": "Shipbuilding",
+  "_Dash-1-Exhibits": "Budget workbooks of every line",
+  "Treasury-USSGL-TFM": "Treasury manual",
+  "USSGL-Supplement": "USSGL accounts and transactions",
+  "USSGL-Implementation": "USSGL implementation",
+  "TFM-Volume-I": "Volume I",
+  "TFM-Volume-II": "Volume II",
+  "TFM-Volume-III": "Volume III",
+  "TFM-Volume-IV": "Volume IV",
+  "TFM-Bulletins": "Bulletins",
+  "FAST-Book": "Account symbols (FAST Book)",
+  "FMR-DoD-7000.14-R": "FMR",
+  "Volume-07A": "Military pay",
+  "Volume-07B": "Retired pay",
+  "Treasury-CARS": "CARS",
+  "Treasury-GTAS": "GTAS",
+  "OMB-Circulars": "OMB circulars",
+  "FASAB-Standards": "FASAB standards",
+  "GAO-Standards": "GAO standards",
+  "SFIS-DoD-Standard-COA": "SFIS and chart of accounts",
+  "Air-Force-FM-Regulations": "Air Force finance rules",
+  "Army-FM-Regulations": "Army finance papers",
+  "DoD-Issuances": "DoD instructions",
+  "OUSD-Comptroller-Memoranda": "Comptroller memos",
+  "FIAR-Guidance": "FIAR guidance",
+  "War-gov-Contract-Announcements": "Contract announcements",
+  "Award-Data-Archive": "Contract and grant actions",
+  "Budget-Execution-Account-Data": "Files A, B and C",
+  "DoD-Funded-Other-Agency-Awarded": "DoD money awarded by others",
+  "Reference-Master-Data": "Code lists",
+  "Database-Download": "Database guide",
+  "Entity-Extract": "Registered vendors",
+  "Contract-Opportunities": "Open solicitations",
+  "PSC": "Product and service codes",
+  "SAM-gov": "SAM.gov",
+  "DoD-OIG-Financial-Statement-Audits": "Audit reports by the DoD IG",
+  "Systems-and-Controls-Audits": "Systems and controls",
+  "DoD-Wide": "Whole department",
+  "afr": "Agency financial reports",
+  "cfs": "Consolidated statements",
+  "citizensreport": "Citizens reports",
+  "Defense-Wide-WHS-MDA": "Defense-wide",
+  "GAO-Standards-Green-Yellow-Red-Book": "GAO standards",
+  "All-Reports": "CRS reports on every subject",
+  "Weapon-Systems": "CRS on weapon programs",
+  "Defense-Budget": "CRS on the defense budget",
+  "Financial-Management": "Financial management",
+  "Acquisition": "Acquisition",
+  "Appropriations-Acts": "Appropriations acts",
+  "Public-Laws": "Public laws",
+  "Continuing-Resolutions": "Continuing resolutions",
+  "Statutes-at-Large": "Statutes at Large",
+  "US-Code": "U.S. Code",
+  "NDAA": "NDAA",
+  "Omnibus-CR-Supplemental": "Omnibus and supplemental",
+  "Defense-Appropriations": "Defense appropriations",
+  "Explanatory-Statements": "Explanatory statements in the Congressional Record",
+  "Joint-Explanatory-Statements": "Joint explanatory statements",
+  "Selected-Acquisition-Reports": "Selected acquisition reports (SAR)",
+  "Mandated-Reports": "Mandated reports",
+  "Committee-Prints": "Committee prints",
+  "Committee-and-Conference-Reports": "Committee and conference reports",
+  "Omnibus-Supplemental": "Omnibus and supplemental",
+  "Armed-Services-Committee-Reports": "Armed Services Committee reports",
+  "Appropriations-Committee-Reports": "Appropriations Committee reports",
+  "DD-1414-Base-for-Reprogramming": "DD 1414, base for reprogramming",
+  "DD-1416-Quarterly-Reports": "DD 1416, quarterly line reports",
+  "EFD-Program-Details": "Program details",
+  "Call-Memos": "Call memos",
+  "Reprogramming-Actions": "Reprogramming actions",
+  "Internal-Reprogramming": "Internal",
+  "Prior-Approval": "Prior approval",
+  "Letter-Transfers": "Letter transfers",
+  "Policy-Letters": "Policy letters",
+  "Reprogramming-Action": "Other actions",
+  "OM-Execution-Reports": "O&M execution reports",
+  "Balances-Carried-Forward": "Balances carried forward",
+  "NDAA-Congressional-Increases": "Increases by Congress",
+  "General": "General papers",
+  "DoD-IG": "DoD IG reports",
+  "GAO-Reports": "GAO reports",
+  "GAO-DoD-Financial-Management": "GAO on DoD finance",
+  "Undated-Speeches-and-Older-Reports": "Older reports",
+  "Legal-Decisions": "Legal decisions",
+  "GAO-Appropriations-Law": "GAO Red Book",
+  "DOTE-Annual-Reports": "Weapon test reports",
+  "Service-and-Agency-IG": "Service and agency IG reports",
+  "Executive-Orders": "Executive orders",
+  "OMB-Memoranda": "OMB memos",
+  "_Platform-Reference": "Platform guides",
+  "OPM-Classification": "Job classification",
+  "Position-Classification-Standards": "Position standards",
+  "Qualification-Standards": "Qualification standards",
+  "DoD-FM-Certification": "DoD finance certification",
+  "PPBE-Reform": "Budget process reform",
+  "*": "Files without a folder",
+  "*11-Budget-Justification": "All services",
+  "Operation and Maintenanace": "Operation and maintenance",
+  "Military Constuction": "Military construction",
+  "Defense Health Program": "Military health",
+  "Military Health System": "Military health",
+  "NATO Security Investment Program": "NATO investment",
+  "Revolving funds": "Working capital funds",
+  "Overseas Contingency": "Overseas operations",
+  "Index": "Index pages",
+  "FYunknown": "Year unknown",
+  "Defense Emergency Response": "Emergency response fund",
+  "Defense Emergency Response Fund": "Emergency response fund",
+  "Chemical Demilitarization": "Chemical weapons disposal",
+  "Files": "Files",
+  "DAU": "Defense Acquisition University"
+ },
+ "fed": "^04-Reference-Data/(USAspending|War-gov)|^01-Regulations/FMR",
+ "own": [
+  {
+   "name": "Gold facts",
+   "path": "reference/gold.sqlite",
+   "table": "gold",
+   "v": 3,
+   "why": "Numbers of SARs and budget books that prove their own sums.",
+   "use": [
+    "Test every other number against them."
+   ],
+   "data": "Program, account, line, year, amount, page."
+  },
+  {
+   "name": "Money of each budget line after Congress and transfers",
+   "path": "reference/held.sqlite",
+   "table": "cells",
+   "v": 3,
+   "why": "Made from sources the framework found by itself.",
+   "use": [
+    "Compare request, enacted amount and net."
+   ],
+   "data": "Line, year, each step, net."
+  },
+  {
+   "name": "Contract announcements",
+   "path": "reference/news.sqlite",
+   "table": "awards",
+   "v": 3,
+   "why": "The daily contract news as a table.",
+   "use": [
+    "Match new awards to programs and accounts."
+   ],
+   "data": "Company, contract, value, ceiling, obligated."
+  },
+  {
+   "name": "Graph of programs, contracts and money",
+   "path": "reference/graph.sqlite",
+   "table": "links",
+   "v": 2,
+   "why": "Links that tables and papers prove.",
+   "use": [
+    "Walk from a program to its contracts and accounts."
+   ],
+   "data": "Things, links, grade, amount."
+  },
+  {
+   "name": "FMR paragraphs",
+   "path": "reference/fmr.sqlite",
+   "table": "paras",
+   "v": 3,
+   "why": "The master list of FMR paragraphs.",
+   "use": [
+    "Look up a rule by paragraph."
+   ],
+   "data": "Paragraph, text, edition, page."
+  },
+  {
+   "name": "SF 133 lines",
+   "path": "sf133",
+   "table": "",
+   "v": 3,
+   "why": "The budget execution report of every account.",
+   "use": [
+    "Check File A against a second source."
+   ],
+   "data": "Account, year, line, amount."
+  },
+  {
+   "name": "Contract and assistance warehouse",
+   "path": "usaspending/warehouse",
+   "table": "",
+   "v": 3,
+   "why": "All award actions in one fast table.",
+   "use": [
+    "Search millions of actions in seconds."
+   ],
+   "data": "All fields of the award archive."
+  }
+ ],
+ "want": [
+  {
+   "name": "DFAS-IN 37-100 for FY2027",
+   "cat": "02-DoD-Guidance",
+   "v": 3,
+   "why": "The Army's list of fund, program and activity codes. Its site refuses the collector.",
+   "next": "Download it by hand into the Army folder."
+  },
+  {
+   "name": "NAVSO P-1000.2-M",
+   "cat": "02-DoD-Guidance",
+   "v": 3,
+   "why": "The Navy's list of subheads and accounting codes. No public copy was found.",
+   "next": "Ask a Navy finance office."
+  },
+  {
+   "name": "Navy letter of December 2025 on the CVN 79 cost limit",
+   "cat": "10-Congressional-Direction",
+   "v": 3,
+   "why": "It settles the doubt on the $13.529 billion limit.",
+   "next": "Ask the Navy's legislative affairs office."
+  }
+ ]
+}

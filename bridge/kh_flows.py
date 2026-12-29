@@ -213,6 +213,10 @@ class Flows:
         rounds = max(rounds, self.least_rounds(m, params))
         with self.cv:
             line = bool(body.get("line"))                    # part of a list: it takes its turn, so the open-mission limit does not refuse it
+            sol = params.get("solution") if m == "solve" else None   # the same problem twice at one time finds the same facts twice. One that waits for the owner's yes does not count: the next run goes on without it
+            twin = next((x for x in self.mem.values() if sol and line and x["mission"] == m and x["params"].get("solution") == sol and (x["status"] in ("queued", "running", "paused") or x["status"] == "interrupted" and x.get("updated", 0) > time.time() - 3600)), None)   # a restart cut it off: the conductor takes it up again
+            if twin:
+                return {**self.view(twin["id"]), "twin": True}
             if line and sum(1 for s in self.mem.values() if s["status"] == "queued") >= 20:
                 raise Bad("twenty missions wait in line already")
             if not line and self._open() >= 4:
