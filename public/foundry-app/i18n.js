@@ -47,7 +47,7 @@
   let on = false, tell; const done = new Promise(r => { tell = r; });
   async function start() {
     if (on) return; on = true; if (!zh) { tell(); return show(); }
-    try { base = await (await fetch("/foundry-app/zh.json")).json(); } catch {}
+    try { base = await (await fetch("/foundry-app/zh.json", { cache: "no-cache" })).json(); } catch {}
     base = { ...DOOR, ...(base.signin ? {} : base) };
     ready = true; for (const k of [...ask]) if ((own[k] ?? base[k]) !== undefined) ask.delete(k);
     tell(); walk(root); show(); dispatchEvent(new Event("kh:lang"));
