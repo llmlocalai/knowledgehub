@@ -125,4 +125,5 @@ import kh_risk
 D = 86400; now = time.time(); Rk = type("R", (), {"ai": W, "now": staticmethod(lambda: now)}); lg = lambda d, r, c=.6, n=100: {"at": now - d * D, "right": r, "closed": c, "rules": n, "guesses": 0}
 put = lambda L, l=0: (W / "lab/mind/mind.json").write_text(json.dumps({"log": L, "loaded": {"lying": l, "years": ["2007", "2026"]}})); (W / "logs").mkdir(exist_ok=True); (W / "logs/hub-lab").exists() or os.symlink(W / "lab", W / "logs/hub-lab")
 put([lg(2, .8), lg(1, .85), lg(.1, .85)]); t("a school that goes up is no risk", kh_risk.learns(Rk)[0] is True); put([lg(2, .9), lg(.1, .7)]); t("one that lost what it could do is", kh_risk.learns(Rk)[0] is False); put([lg(9, .8), lg(8, .8), lg(.1, .8)]); t("so is one that stands still", kh_risk.learns(Rk)[0] is False); t("files that wait to be loaded are named", kh_risk.lying(Rk)[0] is True and (put([], 3), kh_risk.lying(Rk)[0])[1] is False)
+t("a catch-all number or title is no question", K.catch_all("9999999999") and K.catch_all("12", "Classified Programs") and not K.catch_all("2001", "Carrier Replacement Program"))
 print(f"{ok} of {ok + bad} right"); sys.exit(bool(bad))

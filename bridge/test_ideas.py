@@ -54,4 +54,22 @@ W = [[x0 / 612, y0 / 792, x1 / 612, y1 / 792, w] for x0, y0, x1, y1, w, *_ in py
 sys.modules["kh_ocr"] = types.SimpleNamespace(read_boxes=lambda png: [tuple(w) for w in W]); rel = "_raw/99-Pic/Scans/scan_2021.pdf"; I.look(rel, time.time() + 20); o, z = I.take(B / rel, rel, "s", K, None, True); ok("a page that is a picture is read by the eye and then understood like any other", z["fy"] == 2021 and z["unit"] == 1000 and z["rows"] == 20, z)
 v = I.view(); ok("the page gets it short", v["ideas"][0]["state"] == "kept" and v["cover"] and "tables" in str(v["cover"]), v)
 a = I.ask({"names": ["Gadget Mark E"]}); ok("a mission gets one card for each source, with the day", a["cards"] and "057-3010" in a["cards"][0]["text"], a)
+# mistakes of reading are put right where the facts are kept
+c = I.connect(); T = {}
+def term(t):
+    c.execute("INSERT OR IGNORE INTO terms(t) VALUES (?)", (t,)); return c.execute("SELECT id FROM terms WHERE t = ?", (t,)).fetchone()[0]
+def paper(name, fy, day, rows): p = c.execute("INSERT INTO papers(paper, source, sig, fy, asof, rows, note, at) VALUES (?, 'made', 's', ?, ?, ?, '', 0)", (name, fy, day, len(rows))).lastrowid; c.executemany("INSERT INTO cells VALUES (?,?,?,?,?,?,?,?,?,?)", [(p, term(pl), a, l, term(t), 1, term("Net"), term("sum"), v, term("read")) for pl, a, l, t, v in rows]); c.commit(); return p
+g = sqlite3.connect(I.GOLD); cols = [r[1] for r in g.execute("PRAGMA table_info(gold)")]; base = dict(zip(cols, g.execute("SELECT * FROM gold LIMIT 1").fetchone()))
+new = [(f"{7000 + i}", f"Machine {chr(65 + i)}{chr(65 + i)}{chr(65 + i)}", 3e7 + 1.7e6 * i * i) for i in range(20)]
+for l, t, v in new:
+    for y, k in ((2031, 1), (2030, 1.37)): r = {**base, "account": "099-9999", "line": l, "fy": y, "pb": y, "stage": "request", "program": t, "value": v * k}; r.pop("id", None); g.execute(f"INSERT INTO gold({', '.join(r)}) VALUES ({', '.join('?' * len(r))})", list(r.values()))
+g.commit(); g.close(); one = lambda k=1, pl="All": [(pl, "099-9999", l, t, v * k) for l, t, v in new]
+got = lambda p: dict(I.connect().execute("SELECT line, sum(value) FROM cells WHERE p = ? GROUP BY line", (p,)).fetchall()); want = {l: v for l, _, v in new}; same = lambda a, b: a.keys() == b.keys() and all(abs(a[k] / b[k] - 1) < 1e-6 for k in b)
+two = paper("m/two-sheets.xlsx", 2031, "2031-09-30", one() + one(pl="Part")[:15]); unit = paper("m/unit.xlsx", 2031, "2031-06-30", one(.001)); both = paper("m/two-years.xlsx", 2031, "2031-03-31", one(1.37) + one())
+fine = paper("m/fine.xlsx", 2031, "2030-12-31", one()); parts = paper("m/parts.xlsx", 2031, "2030-11-30", one(.6, "Base") + one(.4, "Added")); ahead = paper("m/ahead.xlsx", 2031, "2030-10-31", one() + [("All", "099-9999", "", new[3][1] + " Advance Procurement (CY)", 5e6)])
+a = paper("m/a.xlsx", 2031, "2031-01-31", one()); b = paper("m/copy/of/a.xlsx", 2031, "2031-01-31", one()); c.close(); r = I.mend()
+ok("rows listed on two sheets are counted once", same(got(two), want), got(two)); ok("a wrong unit is put right", same(got(unit), want), got(unit)); ok("two sheets that share the money of a line stay two", same(got(parts), want), got(parts))
+c = I.connect(); q = c.execute("SELECT id, fy FROM papers WHERE paper LIKE 'm/two-years.xlsx (its part%'").fetchone(); ok("two years on one sheet are taken apart", same(got(both), want) and q and q[1] == 2030 and same(got(q[0]), {l: v * 1.37 for l, v in want.items()}), (got(both), q and tuple(q)))
+ok("what is bought ahead goes to its line", got(ahead)[new[3][0]] == new[3][2] + 5e6 and "" not in got(ahead)); ok("the same paper in two folders counts once", same(got(a), want) and not got(b)); ok("a right paper is not touched", same(got(fine), want) and c.execute("SELECT mended FROM papers WHERE id = ?", (fine,)).fetchone()[0] == "")
+ok("nothing is mended twice", I.mend() == {}, r); c.close()
 print(f"{N - F} of {N} checks pass"); sys.exit(bool(F))

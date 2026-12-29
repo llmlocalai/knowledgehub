@@ -20,7 +20,7 @@ It downloads nothing, deletes nothing, changes no code. Files: data/reference/he
 from __future__ import annotations
 
 import csv, json, os, re, sqlite3, sys, time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from kh_tables import AI, card, usd, words
@@ -374,6 +374,84 @@ def try_source(k: str, paths: list[str], known: Known, way=None, n=10, until=9e9
     return {"tried": len(S), "fit": fit, "rows": rows, "way": best, "blank": blank, "notes": [f"{a} ({b})" for a, b in notes.most_common(3)]}
 
 
+def mend(until=9e9) -> dict:
+    """Four mistakes of reading, put right where the facts are kept, so that every reader gets the same numbers.
+    A workbook that lists the same rows on two sheets was counted twice. A sheet that holds two years of money, one under the other, had them added up. A row of advance procurement had lost its line. A sheet whose unit was read wrong is off by a thousand on nearly every line that gold knows."""
+    c = connect(); n = Counter(); terms = lambda *t: [r[0] for r in c.execute(f"SELECT id FROM terms WHERE t IN ({', '.join('?' * len(t))})", t)]
+    if "mended" not in [r[1] for r in c.execute("PRAGMA table_info(papers)")]: c.execute("ALTER TABLE papers ADD COLUMN mended TEXT")
+    P = c.execute("SELECT id, fy, asof FROM papers WHERE mended IS NULL AND rows > 0").fetchall(); G = defaultdict(set)
+    if P and GOLD.exists():
+        g = sqlite3.connect(f"file:{GOLD}?mode=ro", uri=True)
+        for a, l, y, v in g.execute("SELECT account, line, fy, sum(value) FROM gold GROUP BY account, line, fy, stage, pb, kind HAVING sum(value) <> 0"): G[(a, str(l), y)].add(v)
+        g.close()
+    money = set(terms("sum", "request", "enacted or estimate", "actual")); ahead = {r[0]: flat(re.split(r"(?i)[ -]*\(?advance proc", r[1])[0]) for r in c.execute("SELECT id, t FROM terms WHERE t LIKE '%_dvance _roc%'")}; name = {r[0]: flat(r[1]) for r in c.execute("SELECT id, t FROM terms WHERE id IN (SELECT title FROM cells)")} if P else {}
+    for p, fy, day in P:
+        if time.time() > until: break
+        R = c.execute("SELECT rowid, place, account, line, title, name, means, value FROM cells WHERE p = ?", (p,)).fetchall(); S = defaultdict(lambda: defaultdict(float)); ids = defaultdict(list); say = []
+        for i, pl, a, l, t, nm, m, v in R: S[pl][(a, l, t, nm)] += v; ids[(pl, a, l, t, nm)].append(i)
+        home = {(a, name.get(t)): l for _, _, a, l, t, _, _, _ in R if l and t not in ahead}; lost = [(l, r[0]) for r in R if not r[3] and r[4] in ahead and ahead[r[4]] and (l := home.get((r[2], ahead[r[4]])))]      # what is bought ahead belongs to the line it is bought for
+        if lost: say.append(f"{len(lost)} numbers of advance procurement had no line"); n["ahead"] += len(lost)
+        gone = set(); O = sorted(S, key=lambda q: -len(S[q]))
+        for j, b in enumerate(O[1:], 1):
+            for a in O[:j]:
+                both = S[a].keys() & S[b].keys(); full = [k for k in both if S[a][k] or S[b][k]]
+                if len(full) >= 12 and len(both) >= .6 * len(S[b]) and sum(abs(S[a][k] - S[b][k]) <= 1500 for k in full) >= .8 * len(full):      # the same list on another sheet. Two sheets that share the money of a line print other numbers
+                    for k in both: gone.update(ids[(b, *k)])
+                    break
+        if gone: say.append(f"{len(gone)} numbers stood on two sheets and are counted once"); n["again"] += len(gone); n["sheets"] += 1
+        other = []                                            # two years of money, one under the other on one sheet, were added up
+        for pl in S if day else ():                           # a report of one day. In a budget book the years stand side by side, and the headings tell them apart
+            B = []
+            for r in sorted((r for r in R if r[1] == pl and r[0] not in gone), key=lambda r: r[0]):
+                if not B or B[-1][0] != (r[2], r[3], r[4]) or r[5] in B[-1][3]: B.append(((r[2], r[3], r[4]), [], [], set()))
+                B[-1][1].append(r[0]); B[-1][3].add(r[5])
+                if r[6] in money and r[7]: B[-1][2].append(r[7])
+            if len({b[0] for b in B}) > .8 * len(B) or not fy: continue
+            fits = lambda b, y, f: None if not b[2] or not (T := G.get((b[0][0], b[0][1], y))) else any(abs(v * f / w - 1) <= .02 for v in b[2] for w in T); best = None
+            for f in (1, 1000., .001):
+                now = [fits(b, fy, f) for b in B]
+                for y in (fy - 1, fy + 1):
+                    old = [fits(b, y, f) for b in B]
+                    for first in (True, False):
+                        u, w = (old, now) if first else (now, old); k = q = 0; right = sum(x is True for x in w); of = sum(x is not None for x in w); at = (0, 0, 0)
+                        for i in range(len(B)):
+                            if k >= 6 and right >= 6 and k >= .6 * q and right >= .6 * of and k + right > at[0]: at = (k + right, i, f)
+                            k += u[i] is True; q += u[i] is not None; right -= w[i] is True; of -= w[i] is not None
+                        A, Z_ = {b[0] for b in B[:at[1]]}, {b[0] for b in B[at[1]:]}
+                        if at[0] and len(A & Z_) >= .3 * min(len(A), len(Z_)) and min(len(A), len(Z_)) >= .2 * len(A | Z_) and (best is None or at[0] > best[0]): best = (at[0], y, [j for b in (B[:at[1]] if first else B[at[1]:]) for j in b[1]])
+            if best: other.append(best[1:])
+        far = {i for _, I_ in other for i in I_}
+        L = defaultdict(lambda: defaultdict(float))
+        for i, pl, a, l, t, nm, m, v in R:
+            if i not in gone and m in money and l: L[(a, i in far)][(l, nm)] += v
+        fix = []; year = {i: y for y, I_ in other for i in I_}; there = next(iter(year.values()), fy)
+        for (a, o), M in L.items():
+            hit = {f: set() for f in (1, 1000., .001)}; seen = set()
+            for (l, nm), v in M.items():
+                T = G.get((a, l, there if o else fy))
+                if not v or not T: continue
+                seen.add(l)
+                for f in hit:
+                    if any(abs(v * f / w - 1) <= .05 for w in T): hit[f].add(l)
+            for f in (1000., .001):
+                if len(seen) >= 4 and len(hit[f]) >= .6 * len(seen) and len(hit[1]) <= .1 * len(seen): fix.append((a, f, o)); say.append(f"{a}: the unit was read wrong, times {f:g}"); n["units"] += 1
+        with c:
+            c.executemany("DELETE FROM cells WHERE rowid = ?", [(i,) for i in gone]); c.executemany("UPDATE cells SET line = ? WHERE rowid = ?", lost)
+            for a, f, o in fix: c.executemany("UPDATE cells SET value = value * ? WHERE rowid = ?", [(f, r[0]) for r in R if r[2] == a and r[0] not in gone and (r[0] in far) == o])
+            for y in {y for y, _ in other}:
+                I_ = [i for z, J in other if z == y for i in J]; q = c.execute("INSERT INTO papers(paper, source, sig, fy, asof, rows, fits, note, at, mended) SELECT paper || ?, source, sig, ?, asof, ?, fits, note, at, ? FROM papers WHERE id = ?", (f" (its part for FY{y})", y, len(I_), "the other year of a sheet that holds two", p)).lastrowid
+                c.executemany("UPDATE cells SET p = ? WHERE rowid = ?", [(q, i) for i in I_]); say.append(f"{len(I_)} numbers belong to FY{y} and had been added to FY{fy}"); n["years"] += 1
+            c.execute("UPDATE papers SET mended = ? WHERE id = ?", (". ".join(say), p))
+        n["papers"] += 1
+    twin = defaultdict(list)                                  # the same paper in two folders
+    for r in c.execute("SELECT p.id, p.source, p.fy, p.asof, p.rows, count(*) k, round(sum(c.value)) v, p.paper FROM papers p JOIN cells c ON c.p = p.id GROUP BY p.id ORDER BY length(p.paper), p.paper") if n["papers"] else []: twin[(r["source"], r["fy"], r["asof"], r["rows"], r["k"], r["v"])].append((r["id"], r["paper"]))
+    for T in twin.values():
+        for i, _ in T[1:]:
+            with c: c.execute("DELETE FROM cells WHERE p = ?", (i,)); c.execute("UPDATE papers SET mended = ? WHERE id = ?", (f"The same paper is held twice. Its numbers are kept once, from {T[0][1]}", i))
+            n["twins"] += 1
+    c.close(); return dict(n)
+
+
 def adopt(k: str, paths: list[str], known: Known, way: dict, until: float) -> dict:
     c = connect(); have = {r[0]: r[1] for r in c.execute("SELECT paper, sig FROM papers WHERE source = ?", (k,))}; new = left = 0; T: dict = {}
     for rel in sorted(paths, key=lambda r: (when(r, None) or str(year_in(r)), r), reverse=True):
@@ -385,7 +463,7 @@ def adopt(k: str, paths: list[str], known: Known, way: dict, until: float) -> di
             o, z = [], {"note": f"{type(e).__name__}: {e}"[:160], "rows": 0, "fits": None, "fy": None, "asof": ""}
         with c:
             old = c.execute("SELECT id FROM papers WHERE paper = ?", (rel,)).fetchone()
-            if old: c.execute("DELETE FROM cells WHERE p = ?", (old[0],)); c.execute("DELETE FROM papers WHERE id = ?", (old[0],))
+            for q in [r[0] for r in c.execute("SELECT id FROM papers WHERE substr(paper, 1, ?) = ?", (len(rel) + 13, rel + " (its part fo"))] + ([old[0]] if old else []): c.execute("DELETE FROM cells WHERE p = ?", (q,)); c.execute("DELETE FROM papers WHERE id = ?", (q,))
             n = c.execute("INSERT INTO papers(paper, source, sig, fy, asof, rows, fits, note, at) VALUES (?,?,?,?,?,?,?,?,?)", (rel, k, s, z["fy"], z["asof"], z["rows"], z["fits"], z["note"], time.time())).lastrowid
             o = [x for x in o if x[11] or x[10] in ("request", "sum")]      # a step of nothing is not written down
             for t in {t for x in o for t in (x[2], x[7], x[9], x[10], x[12])} - T.keys():
@@ -509,7 +587,7 @@ def cited(S: dict) -> list[dict]:
 
 # ---- one round
 def run(seconds=1200) -> dict:
-    t0 = time.time(); end = t0 + seconds; Z = load(LAB / "ideas.json", {"ideas": {}, "kinds": {}, "runs": []}); I = Z["ideas"]; S = stock(); known = Known(); did = []
+    t0 = time.time(); end = t0 + seconds; Z = load(LAB / "ideas.json", {"ideas": {}, "kinds": {}, "runs": []}); I = Z["ideas"]; S = stock(); known = Known(); did = []; fixed = Counter(mend(t0 + .4 * seconds))
     def rate(kind):
         k = Z["kinds"].get(kind, {"kept": 0, "tried": 0}); return (k["kept"] + 1) / (k["tried"] + 2)
     def close(i, x, state, got):
@@ -552,11 +630,12 @@ def run(seconds=1200) -> dict:
             for rel in sorted((p for p in ps if p.endswith(".pdf")), key=lambda p: (when(p, None) or str(year_in(p) or ""), (BANK / p).stat().st_size), reverse=True)[:40]:
                 j = "picture " + rel
                 if j not in I: I[j] = {"kind": "picture", "source": x["source"], "paper": rel, "state": "new", "born": t0, "what": f"{rel.rsplit('/', 1)[-1][:90]} has pages without letters. Its tables may be printed as pictures. The Mac can read them itself."}
-    H = gist(S, end); Z["missing"] = cited(S); c = connect(); own = dict(c.execute("SELECT source, sum(rows) FROM papers GROUP BY 1").fetchall()); c.close(); Z["gist"] = {k: v for k, v in H.items() if k != "kinds"}; Z["cover"] = cover(S, H["kinds"], own)
+    fixed.update(mend(end)); Z["mended"] = {k: Z.get("mended", {}).get(k, 0) + v for k, v in {**dict.fromkeys(Z.get("mended", {}), 0), **fixed}.items()}; H = gist(S, end); Z["missing"] = cited(S); c = connect(); own = dict(c.execute("SELECT source, sum(rows) FROM papers GROUP BY 1").fetchall()); c.close(); Z["gist"] = {k: v for k, v in H.items() if k != "kinds"}; Z["cover"] = cover(S, H["kinds"], own)
     use = [s for s in S.values()]; Z["stock"] = {"kinds": len(use), "files": sum(s["files"] for s in use), "used": sum(s["used"] for s in use), "used_files": sum(s["files"] for s in use if s["used"])}
     Z["ideas"] = I; Z["finds"] = finds(known); n = Counter(x["state"] for x in I.values())
     Z["text"] = f"{Z['stock']['files']:,} files of {len(use)} kinds are held, {Z['stock']['used']} kinds are read by something. Own ideas: {n['kept']} kept, {n['dropped']} dropped, {n['new']} not yet tried." + (f" {len(Z['missing'])} books are cited and not held." if Z.get("missing") else "")
     Z["text"] += f" {H['read']:,} of {H['of']:,} PDFs are looked through for every kind of information: {H['mentions']:,} mentions of {H['things']:,} contracts, accounts, lines and programs, each with its page."
+    w = Z["mended"]; Z["text"] += f" It found reading mistakes of its own in the held tables and put them right: {w.get('sheets', 0)} workbooks listed the same rows on two sheets, {w.get('twins', 0)} papers were held twice, {w.get('years', 0)} sheets held two years, {w.get('units', 0)} accounts had the wrong unit, {w.get('ahead', 0):,} numbers of advance procurement had no line." if any(w.get(k) for k in ("sheets", "twins", "years", "units", "ahead")) else ""
     Z["at"] = time.time(); Z["runs"] = Z["runs"][-60:] + [{"at": Z["at"], "seconds": round(time.time() - t0), "kept": n["kept"], "dropped": n["dropped"], "new": n["new"], "used": Z["stock"]["used"], "kinds": len(use), "did": [f"{x['kind']} {x['source']}: {x['state']}" for x in did][:20]}]
     save(LAB / "ideas.json", Z); return {"text": Z["text"], "did": [{k: x.get(k) for k in ("kind", "source", "state", "got", "expect")} for x in did], "finds": Z["finds"][:6], "missing": (Z.get("missing") or [])[:8], "rest": not did and not H["new"]}
 
@@ -654,6 +733,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     try:
         if a[:1] == ["run"]: o = run(int(a[1]) if len(a) > 1 else 1200)
+        elif a[:1] == ["mend"]: o = mend(); Z = load(LAB / "ideas.json", {"ideas": {}, "kinds": {}, "runs": []}); Z["mended"] = {k: Z.get("mended", {}).get(k, 0) + o.get(k, 0) for k in {**Z.get("mended", {}), **o}}; save(LAB / "ideas.json", Z)
         elif a[:1] == ["stock"]: o = {k: {x: v for x, v in s.items() if x != "paths"} for k, s in sorted(stock().items(), key=lambda x: (x[1]["used"], -x[1]["files"]))}
         elif a[:1] == ["card"]: o = ask({"names": [" ".join(a[1:])]}); print("\n\n".join([o["text"], *(c["text"] for c in o["cards"])])); sys.exit()
         else: o = ask(json.load(sys.stdin))

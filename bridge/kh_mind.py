@@ -138,6 +138,11 @@ def ranges(p, by, same, T, tr):
     return out
 
 
+def catch_all(line, title="") -> bool:
+    """A number like 9999999999, or a title that means everything that has no name of its own. Many things share it, and no public paper takes it apart. It is no lesson and no question."""
+    return bool(re.fullmatch(r"(\d)\1{3,}", str(line))) or bool(re.search(r"(?i)^\s*classified|undistributed|^unknown|^various$", title or ""))
+
+
 def tidy(n) -> str:
     return re.sub(" +", " ", re.sub(r"[^a-z ]+", " ", re.sub(r"as of [\d-]+|/ ?\d+|\(.*?\)", "", n.lower()))).strip()[:48]
 
@@ -152,19 +157,29 @@ def lines_world() -> dict:
         for src, y, day, a, l, n, m, v, t in h.execute("SELECT source, fy, asof, account, line, name, means, sum(value), max(title) FROM facts WHERE means IN ('request', 'enacted or estimate', 'sum', 'step') AND line <> '' AND asof GLOB '????-??*' AND length(name) < 70 GROUP BY source, fy, asof, account, line, name, means"):
             H[(a, str(l), y)].setdefault(day, Counter())[(m, tidy(n))] += v; title.setdefault((a, str(l)), t)
         h.close()
-    out, step = [], set()
+    rows = defaultdict(dict)
+    if HELD.exists():
+        h = read(HELD)
+        for y, day, a, l, t, v in h.execute("SELECT fy, asof, account, line, title, sum(value) FROM facts WHERE means = 'sum' AND line <> '' AND asof GLOB '????-??*' GROUP BY fy, asof, account, line, title"): rows[(a, str(l), y)].setdefault(day, {})[t] = v
+        h.close()
+    out, step, parts = [], set(), {}
     for k in set(D) | {k for k in H if k[2] >= fiscal() - 2}:
+        if catch_all(k[1], title.get(k[:2], "")): continue
         d = D.get(k, {}); s = {"the request in the book": d.get("request"), "enacted, next book": d.get("enacted or estimate"), "the money of the year before": D.get((k[0], k[1], k[2] - 1), {}).get("actual")}; by = {}
         for day in sorted(H.get(k, {})): by[min(3, max(0, int(day[:4]) + (int(day[5:7]) >= 10) - k[2]))] = H[k][day]      # the last report of each year after the money was given
         for y, c in by.items():
+            r = rows.get(k) or {}; ds = [d_ for d_ in sorted(r) if min(3, max(0, int(d_[:4]) + (int(d_[5:7]) >= 10) - k[2])) == y]
+            if ds:
+                late = {t_: v_ for d_ in sorted(r) if d_ > ds[-1] for t_, v_ in r[d_].items() if t_ not in r[ds[-1]] and v_}
+                if late: s[f"the net with the rows it leaves out, report at the end of {('the same year', 'the next year', 'the second year', 'the third year')[y]}"] = sum(r[ds[-1]].values()) + sum(late.values()); parts.setdefault(k, {}).update(late)
             for (m, n), v in c.items():
                 w = {"sum": "the net", "request": "the request", "enacted or estimate": "enacted"}.get(m) or n; w = f"{w}, report at the end of {('the same year', 'the next year', 'the second year', 'the third year')[y]}"
                 if m == "step": step.add(w); s[w] = s.get(w, 0) + v
                 else: s[w] = v
         out.append((k, d.get("actual"), s))
-    n = Counter(w for _, t, s in out if t for w, v in s.items() if v is not None); names = [w for w, c in n.items() if c >= 300]
+    n = Counter(w for _, t, s in out if t for w, v in s.items() if v is not None); names = [w for w, c in n.items() if c >= (100 if "leaves out" in w else 300)]
     X = np.array([[np.nan if s.get(w) is None else s[w] for w in names] for _, _, s in out], float); T = np.array([np.nan if t is None else t for _, t, _ in out], float)
-    return {"id": "lines", "what": "What a budget line really got", "keys": [k for k, _, _ in out], "title": title, "X": X, "T": T, "names": names, "steps": [w in step for w in names], "grp": np.array([half(k[0] + k[1]) for k, _, _ in out])}
+    return {"id": "lines", "what": "What a budget line really got", "keys": [k for k, _, _ in out], "title": title, "X": X, "T": T, "names": names, "steps": [w in step for w in names], "parts": parts, "grp": np.array([half(k[0] + k[1]) for k, _, _ in out])}
 
 
 def mend(W, tr) -> list[dict]:
@@ -347,7 +362,7 @@ def learn_authority() -> dict | None:
 # ---------------------------------------------------------------- 3. what broke the pattern
 def surprises(W, most=60) -> list[dict]:
     """A way that is nearly always right was wrong here. Each reason that code can test is tested before a question is asked."""
-    T, p, keys = W["T"], W["p"], W["keys"]; ok = ~np.isnan(T) & ~np.isnan(p) & (np.nan_to_num(W["sure"]) >= .85); d = np.where(ok, T - p, 0); big = np.flatnonzero(ok & (np.abs(d) > np.maximum(2e7, .05 * np.abs(T)))); pos = {k: i for i, k in enumerate(keys)}; out = []
+    T, p, keys = W["T"], W["p"], W["keys"]; ok = ~np.isnan(T) & ~np.isnan(p) & (np.nan_to_num(W["sure"]) >= .85); d = np.where(ok, T - p, 0); big = np.flatnonzero(ok & (np.abs(d) > np.maximum(2e7, .05 * np.abs(T)))); pos = {k: i for i, k in enumerate(keys)}; out = []; h = read(HELD) if HELD.exists() else None
     fam = defaultdict(list)
     for i in np.flatnonzero(ok & (np.abs(d) > 1e6)): fam[(keys[i][0], keys[i][2])].append(i)
     for i in sorted(big, key=lambda i: -abs(d[i])):
@@ -355,12 +370,18 @@ def surprises(W, most=60) -> list[dict]:
         for j in fam[(a, y)]:
             if j != i and near(T[j], p[i]) and near(T[i], p[j]): why = f"the two papers swap this line with {keys[j][1]} ({W['title'].get(keys[j][:2], '')})"; break
             if j != i and near(d[j], -d[i]): why = f"the same amount is missing or too much on line {keys[j][1]} ({W['title'].get(keys[j][:2], '')}): money moved between the two lines"; break
+        for t_, v in (W.get("parts") or {}).get(keys[i], {}).items():
+            if not why and near(abs(v), abs(d[i])): why = f"the report of that year leaves out a row of the same line, which later reports print: {t_}"
         if not why:
             for n, v in zip(W["names"], W["X"][i]):
                 if v == v and v and (near(v, d[i]) or near(-v, d[i])) and abs(v) > 1e6 and not near(v, p[i]): why = f"it is the amount of \"{n}\": one paper counts it and the other does not"; break
+        if not why and h:
+            x = h.execute("SELECT title, line, name, max(asof), value FROM facts WHERE account = ? AND fy = ? AND abs(abs(value) - ?) <= ? AND means <> 'actual' GROUP BY title, line, name ORDER BY line = ?, abs(abs(value) - ?) LIMIT 1", (a, y, abs(d[i]), max(6e4, 6e-4 * abs(d[i])), l, abs(d[i]))).fetchone()
+            if x: why = f"the same amount stands in the same account and year under \"{x[0]}\"" + (f", line {x[1]}" if x[1] and str(x[1]) != l else "") + (f", report of {x[3]}" if x[3] else "") + ": the book counts it here, the report counts it there"
         if not why and T[i] and .9 < abs(p[i] / T[i]) / 1000 < 1.1 or p[i] and .9 < abs(T[i] / p[i]) / 1000 < 1.1: why = "a factor of a thousand: one paper has another unit"
         out.append({"account": a, "line": l, "fy": y, "title": W["title"].get((a, l), ""), "want": float(p[i]), "got": float(T[i]), "size": float(d[i]), "sure": round(float(W["sure"][i]), 3), "way": W["ways"][W["by"][i]], "why": why})
         if len(out) >= most: break
+    if h: h.close()
     return out
 
 

@@ -427,11 +427,14 @@ class Case:
             w.update(run=run, last=time.time())
             if w["find"] in self.s["asked"]: self.s["asked"].remove(w["find"])
         new = [a for a in dict.fromkeys(ask) if a not in self.s["asked"]][:4 if go else 0]; self.s["asked"] = (self.s["asked"] + new)[-200:]
-        gain = round(sum(max(0, rank[a["state"]] - rank[(was.get(a["id"]) or {"state": "open"})["state"]]) for a in A) / (2 * max(1, len(A))), 3); self.s.update(measure=MEASURE, answers=A, at=time.time(), share=round(sum(rank[a["state"]] for a in A) / (2 * len(A)), 3), better=better, moved=moved)
+        st = self.s.get("began") or {}
+        if run and st.get("run") != run: st = self.s["began"] = {"run": run, "states": {i: a["state"] for i, a in was.items()}}      # where this run began. An answer that was won and refused again in the same run is no gain
+        gain = round(sum(max(0, rank[a["state"]] - rank[st.get("states", {}).get(a["id"], "open")]) for a in A) / (2 * max(1, len(A))), 3); self.s.update(measure=MEASURE, answers=A, at=time.time(), share=round(sum(rank[a["state"]] for a in A) / (2 * len(A)), 3), better=better, moved=moved)
         if run and (not self.s["runs"] or self.s["runs"][-1]["run"] != run):
             self.s["runs"] = (self.s["runs"] + [{"run": run, "at": time.time(), "from": self.s["runs"][-1]["to"] if self.s["runs"] else 0, "to": self.s["share"], "gain": gain}])[-40:]
         elif run:
-            self.s["runs"][-1].update(to=self.s["share"], gain=round(self.s["runs"][-1].get("gain", 0) + gain, 3))
+            self.s["runs"][-1].update(to=self.s["share"], gain=gain)
+        if not run and st and self.s["runs"] and self.s["runs"][-1]["run"] == st["run"]: self.s["runs"][-1].update(to=self.s["share"], gain=gain)      # facts that were refused after the run count too
         self.keep()
         return {"share": self.s["share"], "answers": A, "better": better, "moved": moved, "asks": new, "text": f"{sum(a['state'] == 'answered' for a in A)} of {len(A)} questions of the readers are answered, {sum(a['state'] == 'partly' for a in A)} partly." + (f" New: {', '.join(better)}." if better else "")}
 
