@@ -12,9 +12,9 @@ import { PART, PROGRAM, STEP, TASK, type Two, WHEN } from "@/lib/tasks";
 // Every task this Mac runs: by day, by hour, with the last run, the next run and what does not work.
 // Counted on the Mac by bridge/kh_tasks.py, brought by the hourly sync or Sync now. The copy in lib/schedule.json is shown while the Mac is not connected.
 type Group = { id: string; today: number; yesterday: number; week: number; hand: [number, number]; work: [number, number]; kinds: [string, number, number][]; last: number | null; next: number | null; on: boolean; result: string; state?: string; since?: number | null };
-type Timed = { id: string; cal: [number, number, number][]; every?: number | null; last: number | null; ok: boolean | null; say: Two | null; good: number | null; next: number | null; missed: boolean; running: boolean };
+type Timed = { id: string; cal: [number, number, number][]; every?: number | null; last: number | null; ok: boolean | null; say: Two | null; good: number | null; next: number | null; missed: boolean; running: boolean; off?: boolean };
 type View = {
-  at: number; making?: boolean; days: { d: string; n: number; hand: number; calls: number; learner: number }[]; hours: Record<string, Record<string, number[]>>; groups: Group[]; timed: Timed[]; always: { id: string; port: string; up: boolean | null }[];
+  at: number; making?: boolean; days: { d: string; n: number; hand: number; calls: number; learner: number }[]; hours: Record<string, Record<string, number[]>>; groups: Group[]; timed: Timed[]; always: { id: string; port: string; up: boolean | null; off?: boolean }[];
   night: { at?: number; mode?: string; end?: { at: number; ok: boolean } | null; steps: { n: number; name: string; ok: boolean; min: number }[] }; week: number; problems: { id: string; at: number | null; good?: number | null; say: Two }[];
 };
 const sum = (x: number[]) => x.reduce((a, b) => a + b, 0), HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -33,6 +33,7 @@ export default function Schedule() {
   if (!V) return <div className="page"><p>{t(["The count is being read.", "正在读取统计。"])}</p></div>;
   const today = V.days[V.days.length - 1], before = V.days[V.days.length - 2], day = V.days.find(x => x.d === pick) ?? before, H = V.hours[day.d] ?? {}, all = HOURS.map(h => sum(V.groups.map(g => H[g.id]?.[h] ?? 0))), calls = H.calls ?? [];
   const yAll = HOURS.map(h => sum(V.groups.map(g => V.hours[before.d]?.[g.id]?.[h] ?? 0))), peak = Math.max(...yAll), most = Math.max(...V.days.map(x => x.n), 1), isToday = day.d === today.d, nowHour = new Date(V.at * 1000).getHours();
+  const on = V.always.filter(x => !x.off), off = V.always.filter(x => x.off);
   const due = (x: { cal: [number, number, number][]; every?: number | null }) => (x.every ? t([`Every ${x.every / 60} minutes`, `每 ${x.every / 60} 分钟`]) : x.cal.map(([w, h, m]) => { const a = new Date(2026, 0, 1, h, m).toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit" }); return w < 0 ? t([`Daily ${a}`, `每天 ${a}`]) : `${t(WEEKDAY[w % 7])} ${a}`; }).join(", "));
   return (
     <div className="page sched" data-en>
@@ -86,7 +87,7 @@ export default function Schedule() {
         <div className="overflow-x-auto"><table className="tb min-w-[860px]">
           <thead><tr>{([["Program", "程序"], ["When", "什么时候"], ["Last run", "上次运行"], ["Result", "结果"], ["Next run", "下次运行"]] as Two[]).map(h => <th key={h[0]}>{t(h)}</th>)}</tr></thead>
           <tbody>{V.timed.map(x => <tr key={x.id}><td className="min-w-[230px]"><b>{name(x.id)}</b><div>{t(PROGRAM[x.id]?.what ?? ["", ""])}</div></td><td className="min-w-[130px]">{due(x)}</td><td className="whitespace-nowrap">{when(x.last)}</td>
-            <td className="min-w-[260px]">{x.running ? <b className="text-link">{t(["Running now. ", "正在运行。"])}</b> : x.missed ? <b className="text-bad">{t(["Did not run last time. ", "上次没有运行。"])}</b> : x.ok === null ? "" : <b className={x.ok ? "text-ok" : "text-bad"}>{x.ok ? t(["Worked. ", "成功。"]) : t(["Failed. ", "失败。"])}</b>}{x.say ? t(x.say) : ""}</td><td className="whitespace-nowrap">{when(x.next)}</td></tr>)}</tbody>
+            <td className="min-w-[260px]">{x.running ? <b className="text-link">{t(["Running now. ", "正在运行。"])}</b> : x.missed ? <b className="text-bad">{t(["Did not run last time. ", "上次没有运行。"])}</b> : x.ok === null ? "" : <b className={x.ok ? "text-ok" : "text-bad"}>{x.ok ? t(["Worked. ", "成功。"]) : t(["Failed. ", "失败。"])}</b>}{x.say ? t(x.say) : ""}</td><td className="whitespace-nowrap">{x.off ? t(["switched off", "已关闭"]) : when(x.next)}</td></tr>)}</tbody>
         </table></div>
       </Panel>
 
@@ -94,8 +95,8 @@ export default function Schedule() {
         <ol className="sched-night">{V.night.steps.map((s, i) => <li key={`${s.name}-${i}`}><i aria-hidden style={{ background: s.ok ? "var(--ok)" : "var(--bad)" }} /><span>{t(STEP[s.name] ?? [s.name, s.name])}</span><small>{s.ok ? "" : `${t(["error", "出错"])} · `}{s.min >= 1 ? t([`${Math.round(s.min)} min`, `${Math.round(s.min)} 分钟`]) : t(["under 1 min", "不到 1 分钟"])}</small></li>)}</ol>
       </Panel>}
 
-      <Panel label={t(["Always on", "一直运行"])} code={t([`${V.always.filter(x => x.up !== false).length} of ${V.always.length} services run`, `${V.always.length} 个服务中 ${V.always.filter(x => x.up !== false).length} 个在运行`])} flush>
-        <ul className="sched-on">{V.always.map(x => <li key={x.id}><i aria-hidden style={{ background: x.up === false ? "var(--bad)" : x.up ? "var(--ok)" : "var(--ink2)" }} /><b>{name(x.id)}</b><span>{t(PROGRAM[x.id]?.what ?? ["", ""])}{x.up === false ? ` ${t(["It is not running.", "现在没有运行。"])}` : ""}</span></li>)}</ul>
+      <Panel label={t(["Always on", "一直运行"])} code={t([`${on.filter(x => x.up !== false).length} of ${on.length} services run${off.length ? `, ${off.length} more are switched off` : ""}`, `${on.length} 个服务中 ${on.filter(x => x.up !== false).length} 个在运行${off.length ? `，另有 ${off.length} 个已关闭` : ""}`])} flush>
+        <ul className="sched-on">{[...on, ...off].map(x => <li key={x.id} className={x.off ? "off" : ""}><i aria-hidden style={{ background: x.off ? "var(--track)" : x.up === false ? "var(--bad)" : x.up ? "var(--ok)" : "var(--ink2)" }} /><b>{name(x.id)}</b><span>{t(PROGRAM[x.id]?.what ?? ["", ""])}{x.off ? <b> · {t(["switched off", "已关闭"])}</b> : x.up === false ? <b className="text-bad"> · {t(["not running", "没有运行"])}</b> : ""}</span></li>)}</ul>
       </Panel>
     </div>
   );

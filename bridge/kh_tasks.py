@@ -248,6 +248,16 @@ def running() -> dict:
         return {}
 
 
+def often(label: str):
+    """How many times macOS has started a program since it was loaded, and its last exit code. For programs that write nothing when all is well."""
+    try:
+        t = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/{label}"], capture_output=True, text=True, timeout=8).stdout
+        n, c = re.search(r"^\s*runs = (\d+)", t, re.M), re.search(r"^\s*last exit code = (\d+)", t, re.M)
+        return (int(n[1]), int(c[1]) if c else None) if n else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def results(ai: Path, S: dict) -> dict:
     """label -> (time of the last run, did it work, what it says in English and Chinese, last time it worked)"""
     out, L = {}, ai / "logs"
@@ -276,12 +286,19 @@ def results(ai: Path, S: dict) -> dict:
             return d["at"], True, ["The site datamatter has the newest numbers.", "datamatter 网站已是最新数字。"], d["good"]
         part, _, err = why.partition(" — "); n = d["bad"]; mem = "out of memory" in err
         return d["at"], False, [f"It failed at the step {part}: {err}. {n} runs in a row did not finish.", f"在“{part}”这一步失败：{'内存不足' if mem else '数据库连接断开' if 'terminated' in err else err}。已连续 {n} 次没有完成。"], d["good"]
+    def engine():
+        c = sqlite3.connect(f"file:{L / 'evolve/evolve.db'}?mode=ro", uri=True, timeout=3)
+        try:
+            t = c.execute("SELECT max(at) FROM journal WHERE what = 'wake'").fetchone()[0]
+        finally:
+            c.close()
+        return float(t), None, ["The engine began its last shift then. After a restart of the bridge it goes on by itself.", "引擎最近一次开始工作的时间。桥重启后它会自己继续。"], None
     def cycle(mode):
         def f():
             c = S["cycle"][mode]
             return c["end"] or c["start"], None if c["end"] is None else c["rc"] == 0, ["See the night shift below.", "见下面的夜班。"] if mode == "daily" else ["All sources were asked.", "已向所有来源询问。"], None
         return f
-    put("com.llmpowerhouse.pgbackup", backup); put("com.llmpowerhouse.embed-backfill", embed); put("com.dodfm.usaspending-sync", usa); put("com.dodfm.usaspending-refresh", account); put("com.datamatter.refresh", dm)
+    put("com.llmpowerhouse.pgbackup", backup); put("com.llmpowerhouse.embed-backfill", embed); put("com.dodfm.usaspending-sync", usa); put("com.dodfm.usaspending-refresh", account); put("com.datamatter.refresh", dm); put("com.llmpowerhouse.evolve", engine)
     put("com.llmpowerhouse.collect-daily", cycle("daily")); put("com.llmpowerhouse.collect-weekly", cycle("full"))
     put("com.llmpowerhouse.logrotate", lambda: (mt(L / "logrotate.log"), "Done." in kh_trace._tail(L / "logrotate.log", 400), ["Logs over 20 MB are packed.", "超过 20 MB 的日志已打包。"], None))
     return out
@@ -373,14 +390,17 @@ def view(ai, lab, agents, flows, tasks=(), wait=True) -> dict:
         l = str(p.get("Label")); pid, code = live.get(l, (None, None))
         if cal(p) or p.get("StartInterval"):
             a = R.get(l) or (None, None, None, None); lg = Path(str(p.get("StandardOutPath") or "/nowhere"))
-            if a[0] is None and lg.is_file():                  # no record of its own: when it wrote its log last
+            if p.get("StartInterval"):
+                n = often(l) if l in live else None
+                a = (None, None if not n or n[1] is None else n[1] == 0, n and [f"It ran {n[0]:,} times since macOS loaded it. It writes a line only when it acts.", f"macOS 载入后已运行 {n[0]:,} 次。只有动手处理时才写日志。"], None)
+            elif a[0] is None and lg.is_file():                # no record of its own: when it wrote its log last
                 a = (lg.stat().st_mtime, None, None, None)
             due = fires(p, now - 7200, back=True) if cal(p) else None
             timed.append({"id": l, "cal": [[c.get("Weekday", -1), c.get("Hour", 0), c.get("Minute", 0)] for c in cal(p)], "every": p.get("StartInterval"), "last": a[0], "ok": a[1], "say": a[2], "good": a[3], "next": fires(p, now) if cal(p) else None,
-                          "missed": bool(due and a[0] and l in R and a[0] < due - 600), "running": bool(pid), "loaded": l in live if live else None})
+                          "missed": bool(due and a[0] and l in R and l != "com.llmpowerhouse.evolve" and a[0] < due - 600), "running": bool(pid), "off": bool(live) and l not in live})
         elif p.get("KeepAlive"):
             arg = [str(x) for x in p.get("ProgramArguments") or []]; port = next((arg[i + 1] for i, a in enumerate(arg[:-1]) if a == "--port"), "")
-            always.append({"id": l, "port": port, "up": bool(pid) if live else None})
+            always.append({"id": l, "port": port, "up": bool(pid) if live else None, "off": bool(live) and l not in live})      # not loaded: somebody switched it off. Loaded without a process: a fault
     calls = lambda d: S["calls"].get(d) or [0] * 24
     return {"at": now, "days": [{"d": d, "n": hist(d), "hand": sum(x["hand"] for x in (S["day"].get(d) or {}).values()), "calls": sum(calls(d)), "learner": round(eff.get(d, 0))} for d in D],
             "hours": {d: {**{g: G(d, g)["h"] for g in GROUPS if any(G(d, g)["h"])}, "calls": calls(d)} for d in D}, "groups": out, "timed": sorted(timed, key=lambda x: (x["next"] or 9e12)), "always": always,
@@ -407,7 +427,7 @@ def problems(W, eff, D, timed, always, nt) -> list[dict]:
             out.append({"id": x["id"], "at": x["last"], "good": x["good"], "say": x["say"]})
         elif x["missed"]:
             out.append({"id": x["id"], "at": x["last"], "say": ["It did not run at its last time.", "上一次到点时没有运行。"]})
-    out += [{"id": x["id"], "at": None, "say": ["It should always be on and is not running.", "它应该一直运行，但现在没有运行。"]} for x in always if x["up"] is False]
+    out += [{"id": x["id"], "at": None, "say": ["It should always be on and is not running.", "它应该一直运行，但现在没有运行。"]} for x in always if x["up"] is False and not x["off"]]
     bad = [s["name"] for s in nt.get("steps") or [] if not s["ok"]]
     if bad:
         out.append({"id": "night", "at": nt.get("at"), "say": [f"Steps of the last night with an error: {', '.join(bad)}.", f"昨夜出错的步骤：{'、'.join(bad)}。"]})

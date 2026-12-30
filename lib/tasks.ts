@@ -6,7 +6,7 @@ export const TASK: Record<string, { name: Two; what: Two; end: Two }> = {
   mind: { name: ["Lessons from the money files", "从资金数据中学习"], what: ["Learns rules and tests them on cases it has not seen", "自己学规则，再用没见过的数据检验"], end: ["no end date", "没有结束日期"] },
   ideas: { name: ["Own ideas", "自己的想法"], what: ["Looks for new joins and new kinds of paper", "寻找新的数据关联和新的文件种类"], end: ["no end date", "没有结束日期"] },
   follow: { name: ["Following the money", "跟踪资金"], what: ["Follows one program through budget books, accounts and contracts", "沿预算书、账户和合同跟踪一个项目"], end: ["when every program is followed", "每个项目都跟踪完时"] },
-  missions: { name: ["Missions it chooses", "自己选的任务"], what: ["Works on the problem that brings the most, four a day at most", "做收益最大的问题，每天最多四个"], end: ["when no problem is left", "没有问题时"] },
+  missions: { name: ["Missions it chooses", "自己选的任务"], what: ["Works on the problem that brings the most", "做收益最大的问题"], end: ["when no problem is left", "没有问题时"] },
   scout: { name: ["Search for new sources", "寻找新来源"], what: ["Asks Data.gov, the Federal Register and official pages for data that is missing", "向 Data.gov、联邦公报和官方网页寻找缺少的数据"], end: ["no end date", "没有结束日期"] },
   news: { name: ["Contract announcements", "合同公告"], what: ["Reads the daily announcements into tables", "把每天的公告读成数据表"], end: ["no end date", "没有结束日期"] },
   engine: { name: ["Changes to its own code", "修改自己的代码"], what: ["Proposes a change and puts it through seven gates (page Evolution)", "提出改动，再过七道关（见“自我进化”页）"], end: ["no end date", "没有结束日期"] },
@@ -21,7 +21,7 @@ export const TASK: Record<string, { name: Two; what: Two; end: Two }> = {
 
 export const WHEN: Record<string, Two> = {
   learner: ["All day, whenever the models are free", "全天，只要模型空闲"], engine: ["10 PM to about 2 PM, not during the night shift", "晚上 10 点到下午 2 点左右，夜班时停下"], night: ["3:15 AM to about 4:20 AM, Mondays again at 5:10 AM", "凌晨 3:15 到 4:20 左右，周一 5:10 再来一次"], wiki: ["11 PM to 7 AM, when files changed", "晚上 11 点到早上 7 点，文件有变化时"],
-  missions: ["Up to 4 a day by itself, or when you ask", "自己每天最多 4 次，或者你提出时"], mind: ["Every 3 hours", "每 3 小时"], ideas: ["Every 6 hours, when nothing else runs", "每 6 小时，没有别的工作时"], follow: ["Every 2 hours, when nothing else runs", "每 2 小时，没有别的工作时"], loops: ["3 to 100 a day, you set it on the page Loops", "每天 3 到 100 次，在“改进循环”页设置"],
+  missions: ["Chooses about 4 a day, starts again what was cut off, or when you ask", "每天自己选约 4 个，中断的会重新开始，或者你提出时"], mind: ["Every 3 hours", "每 3 小时"], ideas: ["Every 6 hours, when nothing else runs", "每 6 小时，没有别的工作时"], follow: ["Every 2 hours, when nothing else runs", "每 2 小时，没有别的工作时"], loops: ["3 to 100 a day, you set it on the page Loops", "每天 3 到 100 次，在“改进循环”页设置"],
   watch: ["Looks every minute, acts when something is wrong", "每分钟看一次，出错时处理"], site: ["When you press a button, or after a sync", "你按按钮时，或同步之后"], timed: ["At the times below", "按下面的时间"], asks: ["Once a night", "每晚一次"], news: ["Once a day, on workdays also in the evening", "每天一次，工作日傍晚再看"], scout: ["Once a day", "每天一次"],
 };
 // What a group is made of

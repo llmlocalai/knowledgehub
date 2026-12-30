@@ -61,6 +61,13 @@ b = t["com.llmpowerhouse.pgbackup"]; ok("the backup: result and next start", b["
 w = t["com.llmpowerhouse.logrotate"]; ok("a weekly program", time.localtime(w["next"]).tm_wday == 6 and time.localtime(w["next"]).tm_hour == 5, w); ok("a program that runs every two minutes", t["com.llmpowerhouse.watchdog"]["every"] == 120)
 ok("two dashes in a comment do not hide a program", [x["id"] for x in v["always"]] == ["com.llmpowerhouse.scheduler"] and any(c["label"].endswith("scheduler") for c in kh_trace.clock(AG)), v["always"])
 ok("last run and next run are those of the page Loops", G["loops"]["last"] == at(1, 20) and G["loops"]["next"] == tasks[1]["next"] and G["scout"]["result"] == "found 2")
+# what runs, what fell over, and what somebody switched off
+P("com.llmpowerhouse.ollama", "<key>KeepAlive</key><true/>"); P("com.llmpowerhouse.stt", "<key>KeepAlive</key><true/>"); was = K.running, K.often
+K.running = lambda: {"com.llmpowerhouse.scheduler": (77, 0), "com.llmpowerhouse.ollama": (None, 1), "com.llmpowerhouse.watchdog": (None, 0)}; K.often = lambda l: (1234, 0)
+v2 = K.view(AI, LAB, AG, flows, tasks); a = {x["id"].split(".")[-1]: (x["up"], x["off"]) for x in v2["always"]}; bad = [p["id"] for p in v2["problems"]]
+ok("a service that fell over is a fault, one that was switched off is not", a == {"scheduler": (True, False), "ollama": (False, False), "stt": (False, True)} and "com.llmpowerhouse.ollama" in bad and "com.llmpowerhouse.stt" not in bad, (a, bad))
+w = next(x for x in v2["timed"] if x["id"].endswith("watchdog")); ok("a program that writes nothing tells how often it ran", w["ok"] and "1,234 times" in w["say"][0] and w["last"] is None, w)
+K.running, K.often = was
 # a second look counts only what is new
 v2 = K.view(AI, LAB, AG, flows, tasks); ok("a second look changes nothing", [d["n"] for d in v2["days"]] == [d["n"] for d in v["days"]] and v2["hours"] == v["hours"], v2["days"][-3:])
 add("scheduler.log", f"[scheduler {S(0, 0, 1)}]   corpus: ok=True, atoms=7, ms=1000\n[scheduler {S(0, 0, 2)}]   corp"); v = K.view(AI, LAB, AG, flows, tasks); ok("a new line is counted, a half line waits", {g["id"]: g for g in v["groups"]}["learner"]["today"] == 1)
