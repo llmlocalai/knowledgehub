@@ -38,7 +38,7 @@ function TreeCell(p: Cell & { onPick: (n: string) => void; colorFor: (d: string)
 export default function Raw() {
   const { start, mode } = useJobs();
   const live = useBridge<{ raw: Inv[]; live: Inv[]; at: string }>("inventory");
-  const RAW = live.data?.raw ?? SNAP;
+  const every = live.data?.raw ?? SNAP, RAW = every.filter(r => !r.path.startsWith("_")); // folders with a _ hold what was taken out of use
   const total = sum(RAW);
   const promote = STAGES.find(s => s.id === "promote")!;
   const domains = rawByDomain(RAW);
@@ -58,7 +58,7 @@ export default function Raw() {
         section="Library / Raw store"
         title="Original files,"
         accent="never edited"
-        description={<>Files as published, with their source and date. Nothing here is searchable until you promote its folder into the live library. {live.data ? `Counted at ${live.data.at.slice(11, 16)}.` : `Counted ${SNAPSHOT_AT.slice(0, 10)}.`}</>}
+        description={<>Files as published, with their source and date. Nothing here is searchable until you promote its folder into the live library. Every file counts, side files too. {live.data ? `Counted at ${live.data.at.slice(11, 16)}.` : `Counted ${SNAPSHOT_AT.slice(0, 10)}.`}</>}
         meta={[["Files", num(total.files)], ["Volume", gb(total.bytes)], ["Domains", domains.length], ["Folders", RAW.length]]}
       />
       <Panel label="Where the space goes" code="Bigger box, more bytes. Pick one to promote it." bodyClassName="p-2">

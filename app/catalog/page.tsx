@@ -37,7 +37,7 @@ export default function Catalog() {
   return (
     <div className="page">
       <PageHeader section="Library / Source book" title="Every source," accent="and what it is good for"
-        description={<>What the Mac holds, how far each paper came, why it matters and what to do next. {onMac ? "Counted on the Mac." : "This is the last count. The Mac is not connected."}</>}
+        description={<>What the Mac holds, how far each paper came, why it matters and what to do next. Raw store and library together, without lists and side files. {onMac ? "Counted on the Mac." : "This is the last count. The Mac is not connected."}</>}
         meta={V ? [["Documents", num(V.docs)], ["Feed a table", num(V.n.facts ?? 0)], ["Searchable", num(V.n.search ?? 0)], ["Not used yet", num((V.n.held ?? 0) + (V.n.looked ?? 0))], ["Kinds of sources", V.kinds.length], ["Missing", count("want")]] : []} />
       <section className="card grid gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">

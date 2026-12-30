@@ -37,7 +37,7 @@ const rehearsal = () => ["Rehearsal. Nothing runs on the Mac.", "A real run show
 export const STAGES: Stage[] = [
   {
     id: "collect", n: 1, name: "Collect", short: "Fetch sources",
-    what: "Downloads documents from 84 registered sources (govinfo, Treasury, Comptroller, WHS FOIA, CRS, USAspending, SAM.gov). Each file is checked: it arrived whole, it is the type it claims to be, and it is new.",
+    what: "Downloads documents from the registered sources (govinfo, Treasury, Comptroller, WHS FOIA, CRS, USAspending, SAM.gov). Each file is checked: it arrived whole, it is the type it claims to be, and it is new.",
     runsOn: "_collector/collect.py --only <source> --force",
     action: "collect.source", actionLabel: "Run source",
     params: [{ key: "source", label: "Source", kind: "source", default: "cars-guides" }],

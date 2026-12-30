@@ -1,6 +1,7 @@
 "use client";
 import { Play, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useBridge } from "@/components/useBridge";
 import shipped from "@/lib/evolution.json";
 
@@ -9,8 +10,8 @@ import shipped from "@/lib/evolution.json";
 type Gate = { gate: string; old: number; oldN: number; new: number; n: number; luck?: number; slow?: number; going?: boolean; oldFalse?: number; newFalse?: number };
 type Change = { id: string; at: number; by: string; file: string; against: string; idea: string; hope: string; kind: string; gate: string; why: string; gates: Gate[]; slow?: number | null; with: string[]; into: string; edits: { file: string; old: string; new: string; more: number }[] };
 type Speed = { model: string; lanes?: number; per_second?: number; gb?: number | null; free_low?: number; stopped?: string };
-type Story = { changes: Change[]; runs: number; hours: number; kept: number; live: { right: number; n: number; false: number; seconds: number }; causes: { kind: string; n: number }[]; learned: { kind: string; about: string; text: string; proof: string; at: number }[]; lanes?: { speed: Speed[]; work: { lanes?: number; right?: number; of?: number; false_done?: number; runs_per_hour?: number } } | null; at?: number; now?: string };
-type Desk = { engine?: { at?: number; now?: string; running?: boolean; stopped?: boolean }; goals?: { compass?: { story?: Story } } };
+type Story = { changes: Change[]; runs: number; hours: number; kept: number; tried?: number; live: { right: number; n: number; false: number; seconds: number }; causes: { kind: string; n: number }[]; learned: { kind: string; about: string; text: string; proof: string; at: number }[]; lanes?: { speed: Speed[]; work: { lanes?: number; right?: number; of?: number; false_done?: number; runs_per_hour?: number } } | null; at?: number; now?: string };
+type Desk = { engine?: { at?: number; now?: string; running?: boolean; stopped?: boolean; active?: string }; goals?: { list?: { id: string; value: number | null; say?: string }[]; tree?: { shelf: { id: string }[]; views: { id: string; name: string }[]; claims: { problems: { routes: { id: string; view: string }[] }[] }[] }; compass?: { story?: Story } } };
 type Two = [string, string];
 
 const STEPS: { id: string; name: Two; rule: Two }[] = [
@@ -58,14 +59,17 @@ function lessons(s: Story, t: (v: Two) => string, tr: (x: string) => string): { 
 
 export default function Evolution() {
   const desk = useBridge<Desk>("desk").data, live = desk?.goals?.compass?.story;
-  const s = (live?.changes?.length ? live : shipped) as unknown as Story;
+  const shelf = new Set((desk?.goals?.tree?.shelf ?? []).map(x => x.id)), raw = (live?.changes?.length ? live : shipped) as unknown as Story, newest = raw.changes.at(-1)?.id;
+  const s: Story = { ...raw, changes: raw.changes.map(x => (x.kind === "going" && (shelf.has(x.id) || !(x.gates.some(g => g.going) || (x.id === newest && desk?.engine?.running))) ? { ...x, kind: "shelf" } : x)) };
   const at = live ? desk?.engine?.at : s.at;
-  const [zh, setZh] = useState(false), [ready, setReady] = useState(false), [pick, setPick] = useState<string>(), [step, setStep] = useState(-1), [help, setHelp] = useState<string>();
+  const [zh, setZh] = useState(false), [ready, setReady] = useState(false), [pick, setPick] = useState<string>(), [step, setStep] = useState(-1), [help, setHelp] = useState<string>(), [refused, setRefused] = useState(false);
   const card = useRef<HTMLElement>(null), clock = useRef<ReturnType<typeof setInterval>>(undefined);
-  useEffect(() => { setZh(!!window.KH_TR?.zh); setReady(true); return () => clearInterval(clock.current); }, []);
-  const t = (v: Two) => v[zh ? 1 : 0], tr = (x: string) => (zh ? (window.KH_TR?.t(x) ?? x) : x);
-  const rows = [...s.changes].reverse(), c = s.changes.find(x => x.id === pick) ?? s.changes.find(x => x.kind === "going" || x.kind === "live") ?? rows[0];
-  const name = (x: Change) => (NAMES[x.id] ? t(NAMES[x.id]) : tr(x.idea.split(/(?<=\.)\s/)[0]));
+  const [seen, again] = useState(0); // the Chinese arrives a moment after the page, and more of it with a sync
+  useEffect(() => { const look = () => again(n => n + 1); setZh(!!window.KH_TR?.zh); setReady(true); window.addEventListener("kh:lang", look); window.addEventListener("kh:zh", look); return () => { clearInterval(clock.current); window.removeEventListener("kh:lang", look); window.removeEventListener("kh:zh", look); }; }, []);
+  const t = (v: Two) => v[zh ? 1 : 0], tr = (x: string) => (zh && seen >= 0 ? (window.KH_TR?.t(x) ?? x) : x);
+  const T = desk?.goals?.tree, views = Object.fromEntries((T?.views ?? []).map(v => [v.id, v.name])), way = Object.fromEntries((T?.claims ?? []).flatMap(q => q.problems.flatMap(p => p.routes.map(o => [o.id, views[o.view]]))));
+  const all = [...s.changes].reverse(), out = all.filter(x => x.kind === "refused").length, rows = all.filter(x => refused || x.kind !== "refused"), c = s.changes.find(x => x.id === pick) ?? s.changes.find(x => x.kind === "going" || x.kind === "live") ?? rows[0];
+  const name = (x: Change) => (NAMES[x.id] ? t(NAMES[x.id]) : x.against ? `${way[x.id] ? `${tr(way[x.id])}: ` : ""}${tr(x.against)}` : tr(x.idea.split(/(?<=\.)\s/)[0]));
   const ix = (g: string) => STEPS.findIndex(q => q.id === g), endAt = c.kind === "kept" ? 6 : ix(c.gate);
   const stop = () => { clearInterval(clock.current); setStep(-1); };
   const choose = (id: string) => { stop(); setHelp(undefined); setPick(id); if (window.innerWidth <= 1100) card.current?.scrollIntoView({ block: "start", behavior: "smooth" }); };
@@ -79,15 +83,16 @@ export default function Evolution() {
     const e = x.kind === "kept" ? 6 : ix(x.gate), g = x.gates.find(q => q.gate === STEPS[i].id);
     if (i > e) return { cls: "", say: "", label: t(["not reached", "没有走到"]) };
     if (i === 0) return x.kind === "refused" ? { cls: "bad", say: "✕", label: t(["refused", "拒绝"]) } : { cls: "ok", say: "✓", label: t(["let in", "通过"]) };
-    const num = g ? `${g.old}→${g.new}` : i === 6 ? "✓" : x.by === "stack" && i === 1 ? t(["each passed", "已分别通过"]) : "", of = g ? t([` of ${g.n}`, `，共 ${g.n}`]) : "";
+    const num = g ? `${pct(g.old, g.oldN)}→${pct(g.new, g.n)}%` : i === 6 ? "✓" : x.by === "stack" && i === 1 ? t(["each passed", "已分别通过"]) : "", of = g ? t([`. ${g.old} of ${g.oldN} right without it, ${g.new} of ${g.n} with it`, `。没有它 ${g.old}/${g.oldN}，有它 ${g.new}/${g.n}`]) : "";
     if (i < e) return { cls: "ok", say: num || "✓", label: `${t(["passed", "通过"])} ${num}${of}` };
-    const k = x.kind === "fell" ? "bad" : x.kind === "joined" ? (x.gate === "canary" ? "bad" : "ok") : x.kind === "going" || x.kind === "live" ? "now" : "ok";
+    const k = x.kind === "shelf" ? "ok" : x.kind === "fell" ? "bad" : x.kind === "joined" ? (x.gate === "canary" ? "bad" : "ok") : x.kind === "going" || x.kind === "live" ? "now" : "ok";
     return { cls: k, say: num || "…", label: `${k === "bad" ? t(["fell here", "在这里出局"]) : k === "now" ? t(["here now", "正在这里"]) : t(["passed", "通过"])} ${num}${of}` };
   };
   const verdict = (x: Change): string => {
     const last = x.gates.at(-1);
     if (x.kind === "refused") return /own tests fail/.test(x.why) ? t(["Refused. The harness failed its own tests with it.", "被拒绝：加上它以后，原有的自测没有通过。"]) : /weakens a check/.test(x.why) ? t(["Refused. It would have weakened a check.", "被拒绝：它会削弱一项检查。"]) : tr(x.why);
     if (x.kind === "kept") return t(["Kept. It held on fresh runs.", "已经留下：在全新的运行里也站得住。"]);
+    if (x.kind === "shelf") return t([last ? "On the shelf. It may act on its cause, but too few runs to tell. It waits for another change to join." : "Set aside. The live version changed while it sat the exam.", last ? "先放在架子上：可能对病因有作用，但运行次数太少，还看不出来。等另一个改动一起再试。" : "先放一边：它考试的时候，现用版本换了。"]);
     if (x.kind === "live") return t(["Live on probation. Fresh runs decide.", "已上线试用，由全新的运行来决定去留。"]);
     if (x.kind === "going") return t([`In the exam now${last?.going ? `: ${last.new} of ${last.n} right, the live version ${last.old} on the same runs` : ""}. No verdict yet.`, `正在考试${last?.going ? `：做对 ${last.new}/${last.n}，现用版本在同样的题上做对 ${last.old}` : ""}。还没有结论。`]);
     if (x.kind === "joined") return x.gate === "canary" ? t([`Alone it broke ${last ? last.old - last.new : ""} of ${last?.n ?? ""} old tasks, so it did not stay. It is tried again together with the second reader.`, `单独使用时弄坏了 ${last ? last.old - last.new : ""} 道旧题（共 ${last?.n ?? ""} 道），没有留下。现在和“第二位读者”合并再考。`]) : t(["It acted on its cause, but alone it was too small for the exam to see. It goes on as part of a joint change.", "它对病因有效，但单独的效果太小，考试看不出来，所以并入合并改动继续考。"]);
@@ -96,32 +101,34 @@ export default function Evolution() {
     return luck ? t([`Out. Luck alone gives this result ${luck}% of the time. The limit is 15%.`, `出局：单靠运气就有 ${luck}% 的可能得到这个结果，上限是 15%。`]) : tr(x.why);
   };
   const shown = step >= 0 ? STEPS[step] : help ? STEPS[ix(help)] : null, sg = shown && c.gates.find(g => g.gate === shown.id);
+  const fresh: Two = ["New version, its exam comes first", "新版本，先参加考试"];
   const K: [Two, string, Two, string][] = [
-    [["Changes kept", "留下的改进"], String(s.kept), [`of ${s.changes.length} tried`, `共试了 ${s.changes.length} 个`], s.kept ? "text-ok" : "text-bad"],
-    [["Scripts right", "脚本做对"], `${pct(s.live.right, s.live.n)}%`, [`${s.live.right} of ${s.live.n}, live version`, `现用版本，${s.live.right}/${s.live.n}`], ""],
-    [["Wrong, but called done", "做错却说完成"], `${pct(s.live.false, s.live.n)}%`, [`${s.live.false} of ${s.live.n}. Must become 0`, `${s.live.false}/${s.live.n}，目标是 0`], "text-bad"],
+    [["Changes kept", "留下的改进"], String(s.kept), [`of ${s.tried ?? s.changes.length} tried`, `共试了 ${s.tried ?? s.changes.length} 个`], s.kept ? "text-ok" : "text-bad"],
+    [["Scripts right", "脚本做对"], s.live.n ? `${pct(s.live.right, s.live.n)}%` : "…", s.live.n ? [`${s.live.right} of ${s.live.n}, live version`, `现用版本，${s.live.right}/${s.live.n}`] : fresh, ""],
+    [["Wrong, but called done", "做错却说完成"], s.live.n ? `${pct(s.live.false, s.live.n)}%` : "…", s.live.n ? [`${s.live.false} of ${s.live.n}. Must become 0`, `${s.live.false}/${s.live.n}，目标是 0`] : fresh, "text-bad"],
     [["Exam runs", "考试次数"], String(s.runs), [`${s.hours} hours of work on this Mac`, `这台 Mac 上工作了 ${s.hours} 小时`], ""],
   ];
   const ls = lessons(s, t, tr), causes = s.causes.reduce((a, b) => a + b.n, 0), W = s.lanes?.work, fast = [...(s.lanes?.speed ?? [])].filter(r => r.per_second).sort((a, b) => (b.per_second ?? 0) - (a.per_second ?? 0))[0];
   return (
     <div className="evo" data-en>
       <header className="evo-top">
-        <div><h1>{t(["How it improves", "它怎样"])} <em>{t(["itself", "自我改进"])}</em></h1><p>{s.kept ? t(["The loop works from end to end. Each kept change is the start of the next.", "循环已经完整跑通，每个留下的改动都是下一次的起点。"]) : t(["The loop runs by itself, but no change has passed every gate yet.", "循环已经能自己运转，但还没有一个改动通过全部关口。"])}</p></div>
+        <div><h1>{t(["How it improves", "它怎样"])} <em>{t(["itself", "自我改进"])}</em></h1><p>{s.kept ? t(["The loop works from end to end. Each kept change is the start of the next.", "循环已经完整跑通，每个留下的改动都是下一次的起点。"]) : t(["The loop runs by itself, but no change has passed every gate yet.", "循环已经能自己运转，但还没有一个改动通过全部关口。"])} {t(["This page is about its own code and words. The loops on the weapon facts:", "这一页讲它自己的代码和文字。武器数据的循环在这里："])} <Link href="/loops" prefetch={false} className="evo-link">{t(["Loops", "改进循环"])}</Link>.</p></div>
         <dl>{K.map(([k, v, w, tone]) => <div key={k[0]}><dt>{t(k)}</dt><dd className={tone}>{v}</dd><dd>{t(w)}</dd></div>)}</dl>
       </header>
 
       <div className="evo-mid">
         <section className="card evo-board" aria-label={t(["Every change and how far it came", "每个改动走到了哪一关"])}>
           <div className="evo-row evo-head">
-            <span>{t(["Every change it tried, newest first", "它试过的每个改动，最新的在上"])}</span>
+            <span>{t(["What it tried against which cause. Numbers: share of right scripts without it → with it", "针对哪个病因试了什么。数字是脚本做对的比例：没有它 → 有它"])}</span>
             {STEPS.map((g, i) => <button type="button" key={g.id} aria-pressed={shown?.id === g.id} className={step === i ? "walk" : ""} onClick={() => { stop(); setHelp(help === g.id ? undefined : g.id); }}>{t(g.name)}</button>)}
           </div>
           {rows.map(x => (
             <button type="button" key={x.id} className="evo-row" aria-pressed={x.id === c.id} onClick={() => choose(x.id)}>
-              <span><b>{name(x)}</b><small>{t(WHO[x.by] ?? WHO.local)}</small></span>
+              <span><b>{name(x)}</b><small>{t(WHO[x.by] ?? WHO.local)}, {x.file || t(["several files", "多个文件"])}</small></span>
               {STEPS.map((g, i) => { const k = cell(x, i); return <i key={g.id} className={`${k.cls} ${x.id === c.id && step === i ? "walk" : ""} ${x.id === c.id && step >= 0 && i > step ? "wait" : ""}`} title={`${t(g.name)}: ${k.label}`}><span className="sr-only">{t(g.name)}: {k.label}. </span><span aria-hidden>{k.say}</span></i>; })}
             </button>
           ))}
+          {out > 0 && <p className="evo-more"><button type="button" className="btn" aria-pressed={refused} onClick={() => setRefused(!refused)}>{refused ? t(["Hide what was refused at the door", "收起入口处被拒绝的"]) : t([`Show ${out} refused at the door`, `显示入口处被拒绝的 ${out} 个`])}</button> {t([`The newest ${all.length} of ${s.tried ?? all.length} changes.`, `${s.tried ?? all.length} 个改动里最新的 ${all.length} 个。`])}</p>}
         </section>
 
         <div className="evo-side"><section ref={card} className="card evo-one" aria-live="polite">

@@ -64,9 +64,17 @@ def _norm(s: str) -> str:
 
 
 def quote_ok(quote: str, passage: str) -> bool:
-    """A quote counts only when its words stand together in the passage. No stitching with '...'."""
-    q = _norm(quote)
-    return len(q) >= 12 and "..." not in str(quote) and q in _norm(passage)
+    """A quote counts only when its words stand together in the passage. No stitching with '...'.
+
+    How a PDF breaks a line is no difference: "de - partment" is a word, and a row of dots between a name and its amount is empty space.
+    Until 2026-12-29 three of four refused quotes were true ones that failed on that (89 of 121 in the missions on record)."""
+    q, p = (re.sub(r"\.{4,}", " ", str(x)) for x in (quote, passage))
+    if len(_norm(q)) < 12 or "..." in q or "\u2026" in q:
+        return False
+    if _norm(q) in _norm(p):
+        return True
+    one = lambda x: re.sub(r"[^a-z0-9%$_]+", "", re.sub(r"(?<=\d)[^a-z0-9%$]+(?=\d)", "_", x.lower()))       # numbers stay apart: 1 2 is never 12
+    return one(q) in one(p)
 
 
 def json_part(text: str):
@@ -1073,6 +1081,8 @@ class Flows:
         tail = "\n".join(v.get("tail") or [])
         st = re.findall(r'"status":\s*"([^"]+)"', tail)
         c["status"] = st[-1] if st else "error"
+        for x in re.findall(r'"sure":\s*"((?:[^"\\]|\\.)*)"', tail)[-1:]:      # what the separate tries said about it
+            self._tell(s, "verify", "out", x)
         if c["status"] in ("needs_help", "error", "rejected"):
             why = re.findall(r'"reason":\s*"((?:[^"\\]|\\.)*)"', tail)
             raise Fail(f"{c['status']}: {(why[-1] if why else 'read the job log')[:500]}")

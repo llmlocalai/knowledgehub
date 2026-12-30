@@ -46,7 +46,8 @@ def _answers(ai):
 
 def _search(ai):
     r = _rows(ai / "evals/retrieval/history.jsonl", lambda r: r.get("collection") == "DOD-FM" and r.get("gold") == "main" and r.get("variant") == "nightly")
-    return {"at": _ts(r[-1]["ts"]), "value": r[-1]["hit@10"], "n": r[-1]["n"], "prev": r[-2]["hit@10"] if len(r) > 1 else None}
+    v = lambda x: x.get("same@10", x["hit@10"])      # another copy of the same passage is as good. The goal of the engine (search_found) counts in the same way
+    return {"at": _ts(r[-1]["ts"]), "value": v(r[-1]), "exact": r[-1]["hit@10"], "n": r[-1]["n"], "prev": v(r[-2]) if len(r) > 1 else None}
 
 
 def _claims(ai):

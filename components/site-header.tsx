@@ -81,7 +81,7 @@ export function SiteHeader() {
         <button type="button" className="btn" aria-label="Search or run a command" title="Search or run a command (⌘K)" onClick={() => window.dispatchEvent(new Event("kh:palette"))}><Search size={14} /></button>
         <div className="kh-lang" role="group" aria-label="Language" data-en>
           <button type="button" className="btn" aria-pressed={!zh} title="English" onClick={() => zh && window.KH_TR?.set("en")}>EN</button>
-          <button type="button" className="btn" aria-pressed={zh} title={left ? `${left} 句新内容还没有中文。点“立即同步”，本机模型会翻译。` : "整个网站显示中文"} onClick={() => !zh && window.KH_TR?.set("zh")}>中文{zh && left > 0 ? ` (${left})` : ""}</button>
+          <button type="button" className="btn" aria-pressed={zh} title={left ? `${left} 句新内容还没有中文。点“立即同步”，本机模型会翻译。` : "整个网站显示中文"} onClick={() => !zh && window.KH_TR?.set("zh")}>中文</button>
         </div>
         <button type="button" className="btn" aria-label={dark ? "Light" : "Dark"} title={dark ? "Light" : "Dark"} onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? <Sun size={14} /> : <Moon size={14} />}</button>
         {bridge.health?.login && <form method="post" action="/logout"><button type="submit" className="btn">Sign out</button></form>}

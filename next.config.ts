@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
-// Pages the command center replaced on December 21, 2026. Old links still land somewhere useful.
-const moved = { "/status": "/", "/builder": "/", "/harness": "/missions" };
+// Pages that were merged into another one (December 21 and 29, 2026). Old links still land somewhere useful.
+const moved = { "/status": "/", "/builder": "/", "/harness": "/missions", "/improve": "/tuning", "/runs": "/tracker", "/sources": "/plan" };
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,

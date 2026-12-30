@@ -712,6 +712,9 @@ def debts():
     while True:
         try:
             s = kh_mind.load(LAB / "asks-state.json", {}); old = time.time() - (s.get("night") or 0); h = time.localtime().tm_hour
+            inv = AI / "logs/raw-inventory.json"               # the page Raw store shows this count. Until 2026-12-29 only a button renewed it, so it stood still for eight days
+            if not inv.exists() or time.time() - inv.stat().st_mtime > 86400:
+                start_job("raw.audit", {})
             if not (AI / "logs/conductor/OFF").exists() and not (RISKS and RISKS.held("tables")) and (old > 72000 and 1 <= h < 6 or old > 129600):
                 with BUILD: r = tables({}, "night", tool="kh_ask.py", wait=3500)
                 MIND["asks"] = str(r.get("error") or r.get("text", ""))[:1500]

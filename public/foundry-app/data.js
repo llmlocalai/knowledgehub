@@ -21,7 +21,7 @@ const ROOMS = [
 // seq = position in the room (column = floor(seq/2), row = seq%2)
 const BLOCKS = [
   { id: "sources", room: "intake", seq: 0, shape: "dish", name: "Sources", state: "wired", in: "signal", out: "docs",
-    what: "Fetches public documents from 84 registered sources and checks that the bytes really landed.", mac: "_collector/collect.py --only <source>", call: { action: "collect.source", params: { source: "cars-guides" } }, proof: "84 sources registered." },
+    what: "Fetches public documents from the registered sources and checks that the bytes really landed.", mac: "_collector/collect.py --only <source>", call: { action: "collect.source", params: { source: "cars-guides" } }, proof: "Every source is registered with its reason." },
   { id: "raw", room: "intake", seq: 1, shape: "shelves", name: "Raw store", state: "wired", in: "docs", out: "docs",
     what: "Keeps every original file as published. Nothing here is edited or extracted.", mac: "_raw/", call: { action: "raw.audit", params: {} }, proof: "35,947 files, 124.9 GB on 12-21." },
   { id: "promote", room: "intake", seq: 2, shape: "lift", name: "Promote", state: "wired", in: "docs", out: "docs",

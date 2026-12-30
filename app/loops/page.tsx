@@ -1,6 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Pause, Play } from "lucide-react";
+import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
@@ -65,11 +66,11 @@ const amount = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits:
 
 export default function Loops() {
   const live = useBridge<View>("loops").data, client = useQueryClient();
-  const [saved, setSaved] = useState<View | null>(null), [zh, setZh] = useState(false), [ready, setReady] = useState(false);
-  useEffect(() => { import("@/lib/loops.json").then(m => setSaved(m.default as unknown as View)); setZh(!!window.KH_TR?.zh); setReady(true); }, []);
+  const [seen, again] = useState(0), [saved, setSaved] = useState<View | null>(null), [zh, setZh] = useState(false), [ready, setReady] = useState(false);
+  useEffect(() => { import("@/lib/loops.json").then(m => setSaved(m.default as unknown as View)); setZh(!!window.KH_TR?.zh); setReady(true); const look = () => again(n => n + 1); window.addEventListener("kh:lang", look); window.addEventListener("kh:zh", look); return () => { window.removeEventListener("kh:lang", look); window.removeEventListener("kh:zh", look); }; }, []);
   const V = live?.goals ? live : saved, onMac = !!live?.goals;
   const [task, setTask] = useState(""), [res, setRes] = useState(""), [open, setOpen] = useState(""), [goal, setGoal] = useState(""), [n, setN] = useState(25), [busy, setBusy] = useState(false), [said, setSaid] = useState("");
-  const t = (v: Two) => v[zh ? 1 : 0], tr = (x: string) => (zh && x ? (window.KH_TR?.t(x) ?? x) : x), loc = zh ? "zh-CN" : "en-US";
+  const t = (v: Two) => v[zh ? 1 : 0], tr = (x: string) => (zh && x && seen >= 0 ? (window.KH_TR?.t(x) ?? x) : x), loc = zh ? "zh-CN" : "en-US";
   const name = (x: string) => (zh ? x.replace("procurement all services", "采购，所有军种").replace("research all services", "研发，所有军种").replace(/procurement (\d+)/, "采购，部门代码 $1").replace(/research (\d+)/, "研发，部门代码 $1").replace(": total cost", "：总成本") : x);
   const day = (x: number) => new Date(x * 1000).toLocaleDateString(loc, { month: "short", day: "numeric", year: "numeric" }), clock = (x: number) => new Date(x * 1000).toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit" });
   const short = (x: number) => new Date(x * 1000).toLocaleDateString(loc, { month: "short", day: "numeric" });
@@ -89,7 +90,7 @@ export default function Loops() {
   return (
     <div className="page loops" data-en>
       <PageHeader section={t(["Self-improvement / Loops", "自我改进 / 循环"])} title={t(["Goal: 100 percent.", "目标：100%。"])} accent={t(["Loop by loop", "一轮一轮接近"])}
-        description={<>{t(["Each loop measures, takes the largest gap, tries, tests and keeps only what is proved. Every run stands here with date, time, result and reference.", "每一轮先测量，挑最大的差距，尝试，检验，只留下有证据的。每次运行都写明日期、时间、结果和出处。"])} {onMac ? t(["Counted on the Mac,", "在 Mac 上统计，"]) : t(["This is the saved copy. The Mac is not connected. It was counted on", "这是存下来的副本，Mac 没有连接。统计于"])} {ready ? `${day(V.at)}, ${clock(V.at)}` : ""}.</>}
+        description={<>{t(["Each loop measures, takes the largest gap, tries, tests and keeps only what is proved. Every run stands here with date, time, result and reference.", "每一轮先测量，挑最大的差距，尝试，检验，只留下有证据的。每次运行都写明日期、时间、结果和出处。"])} {t(["How the agent changes its own code:", "智能体怎样改动自己的代码："])} <Link href="/evolution" prefetch={false} className="text-link underline underline-offset-4">{t(["Evolution", "自我进化"])}</Link>. {onMac ? t(["Counted on the Mac,", "在 Mac 上统计，"]) : t(["This is the saved copy. The Mac is not connected. It was counted on", "这是存下来的副本，Mac 没有连接。统计于"])} {ready ? `${day(V.at)}, ${clock(V.at)}` : ""}.</>}
         meta={[[t(["Goals reached", "已达到的目标"]), `${met} / ${V.goals.length}`], [t(["Weapon systems", "武器系统"]), pc(systems?.value ?? null)], [t(["Loops so far", "累计循环"]), V.count.all], [t(["Kept or explained", "留下或已解释"]), V.count.kept + V.count.explained], [t(["Refused or no find", "拒绝或没有找到"]), V.count.refused + V.count.nothing + V.count.back], [t(["Gaps waiting", "等着试的差距"]), V.waiting ?? 0]]} />
 
       <section className="card loops-set" aria-label={t(["How many loops a day", "每天多少轮"])}>

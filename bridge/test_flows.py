@@ -395,5 +395,8 @@ row = lambda pb, what, v: {"by": "table", "subject": f"CVN 79 {what}", "period":
 full = [("Total Ship Estimate", "100.000"), ("Less Advance Procurement FY 2007", "30.000"), ("Less Subsequent Full Funding FY 2014", "50.000"), ("Net P-1 Funding", "20.000")]
 hs = kh_tie.holes([row(2026, *x) for x in full] + [row(2025, *x) for x in full if "Advance" not in x[0]] + [row(2024, "Total Ship Estimate", "90.000")])
 ok("a total that is not covered names the missing page", len(hs) == 2 and "advance procurement" in hs[1] and "2025" in hs[1] and "no source yet" in hs[0], str(hs))
+Q = kh_flows.quote_ok
+ok("how a PDF breaks a line is no difference for a quote", Q("the major defense acquisition program", "a major defense acquisi - tion program of the major defense acquisi - tion program") and Q("F-35 ........ 4,274,359 5,286,259", "1 F–35 ................................ 4,274,359 5,286,259"))
+ok("a stitched quote and glued numbers do not count", not Q("at least 25 percent ... in the original estimate", "at least 25 percent over the original estimate") and not Q("a total of 12 aircraft here", "a total of 1 2 aircraft here") and not Q("obligated 4,274,359 in all", "obligated 4,274,351 in all"))
 ok("a short order number does not stop the search", kh_flows.dashed("N0002415C2114") == "N00024-15-C-2114" and kh_flows.dashed("0001") == "0001" and kh_flows.dashed("") == "")
 print(f"{N} of {N} pass")

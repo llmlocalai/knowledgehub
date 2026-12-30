@@ -28,6 +28,16 @@ def way(ref) -> str:
     return next(n for n, rx in WAY if re.search(rx, str(ref)))
 
 
+
+def called(b: dict) -> str:
+    """A name a person can read. The key of a question is for the machine: "surprise 097-0300 9999999999 2011"."""
+    k = str(b["key"]); m = re.match(r"surprise (\S+) (\S+) (\d{4})$", k, re.I)
+    if m:
+        return f"Why the report and the budget book differ: {b['about']}, FY{m[3]}"[:110]
+    m = re.match(r"[a-z0-9]+(?:-[a-z0-9]+){2,}: (.+)$", k, re.I)
+    return (f"Your ask, not met yet: {m[1]}" if m else k[:1].upper() + k[1:])[:110].rsplit(" that ", 1)[0]
+
+
 class Self:
     def __init__(self, home=LAB, now=time.time):
         self.home, self.now = Path(home), now; self.cases = self.home / "case"
@@ -75,7 +85,7 @@ class Self:
                 if b.get("key"):                              # a question that came out of its own lessons (kh_mind.py): a hole in an account, a line that broke the pattern, a rule that does not hold
                     i = f"ask-{abs(hash_(b['key'])) % 10 ** 8}"
                     if i in ids or i in F: continue
-                    return {"id": i, "name": b["key"][:1].upper() + b["key"][1:80], "family": "Asked by the owner" if sid == "asks of the owner" else "Asked by itself", "goal": b["text"][:700], "entities": [b["about"][:80]], "measures": ["what the sources say", "which source explains the difference", "how much of it is explained"], "sources": [], "rules": ["Name the paper that explains it, or say which paper would.", "An explanation counts only with its amount."], "seeds": [b["search"][:120]]}
+                    return {"id": i, "name": called(b), "family": "Asked by the owner" if sid == "asks of the owner" else "Asked by itself", "goal": b["text"][:700], "entities": [b["about"][:80]], "measures": ["what the sources say", "which source explains the difference", "how much of it is explained"], "sources": [], "rules": ["Name the paper that explains it, or say which paper would.", "An explanation counts only with its amount."], "seeds": [b["search"][:120]]}
                 t = " ".join(str(b.get("text") or f"{b.get('subject', '')} {b.get('period', '')}: {' against '.join(b.get('values') or [])}").split())[:260]; i = f"why-{sl(sid)[:14]}-{abs(hash_(t)) % 10 ** 6}"
                 if i not in ids and i not in F:
                     return {"id": i, "name": (f"Why this line changed: {t.split(', account')[0]}" if sid == "own ideas" else f"Why two sources disagree: {next((x['name'] for x in sols if x['id'] == sid), sid)}")[:80], "family": "Found by itself", "goal": f"A line of the budget did not stay what was asked for. Find which law, transfer or decision moved it, and what it means for the program: {t}" if sid == "own ideas" else f"Two sources give different answers to the same question. Find which holds, and why the other differs: {t}", "entities": next((x.get("entities") for x in sols if x["id"] == sid), []) or [], "measures": ["date of each source", "definition used", "what is included", "later correction"], "sources": [], "rules": ["Say which source holds and what the other one measures.", "When both can be right, say so."], "seeds": []}
