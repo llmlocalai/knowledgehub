@@ -4,7 +4,7 @@
 //   3  The Chinese comes from zh.json (ships with the site) and from what the Mac translated since (kept in this browser).
 //   4  A sentence with no Chinese yet stays English and waits in a list. Sync sends the list, the local model translates it, the next sync brings it back.
 (() => {
-  const LANG = "kh.lang", OWN = "kh.zh.v2", ASK = "kh.zhq.v2", get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const LANG = "kh.lang", OWN = "kh.zh.v2", ASK = "kh.zhq.v2", MINE = "kh.zh.mine", get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   let lang = "en"; try { lang = localStorage.getItem(LANG) === "zh" ? "zh" : "en"; } catch {}
   const root = document.documentElement, zh = lang === "zh"; if (zh) root.lang = "zh-CN";
   const KEEP = new RegExp([
@@ -49,6 +49,7 @@
     if (on) return; on = true; if (!zh) { tell(); return show(); }
     try { base = await (await fetch("/foundry-app/zh.json", { cache: "no-cache" })).json(); } catch {}
     base = { ...DOOR, ...(base.signin ? {} : base) };
+    { const m = new Set(get(MINE, [])); for (const k of Object.keys(own)) if (base[k] !== undefined && !m.has(k)) delete own[k]; put(OWN, own); }
     ready = true; for (const k of [...ask]) if ((own[k] ?? base[k]) !== undefined) ask.delete(k);
     tell(); walk(root); show(); dispatchEvent(new Event("kh:lang"));
     new MutationObserver(l => { for (const m of l) m.type === "childList" ? m.addedNodes.forEach(walk) : m.type === "characterData" ? walk(m.target) : attrs(m.target); }).observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATT });
@@ -60,7 +61,7 @@
     lang, zh, t, done, start, mask, cut, parts, feed(d) { base = d; ready = true; },
     set(l) { try { localStorage.setItem(LANG, l); } catch {} location.reload(); },
     waiting: () => { const all = new Set([...get(ASK, []), ...ask]); return [...all].filter(k => (own[k] ?? base[k]) === undefined); },
-    learn(d) { const n = Object.keys(d || {}); if (!n.length) return; own = { ...get(OWN, {}), ...d }; for (const k of n) ask.delete(k); put(OWN, own); put(ASK, [...ask]); again(); },
+    learn(d, mine) { d = { ...d }; if (mine) put(MINE, Object.keys(d)); else for (const k of Object.keys(d)) if (base[k] !== undefined) { delete d[k]; ask.delete(k); } const n = Object.keys(d); if (!n.length) return; own = { ...get(OWN, {}), ...d }; for (const k of n) ask.delete(k); put(OWN, own); put(ASK, [...ask]); again(); },
     drop(keys) { for (const k of keys) ask.delete(k); put(ASK, [...ask]); dispatchEvent(new Event("kh:zh")); },
     size: () => ({ site: Object.keys(base).length, mac: Object.keys(own).length }),
   };

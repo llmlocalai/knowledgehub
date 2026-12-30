@@ -16,7 +16,7 @@ const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 // Chinese: sentences that have none yet go out with each sync, and what the Mac has translated comes back.
-type Tr = { zh: boolean; start(): void; set(l: string): void; t(s: string): string; waiting(): string[]; learn(d: Record<string, string>): void; drop(k: string[]): void; size(): { site: number; mac: number } };
+type Tr = { zh: boolean; start(): void; set(l: string): void; t(s: string): string; waiting(): string[]; learn(d: Record<string, string>, mine?: boolean): void; drop(k: string[]): void; size(): { site: number; mac: number } };
 declare global { interface Window { KH_TR?: Tr } }
 let trTimer: ReturnType<typeof setTimeout> | undefined, trTries = 0;
 function chinese(z?: { done?: Record<string, string>; failed?: string[]; left?: number }) {
@@ -59,7 +59,7 @@ async function run(only: string[] | null, light: boolean, want = LIGHT): Promise
       const gone = new Set(results.map(x => x.key));
       write(LIST, read<Action[]>(LIST, []).filter(a => !gone.has(a.key)));
       failedAt = 0;
-      window.KH_TR?.learn((rest.lang as { mine?: Record<string, string> } | undefined)?.mine ?? {});
+      window.KH_TR?.learn((rest.lang as { mine?: Record<string, string> } | undefined)?.mine ?? {}, true);
       chinese(zh as never);
       set({ snap, list: read(LIST, []), error: "" });
       for (const x of results) { out.push(x); for (const f of answers) f(x, send.find(a => a.key === x.key)); }

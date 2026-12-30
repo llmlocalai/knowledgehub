@@ -7104,5 +7104,6 @@
 "Does: checker",
 "Does: embedding",
 "Does: vision",
-"Does: worker"
+"Does: worker",
+"{0} of {1} exam runs right with the live harness, one try each"
 ]

@@ -1227,8 +1227,26 @@ if __name__ == "__main__":
         FLOWS.held_fn = RISKS.held
         CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=loops, daemon=True, name="loops").start(); threading.Thread(target=news, daemon=True, name="news").start()
 
+    def shift_again():
+        """Within ten minutes of the stop, and once. The engine keeps its queue on disk, so only the run at work is lost."""
+        time.sleep(20)
+        try:
+            w = json.loads(AGAIN.read_text()); AGAIN.write_text("{}")
+            if w.get("at", 0) > time.time() - 600 and not (AI / "logs/evolve/STOP").exists():
+                start_job("evolve.shift", {"minutes": w["minutes"]})
+        except (OSError, ValueError, KeyError, Bad):
+            pass
+    AGAIN = AI / "logs/evolve/again.json"
+    threading.Thread(target=shift_again, daemon=True, name="shift-again").start()
+
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         FLOWS.closing = True
+        try:                           # a shift of the engine that runs now goes on after the start. Until 2026-12-30 every installation ended the shift for the day
+            t = time.localtime(); mine = [j for j in JOBS.values() if j["action"] == "evolve.shift" and j["status"] == "running"]
+            if mine:
+                AGAIN.write_text(json.dumps({"at": time.time(), "minutes": (14 - t.tm_hour) * 60 - t.tm_min if 0 <= t.tm_hour < 13 else 120}))
+        except (OSError, KeyError):
+            pass
         for p in list(PROCS.values()):
             try:
                 os.killpg(p.pid, signal.SIGTERM)

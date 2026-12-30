@@ -7871,5 +7871,6 @@
 "Does: checker": "用途：核对",
 "Does: embedding": "用途：生成向量",
 "Does: vision": "用途：看图",
-"Does: worker": "用途：执行"
+"Does: worker": "用途：执行",
+"{0} of {1} exam runs right with the live harness, one try each": "现用版本 {1} 次考试运行中对 {0} 次，每题只试一次"
 }
