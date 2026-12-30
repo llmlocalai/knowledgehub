@@ -4,6 +4,9 @@
 //   3  The Chinese comes from zh.json (ships with the site) and from what the Mac translated since (kept in this browser).
 //   4  A sentence with no Chinese yet stays English and waits in a list. Sync sends the list, the local model translates it, the next sync brings it back.
 (() => {
+  // The version of this file. Every data file takes it along, so a browser asks for each of them once and keeps it until the site changes.
+  let v = ""; try { v = new URL(document.currentScript.src).searchParams.get("v"); if (parent !== window && parent.KH_V != null) v = parent.KH_V.slice(3); } catch {}
+  window.KH_V = v && v !== "0" ? `?v=${v}` : "";
   const LANG = "kh.lang", OWN = "kh.zh.v2", ASK = "kh.zhq.v2", MINE = "kh.zh.mine", get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   let lang = "en"; try { lang = localStorage.getItem(LANG) === "zh" ? "zh" : "en"; } catch {}
   const root = document.documentElement, zh = lang === "zh"; if (zh) root.lang = "zh-CN";
@@ -47,7 +50,7 @@
   let on = false, tell; const done = new Promise(r => { tell = r; });
   async function start() {
     if (on) return; on = true; if (!zh) { tell(); return show(); }
-    try { base = await (await fetch("/foundry-app/zh.json", { cache: "no-cache" })).json(); } catch {}
+    try { base = await (await fetch(`/foundry-app/zh.json${window.KH_V}`, window.KH_V ? {} : { cache: "no-cache" })).json(); } catch {}
     base = { ...DOOR, ...(base.signin ? {} : base) };
     { const m = new Set(get(MINE, [])); for (const k of Object.keys(own)) if (base[k] !== undefined && !m.has(k)) delete own[k]; put(OWN, own); }
     ready = true; for (const k of [...ask]) if ((own[k] ?? base[k]) !== undefined) ask.delete(k);

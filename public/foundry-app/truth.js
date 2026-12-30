@@ -106,9 +106,10 @@ globalThis.Truth = {
   async load(x) { // one chapter, on demand
     const R = x.L.ref; if (!R?.paras || T.busy || T.find || !x.L.on) return; const us = (R.editions[T.ed] || R.editions.current).units; if (!us.some(u => u.vol === T.vol && u.ch === T.ch)) { T.vol = us[0].vol; T.ch = us[0].ch; }
     const k = `${T.ed}|${T.vol}|${T.ch}`; if (T.units[k]) return x.redraw(); T.busy = true; x.redraw();
-    try { const v = await x.S.push("ref", { op: "unit", edition: T.ed, vol: T.vol, ch: T.ch }, "Open a chapter"); T.units[k] = v.ref; T.msg = ""; } catch (e) { T.msg = e.message; } finally { T.busy = false; keepT(); x.redraw(); }
+    try { const v = await x.S.push("ref", { op: "unit", edition: T.ed, vol: T.vol, ch: T.ch }, "Open a chapter"); T.units[k] = v.ref; T.msg = ""; try { localStorage.setItem("kh.fmr", JSON.stringify({ k, at: R.at, u: v.ref })); } catch {} } catch (e) { T.msg = e.message; } finally { T.busy = false; keepT(); x.redraw(); }
   },
-  enter(p, x) { if (T.at !== p) { T.at = p; T.msg = ""; } if (p === "fmr" && !rowsHere(x)) Truth.load(x); }, // a page opens: no old message, and the book opens at your place
+  // A page opens: no old message, and the chapter you read last is still here. Another one comes when you press for it.
+  enter(p, x) { if (T.at !== p) { T.at = p; T.msg = ""; } if (p === "fmr" && !rowsHere(x)) try { const s = JSON.parse(localStorage.getItem("kh.fmr")); if (s && s.at === x.L.ref.at) { T.units[s.k] = s.u; x.redraw(); } } catch {} },
   chapter(ch, x) { T.ch = ch; T.pid = 0; Truth.load(x); },
   async find(q, x) { T.q = q; T.busy = true; Truth.say("Looking…"); try { const v = await x.S.push("ref", { op: "find", q }, "Find a paragraph"); T.find = v.ref; T.pid = 0; T.msg = v.ref.rows.length ? "" : "No paragraph fits. Try fewer words."; } catch (e) { T.msg = e.message; } finally { T.busy = false; x.redraw(); } },
   owns: b => !!b && ["tree", "trow", "tans", "tdone", "treset", "tall", "planf", "tset", "fst", "fed", "fvol", "fload", "fclear", "pid", "fgo", "fcopy", "tjob"].some(k => k in b.dataset),

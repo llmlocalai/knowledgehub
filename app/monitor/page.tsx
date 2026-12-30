@@ -1,10 +1,11 @@
 "use client";
 import { Play } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useBridge } from "@/components/useBridge";
 import { useJobs } from "@/components/JobsProvider";
 import { useSync } from "@/components/useSync";
 import { gb } from "@/lib/format";
+import { sync } from "@/lib/sync";
 import { SPECIAL_ACTIONS } from "@/lib/pipeline";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
@@ -33,22 +34,15 @@ const DEMO: DL = {
 
 export default function Monitor() {
   const { bridge, mode, start } = useJobs();
-  const { snap } = useSync();
+  const { snap, busy } = useSync();
   const live = useBridge<DL>("downloads");
   const real = !!live.data; // otherwise the December 19 figures, and the page says so
   const d = live.data ?? DEMO;
-  const [logName, setLogName] = useState("collector");
-  const [tail, setTail] = useState<string[]>([]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new sync is the signal to read the log again
-  useEffect(() => {
-    if (!bridge.online) { setTail([`The Mac is not connected, so logs/${logName} cannot be read.`]); return; }
-    let alive = true;
-    const load = async () => {
-      try { const r = await (await fetch(`/api/bridge/logs/${logName}`, { cache: "no-store" })).json(); if (alive) setTail(r.tail ?? [r.error]); } catch {}
-    };
-    load(); // once when you pick a log, and again after each sync
-    return () => { alive = false; };
-  }, [logName, bridge.online, snap?.at]);
+  // The log you pick is read once, and from then on it comes with every sync.
+  const got = snap?.log as { name: string; tail: string[] } | undefined;
+  const [pick, setPick] = useState(""), logName = pick || got?.name || "collector";
+  const last = d.logs[logName]?.last;
+  const tail = !bridge.online ? [`The Mac is not connected, so logs/${logName} cannot be read.`] : got?.name === logName ? got.tail : [...(last ? [last] : []), busy ? "Reading the log…" : "Press the log on the left to read all of it."];
   const sized = d.items.filter(it => it.expected);
   const other = d.items.filter(it => !it.expected);
   const names = Object.keys(d.logs), running = names.filter(n => real && d.logs[n].active);
@@ -81,7 +75,7 @@ export default function Monitor() {
       <div className="grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
         <Panel label="Logs" flush>
           {names.map(n => (
-            <button type="button" key={n} onClick={() => setLogName(n)} aria-pressed={logName === n} className={`block w-full border-b border-line px-4 py-2.5 text-left last:border-0 ${logName === n ? "sel" : "hover:bg-ink"}`}>
+            <button type="button" key={n} onClick={() => { setPick(n); if (bridge.online) sync.readLog(n); }} aria-pressed={logName === n} className={`block w-full border-b border-line px-4 py-2.5 text-left last:border-0 ${logName === n ? "sel" : "hover:bg-ink"}`}>
               <span className="block text-sm font-semibold">{n}{running.includes(n) ? ", running" : ""}</span>
               <span className="block truncate text-xs text-mute">{d.logs[n]?.last ?? "No log yet"}</span>
             </button>

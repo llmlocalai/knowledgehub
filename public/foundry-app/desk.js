@@ -324,7 +324,7 @@ Truth.pages.desk = deskPage;
   async function ask(x, wait) {
     const a = Y.ask, { brief } = askWords(), sol = a.kind === "solve" ? document.getElementById("akS")?.value : "", what = { mission: a.kind, rounds: 2, params: { ask: a.text.trim(), ...(sol ? { solution: sol } : {}), ...(Object.keys(brief).length ? { brief } : {}) } }, name = `${ASKK[a.kind][0]}: ${(a.text.trim() || x.SOL.find(s => s.id === sol)?.name || "").slice(0, 80)}`, clean = () => { Y.ask = { ...Y.ask, text: "", right: [""], example: "", where: "", never: "" }; };
     if (wait) { x.S.add("flow", what, name); clean(); Y.msg = `On the waiting list. It goes out at ${x.nextAt()}, or when you press Sync now.`; keepY(); return x.redraw(); }
-    await send(x, "flow", what, name, v => { clean(); Y.msg = "Started on the Mac. It comes back here when it needs you. Follow it on the Tracker."; x.S.follow(true); });
+    await send(x, "flow", what, name, v => { clean(); Y.msg = "Started on the Mac. It comes back here when it needs you. The Tracker shows it after each sync."; });
   }
   Truth.owns = b => mine(b) || owns0(b);
   Truth.click = async (e, x) => {

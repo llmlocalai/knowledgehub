@@ -28,7 +28,7 @@ fixed argv list (no shell). Parameters are validated before they reach argv.
 """
 from __future__ import annotations
 
-import fcntl, hmac, json, os, re, shutil, signal, subprocess, sys, threading, time, uuid
+import fcntl, hashlib, hmac, json, os, re, shutil, signal, subprocess, sys, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -839,6 +839,9 @@ PARTS = {"flows": lambda: FLOWS.list(), "runs": lambda: FLOWS.runs(), "scores": 
          "trace": lambda: kh_trace.trace(AI, WORK, list(JOBS.values()), FLOWS.list(), Path(os.environ.get("KH_AGENTS", str(Path.home() / "Library/LaunchAgents"))))}
 
 
+# The pages Loops, Source book and Raw store read these three. They come with the sync like all the others, so no page asks on its own.
+PARTS.update({"loops": lambda: kh_loop.view(), "catalog": lambda: kh_catalog.view(lambda: tables({}, "indexed", tool="kh_catalog.py", wait=120).get("paths")),
+              "raw-inventory": lambda: json.loads((AI / "logs/raw-inventory.json").read_text()) if (AI / "logs/raw-inventory.json").exists() else None})
 PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists() else {"at": 0, "paras": 0, "editions": {}, "exam": []}, facts=lambda: kh_fact.table(), setup=lambda: kh_setup.setup(AI, BANK, COLL), lang=lambda: kh_zh.state(), guide=lambda: guide_state(), desk=lambda: desk())
 
 
@@ -979,7 +982,9 @@ def _act(kind: str, b: dict):
         j = start_job(str(b.get("action", "")), dict(b.get("params") or {}))
         return {"id": j["id"], "cmd": j["cmd"], "status": j["status"]}
     if kind == "cancel":
-        return {"cancelled": cancel_job(str(b.get("id", "")))}
+        i = str(b.get("id", "")); ok, end = cancel_job(i), time.time() + 3
+        while ok and JOBS.get(i, {}).get("status") == "running" and time.time() < end: time.sleep(.1)   # so that the same answer already shows the end
+        return {"cancelled": ok}
     if kind == "flow":
         v = FLOWS.start(b)
         return {"id": v["id"], "status": v["status"]}
@@ -1058,11 +1063,14 @@ def sync(body: dict) -> dict:
                     t = SENT.with_suffix(".tmp")
                     t.write_text(json.dumps(dict(list(sent.items())[-500:]))); t.replace(SENT)
                 results.append(sent[key])
-    out = {"at": time.time(), "results": results, "health": health(), "errors": {}}
-    for k in list(body.get("want") or [])[:20]:
+    out = {"at": time.time(), "results": results, "health": health(), "errors": {}, "tags": {}}
+    have = body.get("have") if isinstance(body.get("have"), dict) else {}
+    for k in list(body.get("want") or [])[:30]:
         if k in PARTS:
             try:
-                out[k] = PARTS[k]()
+                v = PARTS[k](); out["tags"][k] = hashlib.md5(json.dumps(v, sort_keys=True).encode()).hexdigest()[:12]
+                if have.get(k) != out["tags"][k]:                 # the browser holds this one already: it does not cross the line again
+                    out[k] = v
             except Exception as e:  # noqa: BLE001  (one part that fails must not hide the others)
                 out["errors"][k] = str(e)[:200]
     if isinstance(body.get("zh"), list):
@@ -1073,6 +1081,8 @@ def sync(body: dict) -> dict:
     f = body.get("flow") or {}
     if isinstance(f, dict) and kh_flows.ID.fullmatch(str(f.get("id", ""))):
         out["flow"] = FLOWS.view(f["id"], int(f.get("since") or 0))
+    g = str(body.get("log") or ""); lf = logs().get(g) if g else None
+    if g: out["log"] = {"name": g, "tail": tail(lf) if lf and lf.exists() else ["This log is not there any more."]}
     out["jobs"] = {}
     for j in list(body.get("jobs") or [])[:20]:
         v = job_view(j) if re.fullmatch(r"[a-z0-9-]{4,40}", str(j)) else None

@@ -1,11 +1,11 @@
 "use client";
-import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
 import { useBridge } from "@/components/useBridge";
+import { useSync } from "@/components/useSync";
 import { sync } from "@/lib/sync";
 
 // The improvement loops: goals, every task that runs by itself, each run with date, time and result, what stays open and how old the sources are.
@@ -65,7 +65,7 @@ const pc = (v: number | null) => (v === null ? "" : `${Math.floor(v * 1000 + 1e-
 const amount = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export default function Loops() {
-  const live = useBridge<View>("loops").data, client = useQueryClient();
+  const live = useBridge<View>("loops").data, read = useSync().snap?.at;
   const [seen, again] = useState(0), [saved, setSaved] = useState<View | null>(null), [zh, setZh] = useState(false), [ready, setReady] = useState(false);
   useEffect(() => { import("@/lib/loops.json").then(m => setSaved(m.default as unknown as View)); setZh(!!window.KH_TR?.zh); setReady(true); const look = () => again(n => n + 1); window.addEventListener("kh:lang", look); window.addEventListener("kh:zh", look); return () => { window.removeEventListener("kh:lang", look); window.removeEventListener("kh:zh", look); }; }, []);
   const V = live?.goals ? live : saved, onMac = !!live?.goals;
@@ -82,7 +82,7 @@ export default function Loops() {
   const goalName = (g: string) => { const x = GOAL.find(([k]) => g.startsWith(k)); return x ? t(x[1]) : tr(g); };
   const act = async (body: Record<string, unknown>, label: string, ok: Two) => {
     setBusy(true); setSaid("");
-    try { await sync.push("owner", { op: "loops", ...body }, label); await client.invalidateQueries({ queryKey: ["bridge", "loops"] }); setSaid(t(ok)); } catch (e) { setSaid(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+    try { await sync.push("owner", { op: "loops", ...body }, label); setSaid(t(ok)); } catch (e) { setSaid(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   if (!V) return <div className="page"><p>{t(["The loops are being read.", "正在读取循环记录。"])}</p></div>;
   const met = V.goals.filter(g => g.value !== null && g.value >= g.want).length, can = ready && sync.canRun(), systems = V.goals.find(g => g.what.startsWith("all weapon programs"));
@@ -90,13 +90,13 @@ export default function Loops() {
   return (
     <div className="page loops" data-en>
       <PageHeader section={t(["Self-improvement / Loops", "自我改进 / 循环"])} title={t(["Goal: 100 percent.", "目标：100%。"])} accent={t(["Loop by loop", "一轮一轮接近"])}
-        description={<>{t(["Each loop measures, takes the largest gap, tries, tests and keeps only what is proved. Every run stands here with date, time, result and reference.", "每一轮先测量，挑最大的差距，尝试，检验，只留下有证据的。每次运行都写明日期、时间、结果和出处。"])} {t(["How the agent changes its own code:", "智能体怎样改动自己的代码："])} <Link href="/evolution" prefetch={false} className="text-link underline underline-offset-4">{t(["Evolution", "自我进化"])}</Link>. {onMac ? t(["Counted on the Mac,", "在 Mac 上统计，"]) : t(["This is the saved copy. The Mac is not connected. It was counted on", "这是存下来的副本，Mac 没有连接。统计于"])} {ready ? `${day(V.at)}, ${clock(V.at)}` : ""}.</>}
+        description={<>{t(["Each loop measures, takes the largest gap, tries, tests and keeps only what is proved. Every run stands here with date, time, result and reference.", "每一轮先测量，挑最大的差距，尝试，检验，只留下有证据的。每次运行都写明日期、时间、结果和出处。"])} {t(["How the agent changes its own code:", "智能体怎样改动自己的代码："])} <Link href="/evolution" prefetch={false} className="text-link underline underline-offset-4">{t(["Evolution", "自我进化"])}</Link>. {onMac ? t(["Counted on the Mac,", "在 Mac 上统计，"]) : t(["This is the saved copy. The Mac is not connected. It was counted on", "这是存下来的副本，Mac 没有连接。统计于"])} {ready ? `${day(V.at)}, ${clock(V.at)}` : ""}.{onMac && ready && read ? ` ${t([`The next hourly sync is at ${clock(sync.next() / 1000)}. Sync now brings it at once.`, `下一次每小时同步在 ${clock(sync.next() / 1000)}，点“立即同步”马上更新。`])}` : ""}</>}
         meta={[[t(["Goals reached", "已达到的目标"]), `${met} / ${V.goals.length}`], [t(["Weapon systems", "武器系统"]), pc(systems?.value ?? null)], [t(["Loops so far", "累计循环"]), V.count.all], [t(["Kept or explained", "留下或已解释"]), V.count.kept + V.count.explained], [t(["Refused or no find", "拒绝或没有找到"]), V.count.refused + V.count.nothing + V.count.back], [t(["Gaps waiting", "等着试的差距"]), V.waiting ?? 0]]} />
 
       <section className="card loops-set" aria-label={t(["How many loops a day", "每天多少轮"])}>
         <b>{t(["Loops a day", "每天循环次数"])}</b>
         <span role="group">{V.limits.map(x => <button type="button" key={x} className="btn" aria-pressed={V.limit === x} disabled={!can || busy} onClick={() => act({ limit: x }, `Loops: ${x} a day`, [`From now on ${x} loops a day.`, `从现在起每天 ${x} 轮。`])}>{x}</button>)}</span>
-        <button type="button" className="btn btn-ask" disabled={!can || busy} onClick={() => act({ now: true }, "Loops: one now", ["One loop starts now. A small one takes a minute, one with a rebuild up to twenty.", "现在开始一轮。小的约一分钟，要重建数据表的最多二十分钟。"])}><Play size={13} />{t(["Run one now", "现在跑一轮"])}</button>
+        <button type="button" className="btn btn-ask" disabled={!can || busy} onClick={() => act({ now: true }, "Loops: one now", ["One loop starts now. A small one takes a minute, one with a rebuild up to twenty. Press Sync now to see its result.", "现在开始一轮。小的约一分钟，要重建数据表的最多二十分钟。点“立即同步”查看结果。"])}><Play size={13} />{t(["Run one now", "现在跑一轮"])}</button>
         <button type="button" className="btn" disabled={!can || busy} onClick={() => act({ paused: !V.paused }, V.paused ? "Loops: go on" : "Loops: pause", V.paused ? ["The loops go on.", "循环继续。"] : ["The loops are paused.", "循环已暂停。"])}>{V.paused ? <Play size={13} /> : <Pause size={13} />}{V.paused ? t(["Go on", "继续"]) : t(["Pause", "暂停"])}</button>
         <p>{V.off ? t(["The conductor is switched off, so nothing runs.", "总开关已关闭，什么都不运行。"]) : V.paused ? t(["Paused.", "已暂停。"]) : <>{t([`${V.today} today.`, `今天 ${V.today} 轮。`])} {V.next && ready ? t([`Next: ${day(V.next)}, ${clock(V.next)}.`, `下一轮：${day(V.next)} ${clock(V.next)}。`]) : ""} {V.done_by && ready ? t([`At this pace every known gap has been tried by ${day(V.done_by)}.`, `按这个速度，已知的差距到 ${day(V.done_by)} 都会试过一遍。`]) : ""}</>}</p>
         {(said || !can) && <p role="status"><b>{said || t(["The Mac is not connected, so the settings cannot be changed now.", "Mac 没有连接，现在不能更改设置。"])}</b></p>}

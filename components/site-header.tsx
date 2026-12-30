@@ -17,7 +17,7 @@ type Run = { status: string; flow?: string };
 // The one header. Every page has it, the command center included.
 export function SiteHeader() {
   const path = usePathname();
-  const { bridge, jobs, mode } = useJobs();
+  const { bridge, mode } = useJobs();
   const { resolvedTheme, setTheme } = useTheme();
   const [ready, setReady] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -27,8 +27,7 @@ export function SiteHeader() {
   const waiting = desk ? desk.now : flows.filter(f => f.status === "waiting").length + runs.filter(r => r.status === "awaiting_approval" && !r.flow).length;
   const models = useBridge<{ ollama?: { installed_error?: string }; mlx_error?: string }>("models").data;
   const asleep = mode.live && (!!models?.ollama?.installed_error || !!models?.mlx_error);
-  const { list, busy, error, follow } = useSync();
-  const something = mode.live && (follow > 0 || sync.busyOnMac() || jobs.some(j => j.status === "running" && j.mode === "live"));
+  const { list, busy, error } = useSync();
   const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   useEffect(() => {
     setReady(true);
@@ -76,7 +75,6 @@ export function SiteHeader() {
       <div className="kh-tools">
         <Link href="/models" prefetch={false} className="kh-mode" style={{ color: asleep || error ? "var(--bad)" : mode.live ? "var(--ok)" : "var(--mag)" }} title={error || (asleep ? "The Mac is connected. One of its model servers is off." : "") || bridge.health?.detail || (ready && mode.live ? `Next automatic sync ${clock(sync.next())}` : undefined)}>{asleep && !error ? "Models off" : mode.label}</Link>
         <button type="button" className={`btn ${list.length ? "btn-primary" : ""}`} disabled={busy} title={list.length ? `Send ${list.length} waiting and read the Mac now` : "Read the Mac now"} onClick={() => sync.now()}><RefreshCw size={13} />{busy ? "Syncing" : list.length ? `Sync now (${list.length})` : "Sync now"}</button>
-        {something && <button type="button" className="btn" aria-pressed={follow > 0} title="Look every 15 seconds for up to 10 minutes" onClick={() => sync.follow(follow === 0)}>{follow > 0 ? "Following" : "Follow"}</button>}
         <button type="button" className="btn btn-ask" title="Ask how, where, why, who and what comes next" onClick={() => window.dispatchEvent(new Event("kh:guide"))}><MessageCircleQuestion size={14} />Ask the guide</button>
         <button type="button" className="btn" aria-label="Search or run a command" title="Search or run a command (⌘K)" onClick={() => window.dispatchEvent(new Event("kh:palette"))}><Search size={14} /></button>
         <div className="kh-lang" role="group" aria-label="Language" data-en>

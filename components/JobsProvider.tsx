@@ -92,7 +92,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
     if (a.ok && a.value?.id) {
       const rid = a.value.id;
       sync.watchJob(rid);
-      patch(id, j => ({ ...j, remoteId: rid, status: "running", log: [...j.log, `Started on the Mac as job ${rid}. Press Sync now to see how it goes, or Follow.`] }));
+      patch(id, j => ({ ...j, remoteId: rid, status: "running", log: [...j.log, `Started on the Mac as job ${rid}. Press Sync now to see how it goes.`] }));
     } else patch(id, j => ({ ...j, status: "failed", finished: Date.now(), log: [...j.log, `ERROR ${a.error ?? "the Mac refused it"}`] }));
   }), [patch]);
 
@@ -127,7 +127,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
 
   const stop = useCallback(async (j: Job) => {
     if (j.key && !j.remoteId) { sync.drop(j.key); patch(j.id, x => ({ ...x, status: "failed", finished: Date.now(), log: ["Taken off the waiting list. It never ran."] })); return; }
-    try { await sync.push("cancel", { id: j.remoteId }, `Stop: ${j.label}`); setTimeout(() => sync.send([]), 2500); } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
+    try { await sync.push("cancel", { id: j.remoteId }, `Stop: ${j.label}`); } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); }
   }, [patch]);
 
   // Toast once per status change: started, finished, failed.

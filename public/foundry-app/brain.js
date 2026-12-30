@@ -2,7 +2,7 @@
 // Nothing here guesses a link. Texts from the data are escaped before they join any markup.
 (async () => {
   const $ = id => document.getElementById(id), esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), M = v => `$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} million`, sg = v => `${v < 0 ? "−" : "+"}${M(v)}`, sum = l => l.reduce((a, b) => a + b, 0), nm = s => `<span data-en>${esc(s)}</span>`;     // names of ships and words of an official paper stay as printed
-  let D; try { D = await (await fetch("./brain.json")).json(); } catch { $("cap").textContent = "The links could not be loaded."; return; }
+  let D; try { D = await (await fetch("./brain.json" + (window.KH_V || ""))).json(); } catch { $("cap").textContent = "The links could not be loaded."; return; }
   const BY = new Map(D.ships.map(s => [s.id, s])), YEARS = [...new Set(D.ships.flatMap(s => Object.keys(s.sheets)))].sort(), LAST = YEARS.at(-1), KEY = "kh.brain", SITE = (() => { try { return parent !== window && !!parent.document.getElementById("brain-frame"); } catch { return false; } })();
   let DEC = []; try { DEC = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch {}
   const V = { view: "all", ship: "CVN 79", pb: "", year: LAST, step: -1, pipe: -1, want: "", why: "", msg: "", back: "" };
@@ -120,8 +120,8 @@
   svg.addEventListener("keydown", e => { const n = e.target.closest?.("[data-n]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); act(n.dataset.n); } });
   let wide = innerWidth; addEventListener("resize", () => { if (Math.abs(innerWidth - wide) > 40) { wide = innerWidth; draw(); } }); $("year").max = YEARS.length - 1; $("names").innerHTML = D.ships.map(s => `<option value="${esc(s.id)}">`).join("");
   show(); globalThis.KH_TR?.start?.();
-  if (SITE) try {                                                                                // decisions made on another device
-    const r = await fetch("/api/bridge/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actions: [], want: ["desk"] }) }), l = (await r.json())?.desk?.brain || [];
+  if (SITE) try {                                                                                // decisions made on another device, as of the last sync
+    const l = parent.khSync?.get().snap?.desk?.brain || [];
     for (const d of l) if (BY.has(d.ship) && !DEC.some(x => x.ship === d.ship && x.pb === d.pb)) DEC.push({ ship: d.ship, pb: d.pb, expect: d.expect, why: d.why, at: d.at * 1000, seen: d.seen, mac: true });
     if (l.length) { store(); pipe(); }
   } catch {}

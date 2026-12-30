@@ -288,14 +288,18 @@ s = call("scores"); ok("the scoreboard counts runs and missions", s["harness"][0
 # ---- one grouped push and pull
 v = call("sync", {"want": ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads"]})
 ok("one call returns every part", all(k in v for k in ("health", "flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads")) and not v["errors"], v.get("errors"))
+W3 = ["loops", "catalog", "raw-inventory", "sources"]; v = call("sync", {"want": W3}); ok("Loops, Source book and Raw store come with the sync", all(k in v for k in W3) and set(v["tags"]) == set(W3) and not v["errors"], v.get("errors"))
+v2 = call("sync", {"want": W3, "have": {**v["tags"], "loops": "old"}}); ok("what did not change is not sent again", "loops" in v2 and "sources" not in v2 and v2["tags"]["sources"] == v["tags"]["sources"], str(v2)[:200])
 A = [{"key": "aaaa-0001", "kind": "job", "body": {"action": "eval.quiz"}}, {"key": "aaaa-0002", "kind": "flow", "body": {"mission": "script", "params": {"ask": "Write a script that is sent in a group"}}}, {"key": "aaaa-0003", "kind": "job", "body": {"action": "rm"}}]
 v = call("sync", {"actions": A}); r = v["results"]; ok("waiting actions go out together, each with its own answer", [x["ok"] for x in r] == [True, True, False] and "not allowed" in r[2]["error"], str(r))
 n = len(call("flows")["flows"]); v2 = call("sync", {"actions": A}); ok("the same action sent twice runs once", v2["results"] == r and len(call("flows")["flows"]) == n and v2["health"]["running"].count("eval.quiz") == 1)
 until(r[1]["value"]["id"], "waiting"); v = call("sync", {"jobs": [r[0]["value"]["id"], "nope-0000"], "flow": {"id": r[1]["value"]["id"], "since": 0}, "actions": [{"key": "aaaa-0004", "kind": "cancel", "body": {"id": r[0]["value"]["id"]}}, {"key": "aaaa-0005", "kind": "signal", "body": {"flow": r[1]["value"]["id"], "signal": "stop"}}]})
 ok("a sync follows a job and a mission", v["flow"]["id"] == r[1]["value"]["id"] and v["jobs"]["nope-0000"]["status"] == "lost" and v["results"][0]["value"]["cancelled"], str(v)[:300])
+ok("a stopped job is shown as stopped in the same answer", v["jobs"][r[0]["value"]["id"]]["status"] == "cancelled", str(v["jobs"])[:200])
 P.send_signal(signal.SIGTERM); P.wait(5); P = boot(); ok("and still once after a restart", call("sync", {"actions": A})["results"] == r and len(call("flows")["flows"]) == n)
 # ---- faults found on December 21
 put("logs/gap-fill-20261221.log", "Requesting FY2020 ...\n"); v = call("downloads"); ok("a running download shows", v["logs"]["gap-fill-20261221"]["active"] and "Requesting" in call("logs/gap-fill-20261221")["tail"][0])
+v = call("sync", {"log": "gap-fill-20261221"})["log"]; ok("the log you picked comes with the sync", v["name"] == "gap-fill-20261221" and "Requesting" in v["tail"][0], v); ok("and one that is gone says so", "not there" in call("sync", {"log": "no-such-log"})["log"]["tail"][0])
 ok("a second checker with nothing to check is refused", "after the checker" in call("flows", {"mission": "answer", "params": {"ask": "How long do expired funds stay open?"}, "extra": [{"id": "s3", "after": "rerank", "kind": "second"}]})["error"])
 f = call("flows", {"mission": "script", "params": {"ask": "Write a script that checks the PERCENT limit"}})["id"]; until(f, "waiting"); call(f"flows/{f}/signal", {"signal": "approve"}); time.sleep(.5); until(f, "waiting")
 g = call("flows", {"mission": "answer", "rounds": 3, "params": {"ask": "How long do expired funds stay open?"}})["id"]; ok("a mission that waits for an answer frees the models", until(g, "done", "failed", t=15)["status"] == "done"); call(f"flows/{f}/signal", {"signal": "stop"})

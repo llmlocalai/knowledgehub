@@ -21,7 +21,7 @@ const words = (s: string) => (s.toLowerCase().match(/[a-z0-9][a-z0-9_.-]*[a-z0-9
 
 let pack: Promise<Note[]> | undefined;
 async function offline(q: string): Promise<Reply> {
-  pack ??= fetch("/foundry-app/guide-pack.json").then(r => r.json()).then(d => d.notes);
+  pack ??= fetch(`/foundry-app/guide-pack.json${(window as { KH_V?: string }).KH_V ?? ""}`).then(r => r.json()).then(d => d.notes);
   const notes = await pack, t = (s: string) => window.KH_TR?.t(s) ?? s, w = [...new Set(words(q))], han = [...q.matchAll(/(?=([\u3400-\u9fff]{2}))/g)].map(m => m[1]);
   const hit = notes.map(n => {
     const title = words(n.t), all = new Set(words(Object.values(n).flat().filter(x => typeof x === "string").join(" "))), cn = han.length ? `${t(n.t)} ${t(String(n.what ?? ""))}` : "";

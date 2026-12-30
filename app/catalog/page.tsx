@@ -1,5 +1,5 @@
 "use client";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
@@ -26,14 +26,14 @@ export default function Catalog() {
   const [snap, setSnap] = useState<View | null>(null);
   useEffect(() => { import("@/lib/catalog.json").then(m => setSnap(m.default as unknown as View)); }, []);
   const V = live?.kinds?.length ? live : snap, onMac = !!live?.kinds?.length;
-  const [by, setBy] = useState<"source" | "doc">("source"), [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [val, setVal] = useState(0), [open, setOpen] = useState(""), [kind, setKind] = useState("");
+  const [by, setBy] = useState<"source" | "doc">("source"), [q, setQ] = useState(""), [asked, setAsked] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [val, setVal] = useState(0), [open, setOpen] = useState(""), [kind, setKind] = useState("");
   const names = useMemo(() => Object.fromEntries((V?.kinds ?? []).map(k => [k.id, k.name])), [V]), cats = useMemo(() => Object.fromEntries((V?.cats ?? []).map(c => [c.id, c.name])), [V]);
   const rows = useMemo(() => {
     const w = q.toLowerCase().split(/\s+/).filter(Boolean);
     return (V?.kinds ?? []).filter(k => (!cat || k.cat === cat) && (!st || k.status === st) && (!val || k.value === val) && w.every(t => `${k.name} ${k.id} ${cats[k.cat]} ${k.why} ${k.use.join(" ")} ${k.data}`.toLowerCase().includes(t)));
   }, [V, q, cat, st, val, cats]);
   const count = (s: string) => (V?.kinds ?? []).filter(k => k.status === s).length;
-  const papers = (id: string) => { setKind(id); setBy("doc"); setQ(""); setSt(""); };
+  const papers = (id: string) => { setKind(id); setBy("doc"); setQ(""); setAsked(""); setSt(""); };
   return (
     <div className="page">
       <PageHeader section="Library / Source book" title="Every source," accent="and what it is good for"
@@ -41,8 +41,11 @@ export default function Catalog() {
         meta={V ? [["Documents", num(V.docs)], ["Feed a table", num(V.n.facts ?? 0)], ["Searchable", num(V.n.search ?? 0)], ["Not used yet", num((V.n.held ?? 0) + (V.n.looked ?? 0))], ["Kinds of sources", V.kinds.length], ["Missing", count("want")]] : []} />
       <section className="card grid gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Chip on={by === "source"} tap={() => { setBy("source"); setSt(""); }}>By source</Chip><Chip on={by === "doc"} tap={() => { setBy("doc"); setSt(""); }}>By document</Chip>
-          <input value={q} onChange={e => setQ(e.target.value)} aria-label="Find by name" placeholder={by === "source" ? "Find a source: reprogramming, shipbuilding, audit" : "Find a document by name: virginia, 1416, 2025"} className="field min-w-[220px] flex-1" />
+          <Chip on={by === "source"} tap={() => { setBy("source"); setSt(""); }}>By source</Chip><Chip on={by === "doc"} tap={() => { setBy("doc"); setAsked(q); setSt(""); }}>By document</Chip>
+          <form className="flex min-w-[220px] flex-1 gap-2" onSubmit={e => { e.preventDefault(); setAsked(q); }}>
+            <input value={q} onChange={e => setQ(e.target.value)} aria-label="Find by name" placeholder={by === "source" ? "Find a source: reprogramming, shipbuilding, audit" : "Find a document by name: virginia, 1416, 2025"} className="field min-w-0 flex-1" />
+            {by === "doc" && <button type="submit" className="btn btn-primary"><Search size={14} />Find</button>}
+          </form>
         </div>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Status">
           <Chip on={!st} tap={() => setSt("")}>Every status</Chip>
@@ -92,26 +95,30 @@ export default function Catalog() {
             {rows.length === 0 && <p className="p-4">No source matches this filter.</p>}
           </div>
         </Panel>
-      ) : <Docs q={q} cat={cat} status={st} kind={kind} names={names} online={onMac} />}
+      ) : <Docs q={asked} cat={cat} status={st} kind={kind} names={names} online={onMac} at={V.at} />}
     </div>
   );
 }
 
-function Docs({ q, cat, status, kind, names, online }: { q: string; cat: string; status: string; kind: string; names: Record<string, string>; online: boolean }) {
+// The list is asked for by a click: Find, a chip, a page. Typing asks nobody, and a list you saw since the last count is not asked for again.
+const seen = new Map<string, { n: number; rows: Doc[] }>();
+function Docs({ q, cat, status, kind, names, online, at }: { q: string; cat: string; status: string; kind: string; names: Record<string, string>; online: boolean; at: number }) {
   const [page, setPage] = useState(0), [d, setD] = useState<{ n: number; rows: Doc[] } | null>(null), [err, setErr] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: another filter starts at the first page
   useEffect(() => setPage(0), [q, cat, status, kind]);
   useEffect(() => {
     if (!online) return;
+    const ask = String(new URLSearchParams({ q, cat, status, kind, page: String(page) })), had = seen.get(`${at} ${ask}`);
+    if (had) { setD(had); setErr(""); return; }
     const c = new AbortController(), t = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/bridge/catalog-docs?${new URLSearchParams({ q, cat, status, kind, page: String(page) })}`, { cache: "no-store", signal: c.signal }), j = await r.json();
+        const r = await fetch(`/api/bridge/catalog-docs?${ask}`, { cache: "no-store", signal: c.signal }), j = await r.json();
         if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
-        setD(j); setErr("");
+        seen.set(`${at} ${ask}`, j); setD(j); setErr("");
       } catch (e) { if (!c.signal.aborted) setErr(String(e)); }
-    }, 350);
+    }, 50); // one click changes the filter and the page together: one call
     return () => { clearTimeout(t); c.abort(); };
-  }, [q, cat, status, kind, page, online]);
+  }, [q, cat, status, kind, page, online, at]);
   if (!online) return <Panel><p>The list of documents stays on the Mac. It shows here when the Mac is connected.</p></Panel>;
   if (err) return <Panel status="bad" label="The Mac gave no list"><p data-en>{err}</p></Panel>;
   const last = d ? Math.max(0, Math.ceil(d.n / 50) - 1) : 0;
