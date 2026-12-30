@@ -1,5 +1,6 @@
 "use client";
 import { ChevronDown, ChevronRight, Pause, Play } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/hud/PageHeader";
@@ -7,10 +8,10 @@ import { Panel } from "@/components/hud/Panel";
 import { useBridge } from "@/components/useBridge";
 import { useSync } from "@/components/useSync";
 import { sync } from "@/lib/sync";
+import { TASK, type Two } from "@/lib/tasks";
 
 // The improvement loops: goals, every task that runs by itself, each run with date, time and result, what stays open and how old the sources are.
 // Counted on the Mac by bridge/kh_loop_view.py. The copy in lib/loops.json is shown while the Mac is not connected.
-type Two = [string, string];
 type Goal = { ask: string; what: string; value: number | null; want: number; step?: number | null; state: string; missing: string[]; limit: string; next: string; points: [number, number][] };
 type Task = { id: string; every: number; last: number | null; seconds?: number | null; result: string; next: number | null; week: number; today: number; on: boolean };
 type Run = { at: number; task: string; id?: string; kind?: string; name: string; result?: string; text: string; gap?: number[] | null; seconds?: number | null; by?: string; ways?: { way: string; text: string; ok: boolean }[]; refs?: { text: string; file?: string; page?: string | number }[]; goals?: { what: string; before: number; after: number }[]; applied?: number; why?: string };
@@ -18,18 +19,6 @@ type Open = { name: string; kind: string; at: number; times: number; gap?: numbe
 type Clock = { source: string; feeds: string; as_of: string; until?: string | null; published?: string | null; read?: string | null; due?: string | null; state: string; note: string; files: number };
 type View = { at: number; limit: number; limits: number[]; paused: boolean; off: boolean; today: number; every: number; next: number | null; waiting?: number | null; done_by?: number | null; count: Record<string, number>; goals: Goal[]; tasks: Task[]; runs: Run[]; open: Open[]; clock: Clock[]; moves?: { dod: string; year: string; asked: number; enacted: number | null; used: number | null; moved: number }[] };
 
-const TASK: Record<string, { name: Two; what: Two; end: Two }> = {
-  loops: { name: ["Improvement loop", "改进循环"], what: ["Takes the largest gap, tries every known way, tests, keeps or refuses, applies it, measures again", "挑最大的差距，把已知的办法逐个试一遍，检验，留下或拒绝，应用，再测量"], end: ["when every goal is at 100 percent", "所有目标都到 100% 时"] },
-  asks: { name: ["Tables and asks", "全部数据表与要求"], what: ["Builds the tables of all weapon programs again and measures every ask by code", "重新生成所有武器项目的数据表，用代码检查每一项要求"], end: ["when every goal is at 100 percent", "所有目标都到 100% 时"] },
-  mind: { name: ["Lessons from the money files", "从资金数据中学习"], what: ["Learns rules and tests them on cases it has not seen", "自己学规则，再用没见过的数据检验"], end: ["no end date", "没有结束日期"] },
-  ideas: { name: ["Own ideas", "自己的想法"], what: ["Looks for new joins and new kinds of paper", "寻找新的数据关联和新的文件种类"], end: ["no end date", "没有结束日期"] },
-  follow: { name: ["Following the money", "跟踪资金"], what: ["Follows one program through budget books, accounts and contracts", "沿预算书、账户和合同跟踪一个项目"], end: ["when every program is followed", "每个项目都跟踪完时"] },
-  missions: { name: ["Missions it chooses", "自己选的任务"], what: ["Works on the problem that brings the most, four a day at most", "做收益最大的问题，每天最多四个"], end: ["when no problem is left", "没有问题时"] },
-  scout: { name: ["Search for new sources", "寻找新来源"], what: ["Asks Data.gov, the Federal Register and official pages for data that is missing", "向 Data.gov、联邦公报和官方网页寻找缺少的数据"], end: ["no end date", "没有结束日期"] },
-  news: { name: ["Contract announcements", "合同公告"], what: ["Reads the daily announcements into tables", "把每天的公告读成数据表"], end: ["no end date", "没有结束日期"] },
-  engine: { name: ["Changes to its own code", "修改自己的代码"], what: ["Proposes a change and puts it through seven gates (page Evolution)", "提出改动，再过七道关（见“自我进化”页）"], end: ["no end date", "没有结束日期"] },
-  watch: { name: ["Watch and repair", "看护与修复"], what: ["Sees what goes wrong and acts on it", "发现出错的地方并处理"], end: ["no end date", "没有结束日期"] },
-};
 const RESULT: Record<string, { name: Two; tone: string }> = {
   kept: { name: ["Kept", "留下"], tone: "var(--ok)" }, better: { name: ["Better", "变好"], tone: "var(--ok)" }, explained: { name: ["Explained", "已解释"], tone: "var(--acc2)" }, refused: { name: ["Refused", "拒绝"], tone: "var(--bad)" },
   "nothing found": { name: ["Nothing found", "没有找到"], tone: "var(--warn)" }, "no gain": { name: ["No gain", "没有收益"], tone: "var(--warn)" }, "taken back": { name: ["Taken back", "已撤回"], tone: "var(--bad)" }, stopped: { name: ["Stopped", "中断"], tone: "var(--bad)" },
@@ -121,7 +110,7 @@ export default function Loops() {
         </ul>
       </Panel>
 
-      <Panel label={t(["Tasks that run by themselves", "自己运行的任务"])} code={t(["How often, last run, result, next run, end", "频率、上次运行、结果、下次运行、结束"])} flush>
+      <Panel label={t(["Tasks that improve it by themselves", "自己运行的改进任务"])} code={t(["How often, last run, result, next run, end", "频率、上次运行、结果、下次运行、结束"])} actions={<Link href={"/schedule" as Route} prefetch={false} className="btn">{t(["Everything the Mac runs, hour by hour", "Mac 运行的全部任务，按小时"])}</Link>} flush>
         <div className="overflow-x-auto"><table className="tb min-w-[980px]">
           <thead><tr>{([["Task", "任务"], ["How often", "频率"], ["Last run", "上次运行"], ["It took", "用时"], ["Result", "结果"], ["Next run", "下次运行"], ["7 days", "7 天内"], ["Ends", "结束"]] as Two[]).map(h => <th key={h[0]}>{t(h)}</th>)}</tr></thead>
           <tbody>{V.tasks.map(x => {

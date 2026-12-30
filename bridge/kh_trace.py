@@ -133,20 +133,28 @@ def _when(p: dict) -> str:
     return "always on" if p.get("KeepAlive") else "at login"
 
 
-def clock(folder: Path) -> list[dict]:
-    """What the Mac starts by itself. Read from the installed LaunchAgents: name, time, script and log. No environment values."""
+def agents(folder: Path) -> list[dict]:
+    """The installed LaunchAgents of this Mac. A comment inside such a file may hold two dashes: macOS reads it, Python does not. Because of that the learner was missing here until 2026-12-30."""
     out = []
     for f in sorted(Path(folder).glob("com.*.plist")):
         if not re.match(r"com\.(llmpowerhouse|macllp|dodfm|datamatter)\.", f.name):
             continue
         try:
-            p = plistlib.loads(f.read_bytes())
+            b = f.read_bytes()
+            out.append({"Label": f.stem, **plistlib.loads(re.sub(rb"<!--.*?-->", b"", b, flags=re.S) if b.lstrip().startswith(b"<") else b)})
         except Exception:  # noqa: BLE001
             continue
+    return out
+
+
+def clock(folder: Path) -> list[dict]:
+    """What the Mac starts by itself. Read from the installed LaunchAgents: name, time, script and log. No environment values."""
+    out = []
+    for p in agents(folder):
         args = [str(a) for a in p.get("ProgramArguments") or []]
         script = next((a for a in args if re.search(r"\.(py|sh|command)$", a)), " ".join(args[:4]))
         port = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == "--port"), "")
-        out.append({"label": p.get("Label", f.stem), "when": _when(p), "script": clean(script)[:200], "args": clean(" ".join(a for a in args[args.index(script) + 1:] if len(a) < 40))[:120] if script in args else "", "port": port, "log": p.get("StandardOutPath", "")})
+        out.append({"label": p["Label"], "when": _when(p), "script": clean(script)[:200], "args": clean(" ".join(a for a in args[args.index(script) + 1:] if len(a) < 40))[:120] if script in args else "", "port": port, "log": p.get("StandardOutPath", "")})
     return out
 
 

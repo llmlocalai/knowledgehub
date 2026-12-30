@@ -288,7 +288,7 @@ s = call("scores"); ok("the scoreboard counts runs and missions", s["harness"][0
 # ---- one grouped push and pull
 v = call("sync", {"want": ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads"]})
 ok("one call returns every part", all(k in v for k in ("health", "flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads")) and not v["errors"], v.get("errors"))
-W3 = ["loops", "catalog", "raw-inventory", "sources"]; v = call("sync", {"want": W3}); ok("Loops, Source book and Raw store come with the sync", all(k in v for k in W3) and set(v["tags"]) == set(W3) and not v["errors"], v.get("errors"))
+W3 = ["loops", "catalog", "raw-inventory", "sources", "schedule"]; v = call("sync", {"want": W3}); ok("Loops, Source book, Raw store and Mac schedule come with the sync", all(k in v for k in W3) and set(v["tags"]) == set(W3) and not v["errors"], v.get("errors"))
 v2 = call("sync", {"want": W3, "have": {**v["tags"], "loops": "old"}}); ok("what did not change is not sent again", "loops" in v2 and "sources" not in v2 and v2["tags"]["sources"] == v["tags"]["sources"], str(v2)[:200])
 A = [{"key": "aaaa-0001", "kind": "job", "body": {"action": "eval.quiz"}}, {"key": "aaaa-0002", "kind": "flow", "body": {"mission": "script", "params": {"ask": "Write a script that is sent in a group"}}}, {"key": "aaaa-0003", "kind": "job", "body": {"action": "rm"}}]
 v = call("sync", {"actions": A}); r = v["results"]; ok("waiting actions go out together, each with its own answer", [x["ok"] for x in r] == [True, True, False] and "not allowed" in r[2]["error"], str(r))

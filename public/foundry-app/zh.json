@@ -7884,5 +7884,10 @@
 "Press Sync now to see how it goes.": "点“立即同步”看进展。",
 "Press Sync now to see its steps.": "点“立即同步”看它的步骤。",
 "Reading the log…": "正在读取日志…",
-"Press the log on the left to read all of it.": "点左边的日志可以看全文。"
+"Press the log on the left to read all of it.": "点左边的日志可以看全文。",
+"Mac schedule": "Mac 日程",
+"Every task it runs, by day and hour": "按天和小时列出它运行的每个任务",
+"Every task it runs, by day and hour.": "按天和小时列出它运行的每个任务。",
+"Open the Mac schedule": "打开 Mac 日程",
+"Mac schedule page": "Mac 日程页"
 }

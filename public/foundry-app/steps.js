@@ -97,7 +97,7 @@ const JOURNEYS = [
   ] },
   { id: "night", name: "While you sleep", ask: "What does the Mac do by itself?", color: "#8fb4dd", steps: [
     { id: "clock", toon: "clock", name: "The clock starts it", say: "The Mac has its own alarm clock. These programs start without anyone pressing a button.", like: "Like a sprinkler that knows when to water.",
-      by: "The clock of macOS, called launchd.", script: "com.llmpowerhouse.*.plist", dir: "~/Library/LaunchAgents", cmd: "launchctl list", reads: "Its schedule", writes: "Nothing", log: "One log per program", see: "clock", none: "There is no button here. The clock works by itself." },
+      by: "The clock of macOS, called launchd.", script: "com.llmpowerhouse.*.plist", dir: "~/Library/LaunchAgents", cmd: "launchctl list", reads: "Its schedule", writes: "Nothing", log: "One log per program", see: "clock", do: { link: "/schedule", label: "Open the Mac schedule" } },
     { id: "shift", toon: "night", name: "The night shift", say: "At 3:15 AM it downloads, reads, files, studies and tests, one after the other. Each step says if it worked.", like: "Like bakers who work while the town sleeps.",
       do: { link: "/monitor", label: "Read the night log" }, by: "The clock, at 3:15 AM. A longer one runs once a week.", script: "daily-cycle.sh", dir: `${DFM}/_collector`, cmd: "daily-cycle.sh daily", model: "Different ones for each step", reads: "Everything new", writes: "The library, the notes, the scores", log: "logs/daily-cycle.log", see: "night" },
     { id: "quiz", block: "evals", toon: "exam", name: "It tests itself", say: "75 questions with known answers go through the real AI. If the score drops, something broke.", like: "Like stepping on the scale once a week.",

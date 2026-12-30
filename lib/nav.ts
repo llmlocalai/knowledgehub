@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { Activity, BookCopy, BookMarked, Armchair, BookOpen, Boxes, Building2, ClipboardList, Cpu, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, type LucideIcon, Network, Map as MapIcon, Medal, PackageCheck, RefreshCw, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
+import { Activity, BookCopy, BookMarked, Armchair, BookOpen, Boxes, Building2, CalendarClock, ClipboardList, Cpu, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, type LucideIcon, Network, Map as MapIcon, Medal, PackageCheck, RefreshCw, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
 
 export type NavItem = { href: Route; label: string; icon: LucideIcon; hint?: string };
 
@@ -39,6 +39,7 @@ export const MENUS: { label: string; items: NavItem[] }[] = [
   {
     label: "System",
     items: [
+      { href: "/schedule" as Route, label: "Mac schedule", icon: CalendarClock, hint: "Every task it runs, by day and hour" },
       { href: "/install" as Route, label: "Install list", icon: PackageCheck, hint: "Programs, models, libraries, keys" },
       { href: "/monitor", label: "Downloads", icon: Gauge, hint: "Transfers and collector logs" },
       { href: "/models", label: "Models", icon: Cpu, hint: "What is loaded in memory" },

@@ -49,6 +49,7 @@ import kh_owner  # noqa: E402
 import kh_ref  # noqa: E402
 import kh_setup  # noqa: E402
 import kh_signs  # noqa: E402
+import kh_tasks  # noqa: E402
 import kh_trace  # noqa: E402
 import kh_zh  # noqa: E402
 
@@ -839,8 +840,35 @@ PARTS = {"flows": lambda: FLOWS.list(), "runs": lambda: FLOWS.runs(), "scores": 
          "trace": lambda: kh_trace.trace(AI, WORK, list(JOBS.values()), FLOWS.list(), Path(os.environ.get("KH_AGENTS", str(Path.home() / "Library/LaunchAgents"))))}
 
 
-# The pages Loops, Source book and Raw store read these three. They come with the sync like all the others, so no page asks on its own.
-PARTS.update({"loops": lambda: kh_loop.view(), "catalog": lambda: kh_catalog.view(lambda: tables({}, "indexed", tool="kh_catalog.py", wait=120).get("paths")),
+AGENTS = Path(os.environ.get("KH_AGENTS", str(Path.home() / "Library/LaunchAgents")))
+LOOPVIEW = {"at": 0.0, "v": None}
+
+
+def loop_view() -> dict:
+    """One sync shows the loops on two pages: read once, so both pages have the same numbers."""
+    if time.time() - LOOPVIEW["at"] > 20:
+        LOOPVIEW.update(v=kh_loop.view(), at=time.time())
+    return LOOPVIEW["v"]
+
+
+def flow_rows() -> list[dict]:
+    with FLOWS.cv:
+        return [{k: s.get(k) for k in ("mission", "started", "finished", "auto")} for s in FLOWS.mem.values() if s.get("started")]
+
+
+def tally():
+    """Count the tasks of this Mac twice an hour, also when no page is open. Reads only what the logs have written since."""
+    time.sleep(45)
+    while True:
+        try:
+            kh_tasks.update(AI, LAB, flow_rows(), AGENTS, loop_view()["tasks"])
+        except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
+            sys.stderr.write(f"tasks: {type(e).__name__}: {e}\n")
+        time.sleep(1800)
+
+
+# The pages Loops, Source book, Raw store and Mac schedule read these. They come with the sync like all the others, so no page asks on its own.
+PARTS.update({"loops": lambda: loop_view(), "schedule": lambda: kh_tasks.view(AI, LAB, AGENTS, flow_rows(), loop_view()["tasks"], wait=False), "catalog": lambda: kh_catalog.view(lambda: tables({}, "indexed", tool="kh_catalog.py", wait=120).get("paths")),
               "raw-inventory": lambda: json.loads((AI / "logs/raw-inventory.json").read_text()) if (AI / "logs/raw-inventory.json").exists() else None})
 PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists() else {"at": 0, "paras": 0, "editions": {}, "exam": []}, facts=lambda: kh_fact.table(), setup=lambda: kh_setup.setup(AI, BANK, COLL), lang=lambda: kh_zh.state(), guide=lambda: guide_state(), desk=lambda: desk())
 
@@ -1033,7 +1061,7 @@ def paper(words: str) -> dict:
 
 
 def sync(body: dict) -> dict:
-    results = []
+    results = []; LOOPVIEW["at"] = 0.0
     acts = [a for a in list(body.get("actions") or [])[:20] if isinstance(a, dict)]
     if acts:
         with SYNC_LOCK:
@@ -1235,7 +1263,7 @@ if __name__ == "__main__":
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
         CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]))
         FLOWS.held_fn = RISKS.held
-        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=loops, daemon=True, name="loops").start(); threading.Thread(target=news, daemon=True, name="news").start()
+        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=loops, daemon=True, name="loops").start(); threading.Thread(target=tally, daemon=True, name="tally").start(); threading.Thread(target=news, daemon=True, name="news").start()
 
     def shift_again():
         """Within ten minutes of the stop, and once. The engine keeps its queue on disk, so only the run at work is lost."""
