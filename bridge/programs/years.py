@@ -21,8 +21,8 @@ def listed(D):
             buf=[] if re.search(r'Introduction|Overview|^FY 20|in Millions|^Page$|Summary$|^i+$|^i?[vx]+$|^\d+ ?- ?\d+$| – ',L[j]) else buf+[L[j]]; j+=1
     return out
 PLAN={3:lambda v:v,5:lambda v:(v[0],v[1],v[4]),7:lambda v:(v[0],v[3] or v[1]+v[2],v[6] or v[4]+v[5])}      # which columns are the three years
-def page(p):
-    """The table on a system's page: rows (research or procurement, services, three years). Numbers are placed by their column."""
+def page(p,raw=False):
+    """The table on a system's page: rows (research or procurement, services, three years). Numbers are placed by their column. raw: every column of money as printed, so that the kinds of money (discretionary, mandatory) stay apart."""
     W_=defaultdict(list); R=[]
     for x0,y0,x1,y1,w,*_ in p.get_text('words'): W_[round((y0+y1)/2)].append((x0,x1,w))
     for y in sorted(W_):
@@ -44,12 +44,12 @@ def page(p):
         if re.match(r'RDT',u): sec='R'
         elif u.startswith('PROC'): sec='P'
         if not n: continue
-        x=list(PLAN[len(C)](v))
+        x=list(v if raw else PLAN[len(C)](v))
         if u.startswith('TOTAL'): tot=x
         elif u.startswith('SUBTOTAL') or not u and leaf: sub[sec]=x
         elif u.startswith(('RDT','PROC')): sub[sec]=x
         elif sec: leaf.append((sec,tuple(sorted({DEP[t] for t in re.split(r'[^A-Z]+',u) if t in DEP})),x))
-    out=[]; add=lambda L:[round(sum(q[i] for q in L),1) for i in range(3)]; same=lambda a,b:all(abs(p-q)<=.01*max(abs(q),1)+1.5 for p,q in zip(a,b))
+    out=[]; n_=len(C) if raw else 3; add=lambda L:[round(sum(q[i] for q in L),1) for i in range(n_)]; same=lambda a,b:all(abs(p-q)<=.01*max(abs(q),1)+1.5 for p,q in zip(a,b))
     for s in('R','P'):
         l=[q for q in leaf if q[0]==s]; g=sub.get(s); w=[q for q in l if q[1]]
         if l and len(w)==len(l) and (not g or same(add([q[2] for q in l]),g)):
@@ -57,10 +57,34 @@ def page(p):
             for q in l: m[q[1]].append(q[2])
             out+=[(s,d,add(x)) for d,x in m.items()]
         else:
-            t=add([q[2] for q in l]) if l else [0,0,0]; x=t if not g or sum(t)>sum(g) and not same(t,g) else g       # modifications stand below the subtotal
+            t=add([q[2] for q in l]) if l else [0]*n_; x=t if not g or sum(t)>sum(g) and not same(t,g) else g       # modifications stand below the subtotal
             if any(x): out.append((s,(),x))
     if not out or not tot or not same(add([q[2] for q in out]),tot): return None
     return dict(rows=out,v=tot)
+def kinds(q,y):
+    """Each row in the kinds of money of the book: the year before last, last year discretionary and mandatory, this year discretionary and mandatory. Only when the page's own totals agree."""
+    n=len(q['rows'][0][2]); out=[]
+    for s,d,v in q['rows']:
+        if n==7: w=[v[0],v[1],v[2],v[4],v[5]]; ok=abs(v[1]+v[2]-v[3])<=1.2 and abs(v[4]+v[5]-v[6])<=1.2
+        elif n==5 and y>=2026: w=[v[0],v[1],0.,v[2],v[3]]; ok=abs(v[2]+v[3]-v[4])<=1.2
+        else: return None
+        out.append((s,d,[float(z) for z in w],ok))
+    return out
+def loose(t,rows):
+    """A page whose columns are shifted in print. The numbers of its two rows still say which kind of money they are: two of them add up to the third."""
+    if not rows or any(d for _,d,_ in rows) or len(rows)>2: return None
+    out=[]
+    for sec,_,v in rows:
+        m=re.search((r'RDT&E' if sec=='R' else r'Procurement')+r'((?:\s+(?:-|[\d,]+\.\d))+)',t); N=[num(w) for w in re.findall(r'[\d,]+\.\d',m[1])] if m else []
+        if len(N)<4: return None
+        w=[N[0],N[1],0.]; r=N[3:]
+        if len(N)>4 and abs(N[1]+N[2]-N[3])<=1.2: w[2]=N[2]; r=N[4:]
+        elif abs(N[1]-N[2])>.2: return None
+        if not r: return None
+        w+=[r[0],r[1]] if len(r)>2 and abs(r[0]+r[1]-r[2])<=1.2 else [r[0],0.]
+        if any(abs(a-b)>1.2 for a,b in zip((w[0],w[1]+w[2],w[3]+w[4]),v)): return None
+        out.append((sec,(),w,True))
+    return out
 def lines(y):
     """P-1 and R-1 of one budget: every line, base, overseas, emergency and mandatory money of a year together."""
     out=defaultdict(lambda:[0.,0.,0.]); title={}; mods=set(); mand=defaultdict(lambda:[0.,0.,0.])
@@ -88,6 +112,17 @@ def parts(y):
     for i,n,fy,v in J.execute(f"select item,name,fy,value from part where {q}"): V[('item',*ids[i],n)][fy-y+2]=v or 0; T[('item',*ids[i],n)]=n
     for i,l,n,fy,v in J.execute(f"select item,line,name,fy,sum(value) from spare where {q} group by 1,2,3,4"): V[('spares',*ids[i],f'{l} {n}')][fy-y+2]+=v or 0; T[('spares',*ids[i],f'{l} {n}')]=n
     return {k:tuple(v) for k,v in V.items() if k[1] and any(v)},T
+AIR=[('F-35C',r'F-35C|JSF CV'),('F-35B',r'F-35B|JSF STOVL'),('CH-53K',r'CH-53K'),('CMV-22',r'CMV-22'),('MV-22',r'\bMV-22|\bV-22'),('E-2D',r'E-2D|E-2C/D|E-2 Series|E-2 AHE'),('MQ-25',r'MQ-25'),('MQ-9',r'MQ-9|Marine Group 5'),('MQ-4C',r'MQ-4|BAMS'),('P-8A',r'\bP-8'),('KC-130J',r'KC-130J'),('F/A-18 IRST',r'F/?A-18.*IRST'),('F/A-18 A-D',r'F/?A-18 ?A'),('F/A-18E/F',r'F/?A-18 ?E|F-18 Series'),('EA-18G',r'E/?A-18G'),('H-1',r'AH-1|\bH-1\b'),('VH-92A',r'VH-92'),('MH-60R',r'MH-60R'),('MH-60S',r'MH-60S'),('E-6B',r'\bE-6'),('NGJ',r'NGJ|Next Generation Jammer')]
+def by_aircraft(y):
+    """Spares by aircraft from the running text of the Navy's spares exhibit. Each year stands in the book of its own request, so the two older years are requests, not what was used."""
+    try: R=json.load(open(W+'listed.json'))
+    except OSError: return {},{}
+    V=defaultdict(lambda:[0.,0.,0.]); T={}
+    for r in R:
+        if r['pb']==r['fy'] and y-2<=r['fy']<=y and (r['code'][:1]=='9' or r['code']=='0930') and r['adds'] is not None:
+            a=next((n for n,x in AIR if re.search(x,r['name'],re.I)),None)
+            if a: k=('listed',r['account'],r['line'],f"{r['code']} {a}"); V[k][r['fy']-y+2]+=r['value']; T[k]=f"{a}, {r['section'].title()[:60]}"
+    return {k:tuple(v) for k,v in V.items() if v[2] or v[1]},T
 if __name__=='__main__':
     KEY={};V={};MODS={};NAME=defaultdict(set);TITLE={}
     for y in YEARS:
@@ -98,10 +133,11 @@ if __name__=='__main__':
             m=re.findall(r'(?m)^\s*(\d+-\d+)\s*$',p.get_text())
             if i>=8 and len(m)==1: no.setdefault(m[0],i)
         for x in K.values():
+            x['text']=' '.join(D[no[x['page']]].get_text().split()) if x['page'] in no else ''
             t=page(D[no[x['page']]]) if x['page'] in no else None; x['rows']=t['rows'] if t else None; x['list']=x['v']; good+=bool(t)
             if t: x['v']=t['v']
-            x['text']=' '.join(D[no[x['page']]].get_text().split()) if x['page'] in no else ''
-        L,t,MODS[y],Q=lines(y); X,t2=parts(y); V[y]={**L,**X,**Q}; KEY[y]=K; TITLE[y]={k[1:3]:n for k,n in t.items()}
-        for k,n in (*t.items(),*t2.items()): NAME[k].add(n)
+            q=page(D[no[x['page']]],True) if t else None; x['kinds']=(kinds(q,y) if q else None) or (loose(x.get('text') or '',x.get('rows')) if y>=2026 else None)
+        L,t,MODS[y],Q=lines(y); X,t2=parts(y); Z,t3=by_aircraft(y); V[y]={**L,**X,**Q,**Z}; KEY[y]=K; TITLE[y]={k[1:3]:n for k,n in t.items()}
+        for k,n in (*t.items(),*t2.items(),*t3.items()): NAME[k].add(n)
         NAME.update({k:{'mandatory money'} for k in Q}); print(y,len(K),'systems,',good,'pages read as tables,',len(L),'lines,',len(X),'parts, total',[round(sum(v[j] for v in L.values())/1e3,1) for j in range(3)])
     pickle.dump(dict(KEY=KEY,V=V,NAME=dict(NAME),TITLE=TITLE,MODS=MODS),open(W+'years.pkl','wb'))

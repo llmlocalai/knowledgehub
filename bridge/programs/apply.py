@@ -1,6 +1,6 @@
 """Puts what the loop proved into the picture: a line that DoD's figures give to a program moves there; printed parts of mixed lines are written down as parts."""
 import os,json,pickle
-W=os.path.expandvars('$WP_WORK/'); B=pickle.load(open(W+'b1.pkl','rb')); F=json.load(open(W+'multi.json')); LK=json.load(open(W+'link.json')); parts=[]; moved=[]; out=[]
+W=os.path.expandvars('$WP_WORK/'); B=pickle.load(open(W+('b1.link.pkl' if os.path.exists(W+'b1.link.pkl') else 'b1.pkl'),'rb')); F=json.load(open(W+'multi.json')); LK=json.load(open(W+'link.json')); parts=[]; moved=[]; out=[]
 hand={s['name'] for s in B['S']}-{'Missile Defense System (MDA)'}       # the umbrella gives its lines to its parts
 acc={}                                                       # of several programs that DoD counts as one system, the one that already uses the account gets the line
 for (a_,l_),o in B['own'].items(): acc.setdefault(o[0],[]).append(a_)

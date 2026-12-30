@@ -17,11 +17,11 @@
   ],
   "parts": [
    {
-    "what": "all weapon programs: DoD's own list of systems, our FY2027 money within 5 percent of DoD's",
+    "what": "all weapon programs: DoD's own list of systems, our FY2027 money within 5 percent of DoD's figure (page or list of DoD's book)",
     "weight": 3,
-    "want": 0.95,
-    "measure": "select avg(ok) from (select dod, max(abs(sum27-dod27) <= .05*max(dod27,1)) ok from programs where dod is not null group by dod)",
-    "missing": "select dod, 'DoD', round(max(dod27)), 'ours', round(max(sum27)) from programs where dod is not null group by dod having abs(max(sum27)-max(dod27)) > .05*max(dod27) order by abs(max(sum27)-max(dod27)) desc",
+    "want": 1.0,
+    "measure": "select avg(ok) from (select dod, max(meets is not null) ok from programs where dod is not null group by dod)",
+    "missing": "select dod, 'DoD', round(max(dod27)), 'ours', round(max(sum27)) from programs where dod is not null group by dod having max(meets is not null)=0 order by abs(max(sum27)-max(dod27)) desc",
     "words": [
      "program",
      "weapon",
@@ -52,14 +52,19 @@
      {
       "name": "learn on several years of DoD's book at once",
       "used": "select count(*) from parts where proof like '%several books%'"
+     },
+     {
+      "name": "spares printed by aircraft in the exhibit P-18 (found December 29, 2026)",
+      "used": "select count(*) from parts where proof like '%printed by aircraft%'"
      }
-    ]
+    ],
+    "step": 0.95
    },
    {
-    "what": "DoD's own list: rows of the system pages (research or procurement, by service) that are equal in all three years",
+    "what": "DoD's own list: rows of the system pages that are equal in all three years, or whose difference is proved to stand in DoD's own book",
     "weight": 2,
-    "want": 0.9,
-    "measure": "select 1.0*rows_equal/rows_dod from tests",
+    "want": 1.0,
+    "measure": "select 1.0*(rows_equal+rows_explained)/rows_dod from tests",
     "missing": "select dod, 'DoD', round(max(dod27)), 'open, three years together', round(max(row_gap)) from programs where dod is not null and row_gap>5 group by dod order by max(row_gap) desc",
     "words": [
      "modification",
@@ -78,19 +83,25 @@
      {
       "name": "the Columbia class in FY2026: $1,973 million of mandatory money that the P-1 does not print by ship",
       "used": "select count(*) from parts where proof like '%P.L. 119-21 spend plan%'"
+     },
+     {
+      "name": "the improvement loop on each open row (kh_loop.py)",
+      "used": "select count(*) from tests where found>0"
      }
-    ]
+    ],
+    "step": 0.9
    },
    {
     "what": "all lines: dollars that stand on a named program (without classified lines)",
-    "want": 0.98,
+    "want": 1.0,
     "measure": "select sum(case when pid<>'rest' then f2126+coalesce(req27,0)+coalesce(mand27,0) end)/sum(f2126+coalesce(req27,0)+coalesce(mand27,0)) from lines where b4<>'9999999999' and title not like '%lassified%'",
-    "missing": "select account, b4, title from lines where pid='rest' and b4<>'9999999999' and title not like '%lassified%' order by f2126 desc"
+    "missing": "select account, b4, title from lines where pid='rest' and b4<>'9999999999' and title not like '%lassified%' order by f2126 desc",
+    "step": 0.98
    },
    {
     "what": "SFIS and line of accounting: elements found of the 17 that public sources can hold",
     "weight": 2,
-    "want": 0.9,
+    "want": 1.0,
     "measure": "select avg(min(elements,17)/17.0) from programs where coalesce(auto,0)=0 and fund>0",
     "missing": "select program, elements, 'of 17' from programs where coalesce(auto,0)=0 and fund>100 order by elements, fund desc",
     "limit": "Funding center, cost center, WBS and work order stand only in the ledgers.",
@@ -111,12 +122,13 @@
       "name": "J-book contract tables (P-5a, R-3) for programs whose awards carry no code",
       "used": "select count(*) from elements where element like '%P-5a%'"
      }
-    ]
+    ],
+    "step": 0.9
    },
    {
     "what": "confidence in obligated: dollars that are not Low",
     "weight": 2,
-    "want": 0.9,
+    "want": 1.0,
     "measure": "select sum(share) from sure where item='Obligated' and grade in('High','Medium')",
     "missing": "select program, 'between', round(lo), 'and', round(hi) from programs where coalesce(auto,0)=0 and c_obl='Low' order by hi-lo desc",
     "words": [
@@ -141,25 +153,56 @@
       "name": "contracts found through the contractors that P-5a and R-3 name",
       "used": "select count(*) from programs where w_obl like '%P-5a%'"
      }
-    ]
+    ],
+    "step": 0.9
    },
    {
     "what": "PPBE, planning: weapon programs with a plan for FY2028 to FY2031",
-    "want": 0.9,
+    "want": 1.0,
     "measure": "select avg(plan is not null) from programs where coalesce(auto,0)=0 and all27>0",
-    "missing": "select program from programs where coalesce(auto,0)=0 and all27>0 and plan is null order by all27 desc"
+    "missing": "select program from programs where coalesce(auto,0)=0 and all27>0 and plan is null order by all27 desc",
+    "step": 0.9
    },
    {
     "what": "PPBE, budget and execution: request, enacted, obligated and spent for each program with FY2026 money",
-    "want": 0.98,
-    "measure": "select avg(req26 is not null and en26 is not null and ob is not null and out is not null) from programs where coalesce(auto,0)=0 and fund26>0"
+    "want": 1.0,
+    "measure": "select avg(req26 is not null and en26 is not null and ob is not null and out is not null) from programs where coalesce(auto,0)=0 and fund26>0",
+    "step": 0.98
    },
    {
-    "what": "cost: dollars of weapon programs with a total acquisition cost",
-    "want": 0.9,
+    "what": "cost: dollars of weapon programs with a dated official figure: a total, a partial total, or all years to FY2031 as DoD's books print them",
     "weight": 2,
-    "measure": "select sum(case when total is not null or book_total is not null then fund end)/sum(fund) from programs where coalesce(auto,0)=0",
-    "missing": "select program, round(fund) from programs where coalesce(auto,0)=0 and total is null and book_total is null order by fund desc",
+    "want": 1.0,
+    "step": 0.98,
+    "measure": "select sum(case when total is not null or book_total is not null or est_total is not null then fund end)/sum(fund) from programs where coalesce(auto,0)=0",
+    "missing": "select program, round(fund) from programs where coalesce(auto,0)=0 and total is null and book_total is null and est_total is null order by fund desc",
+    "words": [
+     "cost",
+     "acquisition",
+     "estimate",
+     "program"
+    ],
+    "angles": [
+     {
+      "name": "GAO's cost pictures read by code (July 2026)",
+      "used": "select count(*) from programs where est_by='GAO'"
+     },
+     {
+      "name": "one sentence in an official paper, with a second reader",
+      "used": "select count(*) from programs where est_by in('CBO','CRS')"
+     },
+     {
+      "name": "all years in DoD's budget books",
+      "used": "select count(*) from programs where est_by='DoD budget books'"
+     }
+    ]
+   },
+   {
+    "what": "cost: dollars of weapon programs with a total for the whole program from an official paper",
+    "want": 1.0,
+    "weight": 2,
+    "measure": "select sum(case when total is not null or book_total is not null or est_whole=1 then fund end)/sum(fund) from programs where coalesce(auto,0)=0",
+    "missing": "select program, round(fund) from programs where coalesce(auto,0)=0 and total is null and book_total is null and coalesce(est_whole,0)=0 order by fund desc",
     "words": [
      "cost",
      "program",
@@ -181,20 +224,27 @@
      {
       "name": "GAO weapon assessments",
       "used": "select count(*) from programs where w_cost like '%GAO%'"
+     },
+     {
+      "name": "GAO's cost pictures read by code (July 2026)",
+      "used": "select count(*) from programs where est_by='GAO'"
      }
-    ]
+    ],
+    "step": 0.9,
+    "limit": "For these programs no public paper in the library gives a total. The loop looks again when a new paper comes."
    },
    {
     "what": "cost: dollars of weapon programs with operating and support cost",
-    "want": 0.7,
+    "want": 1.0,
     "measure": "select sum(case when operate>0 then fund end)/sum(fund) from programs where coalesce(auto,0)=0",
     "missing": "select program, round(fund) from programs where coalesce(auto,0)=0 and coalesce(operate,0)=0 order by fund desc",
-    "limit": "Only programs that must send a SAR print it."
+    "limit": "Only programs that must send a SAR print it.",
+    "step": 0.7
    },
    {
     "what": "does the method hold: figures right in DoD's FY2025 book, learned from the other books only",
     "weight": 2,
-    "want": 0.9,
+    "want": 1.0,
     "measure": "select exam2025_new from tests",
     "angles": [
      {
@@ -209,12 +259,13 @@
       "name": "modification lists by aircraft (P-3A) for the Navy aircraft whose procurement row stays open",
       "used": "select count(*) from parts where proof like '%P-3A%'"
      }
-    ]
+    ],
+    "step": 0.9
    },
    {
     "what": "does the method hold, harder: the same book, learned only from older books, as it would be next February",
     "weight": 1,
-    "want": 0.9,
+    "want": 1.0,
     "measure": "select exam2025_strict from tests",
     "angles": [
      {
@@ -229,12 +280,13 @@
       "name": "modification lists by aircraft (P-3A) for the Navy aircraft whose procurement row stays open",
       "used": "select count(*) from parts where proof like '%P-3A%'"
      }
-    ]
+    ],
+    "step": 0.9
    },
    {
     "what": "cost: programs with a 2026 report whose contracts show price, ceiling and performance",
     "weight": 1,
-    "want": 0.9,
+    "want": 1.0,
     "measure": "select avg(coalesce(deals,0)>0) from programs where report='2026-04'",
     "missing": "select program from programs where report='2026-04' and coalesce(deals,0)=0 order by all27 desc",
     "words": [],
@@ -244,7 +296,8 @@
       "used": "select count(*) from deals"
      }
     ],
-    "limit": "The reports of the Virginia class, DDG 51 and Trident II leave the price fields empty."
+    "limit": "The reports of the Virginia class, DDG 51 and Trident II leave the price fields empty.",
+    "step": 0.9
    }
   ]
  },
@@ -260,7 +313,7 @@
    {
     "what": "CVN 79: questions of the readers that are answered with proof",
     "weight": 2,
-    "want": 0.8,
+    "want": 1.0,
     "measure": "select avg(state='answered') from weapon_cost_cvn79",
     "missing": "select ask from weapon_cost_cvn79 where state<>'answered'",
     "words": [
@@ -289,12 +342,13 @@
       "name": "the second AI reads the answers to its own questions",
       "used": "select count(*) from weapon_cost_cvn79 where id like 'own-%' and state='answered'"
      }
-    ]
+    ],
+    "step": 0.8
    },
    {
     "what": "F-35: questions of the readers that are answered with proof",
     "weight": 2,
-    "want": 0.8,
+    "want": 1.0,
     "measure": "select avg(state='answered') from weapon_cost_f35",
     "missing": "select ask from weapon_cost_f35 where state<>'answered'",
     "words": [
@@ -322,6 +376,81 @@
      {
       "name": "the second AI reads the answers to its own questions",
       "used": "select count(*) from weapon_cost_f35 where id like 'own-%' and state='answered'"
+     }
+    ],
+    "step": 0.8
+   }
+  ]
+ },
+ {
+  "id": "improvement-loops",
+  "asked": "2026-12-29",
+  "words": "so set metrics then loop and iteration to reach that, the goal is 100% for dod weaspons systems, there are many different sources, and have different time stamp and cut off time of the data and information, we need to properly capture it ... with limit to looping and iterations to improve like 3 or 10 or 100 loops per day ... i want a new front ui page to clearly display self improvement looping iteration tasks, by time, date, frequency, and result, frequency, and end date if available.",
+  "tables": [
+   "programs/loops.json",
+   "programs/loop-day.json",
+   "programs/clock.json",
+   "programs/tests.json",
+   "programs/programs.json"
+  ],
+  "parts": [
+   {
+    "what": "loops: the day's number of loops was run, or nothing was left to try",
+    "weight": 1,
+    "want": 1.0,
+    "step": 1.0,
+    "measure": "select min(1.0, 1.0*ran/due) from \"loop_day\"",
+    "missing": "",
+    "words": [],
+    "angles": []
+   },
+   {
+    "what": "loops: every finding that was kept has its proof, its chance and its reference",
+    "weight": 2,
+    "want": 1.0,
+    "step": 1.0,
+    "measure": "select avg(refs>0 and proof=1) from loops where result in('kept','explained')",
+    "missing": "select id, name from loops where result in('kept','explained') and not(refs>0 and proof=1)",
+    "words": [],
+    "angles": []
+   },
+   {
+    "what": "loops: open gaps that were tried in their present state",
+    "weight": 1,
+    "want": 1.0,
+    "step": 0.9,
+    "measure": "select 1.0*tried/max(1, tried+waiting) from \"loop_day\"",
+    "missing": "",
+    "words": [],
+    "angles": [
+     {
+      "name": "more loops a day (page Loops: 3, 10, 30 or 100)",
+      "used": "select max(lim>=30) from \"loop_day\""
+     }
+    ]
+   },
+   {
+    "what": "time: sources with the day they speak of, the day they were published and the day they were read",
+    "weight": 1,
+    "want": 1.0,
+    "step": 0.9,
+    "measure": "select avg(as_of<>'' and read is not null and (until is not null or published is not null)) from clock",
+    "missing": "select source, state from clock where not(as_of<>'' and read is not null and (until is not null or published is not null))",
+    "words": [],
+    "angles": []
+   },
+   {
+    "what": "time: the newest edition of every source is here",
+    "weight": 1,
+    "want": 1.0,
+    "step": 0.9,
+    "measure": "select avg(state='Newest one held') from clock",
+    "missing": "select source, note from clock where state<>'Newest one held'",
+    "words": [],
+    "angles": [
+     {
+      "name": "ask the publisher at the address of the neighbouring years",
+      "used": "select count(*) from loops where kind='source'"
      }
     ]
    }

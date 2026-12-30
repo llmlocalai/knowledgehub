@@ -5,17 +5,18 @@ from collections import defaultdict,Counter
 import sys; sys.path.insert(0,'.'); import kh_tables as KT
 from seed import seeds
 W=os.path.expandvars('$WP_WORK/'); B=pickle.load(open(W+'b1.pkl','rb')); own=B['own']; S=seeds(); ACC={k[0][4:]:k[0] for k in B['L']}; X=defaultdict(dict)
-J=sqlite3.connect('file:'+os.environ['KH_JBOOK']+'?mode=ro',uri=True); P=defaultdict(lambda:defaultdict(float)); word=defaultdict(set); lines={}
+J=sqlite3.connect('file:'+os.environ['KH_JBOOK']+'?mode=ro',uri=True); P=defaultdict(lambda:defaultdict(float)); word=defaultdict(set); lines={}; FL=defaultdict(lambda:[0.,0,0])
 for i,a,l in J.execute("select id,appn,line from item where pb=2027"):
     k=(ACC.get(a[:4]),l.strip())
     if k in lines or k not in own: continue
-    lines[k]=1; n=own[k][0]
+    lines[k]=1; n=own[k][0]; has=0; FL[n][2]+=1
     for c,fy,v,w in J.execute("select col,fy,value,word from money where item=? and project='' and measure in('TotalObligationAuthority','ProgramElementFunding')",(i,)):
         z='y%d'%fy if fy else c
-        if v is not None: P[n][z]+=v
+        if v is not None: P[n][z]+=v; has|=z=='prior' and v>0; FL[n][0]+=v if z=='prior' or fy and 2025<=fy<=2031 else 0
         elif w: word[n].add(w)
+    FL[n][1]+=has
 for n,z in P.items():
-    X[n]['plan']={str(y):round(z.get('y%d'%y,0),1) for y in range(2028,2032)}; X[n]['book_prior']=round(z.get('prior',0),1); X[n]['book_total']=None if 'Continuing' in word[n] or not z.get('total') else round(z['total'],1); X[n]['open_end']='Continuing' in word[n]
+    X[n]['plan']={str(y):round(z.get('y%d'%y,0),1) for y in range(2028,2032)}; X[n]['book_prior']=round(z.get('prior',0),1); X[n]['book_total']=None if 'Continuing' in word[n] or not z.get('total') else round(z['total'],1); X[n]['open_end']='Continuing' in word[n]; X[n]['book_floor']=round(FL[n][0],1) or None; X[n]['book_lines']=[FL[n][1],FL[n][2]]      # what the FY2027 books print from all years before FY2025 to FY2031
 # operating and support cost, then-year dollars, newest report of each kind
 R=os.path.expandvars('$KH_AI_DATA/knowledge-bank/DOD-FM-Knowledge-Bank/_raw/10-Congressional-Direction/Mandated-Reports/Selected-Acquisition-Reports/'); OS=defaultdict(dict); num=lambda s:float(s.replace(',',''))
 C=json.load(open(W+'cost.json')); cache=W+'os.json'; done=json.load(open(cache)) if os.path.exists(cache) else {}

@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { Activity, BookCopy, BookMarked, Armchair, BookOpen, Boxes, Building2, ClipboardList, Cpu, Database, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Network, Map as MapIcon, Medal, PackageCheck, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
+import { Activity, BookCopy, BookMarked, Armchair, BookOpen, Boxes, Building2, ClipboardList, Cpu, Database, FolderArchive, Footprints, Gauge, GitBranch, Hammer, HelpCircle, Lightbulb, ListChecks, type LucideIcon, Network, Map as MapIcon, Medal, PackageCheck, RefreshCw, Rocket, Search, SlidersHorizontal, Split, TrendingUp } from "lucide-react";
 
 export type NavItem = { href: Route; label: string; icon: LucideIcon; hint?: string };
 
@@ -9,7 +9,7 @@ export const viewPath = (view: string) => Object.keys(VIEWS).find(p => VIEWS[p] 
 
 const v = (href: string, label: string, icon: LucideIcon): NavItem => ({ href: href as Route, label, icon });
 export const MAIN: NavItem[] = [
-  v("/", "Building", Building2), v("/desk", "Your desk", Armchair), v("/evolution", "Evolution", TrendingUp), v("/build", "Build it", Hammer), v("/steps", "Step by step", Footprints), v("/tracker", "Tracker", Activity), v("/solutions", "Solutions", Lightbulb),
+  v("/", "Building", Building2), v("/desk", "Your desk", Armchair), v("/loops", "Loops", RefreshCw), v("/evolution", "Evolution", TrendingUp), v("/build", "Build it", Hammer), v("/steps", "Step by step", Footprints), v("/tracker", "Tracker", Activity), v("/solutions", "Solutions", Lightbulb),
   v("/missions", "Missions", Rocket),
 ];
 export const MENUS: { label: string; items: NavItem[] }[] = [

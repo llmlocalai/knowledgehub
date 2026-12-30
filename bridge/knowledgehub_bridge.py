@@ -35,7 +35,7 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_atlas  # noqa: E402
-import kh_catalog, kh_follow_view, kh_graph, kh_ideas, kh_mind, kh_news
+import kh_catalog, kh_follow_view, kh_graph, kh_ideas, kh_loop, kh_mind, kh_news
 import kh_case  # noqa: E402
 import kh_self  # noqa: E402
 import kh_conductor  # noqa: E402
@@ -713,11 +713,32 @@ def debts():
         try:
             s = kh_mind.load(LAB / "asks-state.json", {}); old = time.time() - (s.get("night") or 0); h = time.localtime().tm_hour
             if not (AI / "logs/conductor/OFF").exists() and not (RISKS and RISKS.held("tables")) and (old > 72000 and 1 <= h < 6 or old > 129600):
-                r = tables({}, "night", tool="kh_ask.py", wait=3500); MIND["asks"] = str(r.get("error") or r.get("text", ""))[:1500]
+                with BUILD: r = tables({}, "night", tool="kh_ask.py", wait=3500)
+                MIND["asks"] = str(r.get("error") or r.get("text", ""))[:1500]
                 s = kh_mind.load(LAB / "asks-state.json", {}); s.update(night=time.time(), said=MIND["asks"], owed=r.get("asks") or s.get("owed") or []); (LAB / "asks-state.json").write_text(json.dumps(s, indent=1, ensure_ascii=False), encoding="utf-8")
         except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
             MIND["asks"] = f"The round failed: {type(e).__name__}: {e}"[:300]
         time.sleep(1200)
+
+
+BUILD = threading.Lock()                                       # the night's build and the loops write the same tables: one after the other
+WAKE = threading.Event()
+
+
+def loops():
+    """The improvement loop (kh_loop.py): 3, 10, 30 or 100 times a day, spread over the day, or at once when the owner asks for it. It measures, picks a gap, tries, tests, keeps or takes back, and writes everything down."""
+    time.sleep(420)
+    while True:
+        try:
+            if not (AI / "logs/conductor/OFF").exists() and not (RISKS and RISKS.held("tables")) and kh_loop.due():
+                with BUILD:
+                    r = tables({}, "tick", tool="kh_loop.py", wait=3400)
+                MIND["loops"] = str(r.get("error") or r.get("text", ""))[:1500]
+                if r.get("error"):                              # it could not run: not again at once
+                    kh_loop.save(kh_loop.STATE, {**kh_loop.load(kh_loop.STATE, {}), "at": time.time(), "said": f"The loop could not run: {r['error'][-300:]}"})
+        except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
+            MIND["loops"] = f"The round failed: {type(e).__name__}: {e}"[:300]
+        WAKE.wait(300); WAKE.clear()
 
 
 def truth(b: dict) -> dict:
@@ -943,6 +964,9 @@ def _act(kind: str, b: dict):
         if not CONDUCTOR:
             raise Bad("the conductor does not run")
         return CONDUCTOR.switch(b.get("on") is True)
+    if kind == "owner" and b.get("op") == "loops":              # how many loops a day, a pause, or one now
+        s = kh_loop.change({k: b[k] for k in ("limit", "paused", "now") if k in b}); WAKE.set()
+        kh_owner.note("loops", f"Loops: {s['limit']} a day" + (", paused" if s["paused"] else "") + (", one now" if b.get("now") else "")); return {"id": "loops", "status": "one runs now" if b.get("now") else "changed"}
     if kind == "owner":
         try:
             return kh_owner.act(b, PY)
@@ -1110,6 +1134,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, json.loads(f.read_text()))
             if p == "catalog":
                 return self._send(200, kh_catalog.view(lambda: tables({}, "indexed", tool="kh_catalog.py", wait=120).get("paths")))
+            if p == "loops":
+                return self._send(200, kh_loop.view())
             if p == "catalog-docs":
                 g = {k: v[0][:200] for k, v in parse_qs(self.path.partition("?")[2]).items()}
                 return self._send(200, kh_catalog.docs(g.get("q", ""), g.get("kind", ""), g.get("cat", ""), g.get("status", ""), int(g["page"]) if g.get("page", "").isdigit() else 0))
@@ -1196,7 +1222,7 @@ if __name__ == "__main__":
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
         CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]))
         FLOWS.held_fn = RISKS.held
-        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=news, daemon=True, name="news").start()
+        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=loops, daemon=True, name="loops").start(); threading.Thread(target=news, daemon=True, name="news").start()
 
     def bye(*_):                       # launchd stops us with SIGTERM: take our jobs down too, so none runs unseen
         FLOWS.closing = True

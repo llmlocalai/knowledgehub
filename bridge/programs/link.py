@@ -97,7 +97,7 @@ for pb in range(2022,2028):
         if a and len(c)==1 and v and own.get((a,line),[None])[0] not in c: shares.append(dict(program=next(iter(c)),a=a,l=line,part='project '+n,of=md,name=pt,fy=fy,value=v))
 u={}
 for s in shares: u[(s['program'],s['a'],s['l'],s['part'],s['of'],s['fy'])]=s
-shares=list(u.values()); B['own']=own; pickle.dump(B,open(W+'b1.pkl','wb'))
+shares=list(u.values()); B['own']=own; pickle.dump(B,open(W+'b1.pkl','wb')); pickle.dump(B,open(W+'b1.link.pkl','wb'))      # the state before DoD's figures come in: multi.py and apply.py start from it, however often they run
 print('lines with a book:',len(I),'of',len(title),'| owned before',len(own0),'now',len(own),{k:(n,round(val[k]/1e9,1)) for k,n in why.items()}); print('code against title:',right,'codes that point elsewhere than my hand list:',apart)
 print('shares',len(shares),{f:round(sum(s['value'] for s in shares if s['fy']==f)) for f in range(2020,2028)})
 json.dump(dict(shares=shares,codes=code,apart=apart,right=right,new=[(k[0],k[1],title[k],own[k][0],own[k][1]) for k in own if k not in own0]),open(W+'link.json','w'))

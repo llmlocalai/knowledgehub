@@ -6,7 +6,7 @@ import numpy as np
 from collections import defaultdict
 W=os.path.expandvars('$WP_WORK/'); sys.path.insert(0,W)
 from seed import seeds
-Z=pickle.load(open(W+'years.pkl','rb')); KEY,V,NAME,TITLE,MODS=Z['KEY'],Z['V'],Z['NAME'],Z['TITLE'],Z['MODS']; B=pickle.load(open(W+'b1.pkl','rb')); own=B['own']; S={s['name']:s for s in seeds()}; FIT={e['short']:e for e in json.load(open(W+'fit.json'))}; K27=json.load(open(W+'key.json'))
+Z=pickle.load(open(W+'years.pkl','rb')); KEY,V,NAME,TITLE,MODS=Z['KEY'],Z['V'],Z['NAME'],Z['TITLE'],Z['MODS']; B=pickle.load(open(W+('b1.link.pkl' if os.path.exists(W+'b1.link.pkl') else 'b1.pkl'),'rb')); own=B['own']; S={s['name']:s for s in seeds()}; FIT={e['short']:e for e in json.load(open(W+'fit.json'))}; K27=json.load(open(W+'key.json'))
 OURS={x['short']:x['ours'] for x in K27 if x['ours']}
 OURS.update({'P-8A':['P-8A Poseidon'],'VH-92A':['VH-92A presidential helicopter'],'H-1':['H-1 upgrades (AH-1Z, UH-1Y)'],'WIN-T':['WIN-T'],'Chem-Demil':['Chemical weapons demilitarization'],'B61':['B61-12 tail kit'],'LCS':['Littoral combat ship and mission modules'],'SSC':['Ship to Shore Connector'],'ESB':['Expeditionary Sea Base'],'FFG(X)':['FFG 62 frigate'],'E-7A':['E-7A Wedgetail'],'M10':['M10 Booker']})
 ALIAS={'MQ-1B / MQ-1C':'MQ-1C','Armed Overwatch / Targeting':'OA-1K','AO':'OA-1K','PAR':'VC-25B','CRH':'HH-60W','T-X Program':'T-7A','M1A2':'M-1','Patriot / PAC–3':'PATRIOT / PAC–3','PAC-3 / MSE':'PATRIOT / PAC–3','Hellfire':'JAGM','Standard':'SM-6','GBSD':'LGM-35A','EELV':'Launch','NSSL':'Launch','Launch Vehicles':'Launch','NSSL & RSLP':'Launch','GPS':'PNT','GPS III':'PNT','GPS III & Projects':'PNT','SBIRS':'MW/MT','OPIR':'MW/MT','SATCOM Projects':'SATCOM','AARGM-ER':'AARGM-ER and','OMFV':'XM30','LPD':'LPD 17','Auxiliary':'Support'}
@@ -99,7 +99,8 @@ def said(s):
     if _said is None:
         f=W+'said.pkl'; _said=pickle.load(open(f,'rb')) if os.path.exists(f) and os.path.getmtime(f)>max(os.path.getmtime(W+'years.pkl'),os.path.getmtime(__file__)) else hear()
     return _said.get(s,{})
-SAY=int(os.environ.get('WP_SAY') or 2); HALF=float(os.environ.get('WP_HALF') or 0)
+SET={**(json.load(open(W+'settings.json')) if os.path.exists(W+'settings.json') else {}),**{k:float(os.environ['WP_'+k]) for k in('FAR','LAM','WT','SAY','LIST','MOST') if os.environ.get('WP_'+k)}}      # what the improvement loop chose on older books (kh_loop.py)
+SAY=int(SET.get('SAY',2)); LIST=int(SET.get('LIST',0)); MOST=int(SET.get('MOST',8)); HALF=float(os.environ.get('WP_HALF') or 0)
 def member(s,y,T,plain=False):
     """The units that count for the system in the budget of year y, each once, with a sign for parts taken out of a line."""
     b=begin(s,y,plain)|{k for q,k in T if q>0}; drop={k for q,k in T if q<0}; out={}
@@ -107,7 +108,7 @@ def member(s,y,T,plain=False):
     for k in b:
         if k not in drop and (k[0]=='line' or k[1:3] not in L or k[0]=='mandatory'): out[k]=1
     for k in drop:
-        if k not in b and k[0]!='line' and k[1:3] in L: out[k]=-1
+        if k not in b and k[0]!='line' and (k[1:3] in L or any(p[0]=='item' and p[1:3]==k[1:3] and k[3].startswith(p[3]+' / ') and q>0 for p,q in list(out.items()))): out[k]=-1      # a part of a counted line, or of a counted item
     return out
 def rows(s,y): return D[s][y]['rows'] or []
 def sums(s,y,M):
@@ -131,7 +132,7 @@ def cands(s,Y,T):
     for k in b:
         C.add((-1,k))
         if k[0]=='line': C|={(-1,c) for c in kids[k[1:3]]}
-    C|={(1,k) for k in names(s) if k not in b and (k[1:3] not in L or k[0]=='mandatory')}
+    C|={(1,k) for k in names(s) if k not in b and (k[1:3] not in L or k[0]=='mandatory') and (k[0]!='listed' or LIST and any(D[s][y]['note']['spares'] for y in Y))}      # the lists that the exhibits print by aircraft made the test on hidden books worse as free parts (84.6 to 83.6, 88.1 to 87.7). They come in through the loop, where the page says that spares are in the figure
     C|={(1,k) for k,n in said(s).items() if n>=SAY and k not in b and k[1:3] not in L}
     C|={(1,m) for m in {('mandatory',*k[1:3],'') for k in (*b,*names(s)) if k[0] in('spares','item')} if m in IX and m not in b and m[1:3] not in L}      # the mandatory money of a line that names the system for a part of its other money
     n=np.zeros(len(KL),int)                                   # a unit of any name whose numbers are the open amount itself, in several years
@@ -193,8 +194,8 @@ def closed(s,y,x,g,M):
         if S_ and chance<.02 and len(S_)<=3: out+=[(tuple(U[c] for c in z),chance) for z in S_]; break
     return out
 FT={s:[(1 if c['do']=='+' else -1,(c['kind'],c['account'],c['line'],c['part'])) for c in FIT[s]['changes']] for s in FIT}
-FAR=float(os.environ.get('WP_FAR') or 2.5); LAM,WT=float(os.environ.get('WP_LAM') or .6),float(os.environ.get('WP_WT') or .8)
-def learn(s,Y,near=None,most=8,lam=LAM,wt=WT,far=FAR):
+FAR,LAM,WT=SET.get('FAR',2.5),SET.get('LAM',.6),SET.get('WT',.8)
+def learn(s,Y,near=None,most=MOST,lam=LAM,wt=WT,far=FAR):
     Y=[y for y in Y if y in D[s]]; T=[]
     if not Y: return T,{}
     kin=set(names(s)); near=near or max(Y); w={y:wt**abs(near-y) for y in Y}; A=lambda T:sum(w[y]*loss(s,y,T) for y in Y); now=A(T); first=now; why={}
@@ -228,6 +229,7 @@ def exam(y):
     return y,{**{k:round(b/max(1,a),3) for k,(a,b) in R.items()},'figures':R['one book'][0],'systems':sum(y in D[s] for s in D),'open':sorted(miss)}
 def title(k):
     n=sorted(NAME.get(k,{''}),key=lambda t:(len(t),t))[-1]; t=TITLE[2027].get(k[1:3]) or next((TITLE[y][k[1:3]] for y in sorted(TITLE,reverse=True) if k[1:3] in TITLE[y]),''); return t if k[0]=='line' else f'{t}: {n}'
+FOUND=json.load(open(W+'found.json')) if os.path.exists(W+'found.json') else []; HELD=[]
 def tell(x):
     """One system of the FY2027 book: what is learned from all books, and for each change the books that speak for it."""
     s=x['short']; s=s if s in D else ALIAS.get(s,s); Y=sorted(D[s]); T,why=learn(s,Y,2027); many=set(T); spoken=lambda k:any(said(s).get(q,0) for q in (k,('line',*k[1:3],''),*[z for z in kids[k[1:3]] if z[0]=='project']))
@@ -240,6 +242,16 @@ def tell(x):
         z=open_(T); O=[(open_([x_ for x_ in T if x_!=c]),str(c),[x_ for x_ in T if x_!=c]) for c in T]+[(open_(T+[c]),str(c),T+[c]) for c in one if c not in T and (-c[0],c[1]) not in T]; q=min(O,default=None,key=lambda o:(round(o[0],3),o[1]))
         if not q or q[0]>z-.5: break
         T=q[2]
+    late={}                                                   # what the improvement loop found and kept (kh_loop.py). It is tested again at every build and falls out when it no longer helps
+    for z in FOUND:
+        if z['system'] in(x['short'],s):
+            N=list(T)
+            for u in z['units']:
+                q,k=(1 if u['do']=='+' else -1),(u['kind'],u['account'],u['line'],u['part'])
+                if k[0]=='regular': N=[c for c in N if c[1]!=('line',*k[1:])]+[(q,('line',*k[1:])),(-q,('mandatory',*k[1:]))]; continue
+                if (-q,k) in N: N.remove((-q,k))
+                elif (q,k) not in N: N.append((q,k))
+            if open_(N)<open_(T)-.3: T=N; late.update({(1 if u['do']=='+' else -1,(u['kind'],u['account'],u['line'],u['part'])):z for u in z['units']}); HELD.append(z['id'])
     b=begin(s,2027,True); M=member(s,2027,T); R=rows(s,2027); d=D[s][2027]['v']; C=[]; f3=lambda v:[round(round(float(a),4),1) for a in v]
     def equal(y,k):                                            # does the row that holds the unit fit in all three years of that book?
         t,r,rest=sums(s,y,member(s,y,T)); sec,dep=where(k); j=next((j for j,q in enumerate(rows(s,y)) if q[0]==sec and (not q[1] or dep in q[1])),None); g=(rows(s,y)[j][2]-r[j],rows(s,y)[j][2]) if j is not None else (D[s][y]['v']-t,D[s][y]['v'])
@@ -250,6 +262,7 @@ def tell(x):
         if not do or not any(vec(2027,k)): continue
         c=learned.get(k); e=dict(do=do,kind=k[0],account=k[1],line=k[2],part=k[3],name=title(k)[:140],value=f3(vec(2027,k)),chance=None,row=next((f"{'research' if z[0]=='R' else 'procurement'} {'/'.join(z[1]) or 'all services'}" for z in R if z[0]==where(k)[0] and (not z[1] or where(k)[1] in z[1])),''))
         if k in last: e.update(proof="DoD's page FY2027: its open row is this line in all three years, and the text of the line names the system",sure='High')
+        elif c in late: z=late[c]; e.update(proof=f"found by the improvement loop on {z['day']}, {z['way']}: {z['text']}",sure=z['sure'])
         elif c in told and c not in many: e.update(proof=f"DoD's page FY2027: {told[c]}",sure='High' if told[c]=='three years equal' else 'Medium')
         elif c:
             H=[y for y in Y if any(vec(y,k))]; A=[x_ for x_ in T if x_!=c]; good=[y for y in H if loss(s,y,A)-loss(s,y,T)>.02]; eq=[y for y in H if equal(y,k)]
@@ -263,7 +276,7 @@ def tell(x):
     B_={k:1 for k in b if k[0]=='line' or ('line',*k[1:3],'') not in b}; t0,r0,rest0=sums(s,2027,B_); t1,r1,rest1=sums(s,2027,M); G=lambda r,rest,t:float(sum(np.abs(q[2]-a).sum() for q,a in zip(R,r))+np.abs(rest).sum()) if R else float(np.abs(d-t).sum())
     ok_=[bool((np.abs(q[2]-a)<=np.maximum(1.2,.004*q[2])).all()) for q,a in zip(R,r1)]; closed_=all(ok_) and np.abs(rest1).max()<=1.2 if R else bool((np.abs(d-t1)<=np.maximum(1.2,.004*d)).all())
     maybe=[dict(units=[dict(do='+' if q>0 else '-',kind=k[0],account=k[1],line=k[2],part=k[3],name=title(k)[:140],value=f3(vec(2027,k))) for q,k in c],chance=float(f'{p:.2g}')) for c,p in fit_ if not set(c)<=set(T)]
-    return dict(maybe=maybe,short=x['short'],name=x['name'],page=x['page'],ours=x['ours'],dod=[x['fy25'],x['fy26'],x['fy27']],before=f3(t0),after=f3(t1),changes=C,rows=len(R),rows_equal=sum(ok_) if R else None,summary=x.get('summary'),row_gap=[round(G(r0,rest0,t0),1),round(G(r1,rest1,t1),1)],outside=f3(rest1),books=len(Y),figures=list(np.sum([right(s,y,T) for y in Y],0).tolist()),open=[dict(row=f"{'research' if q[0]=='R' else 'procurement'} {'/'.join(q[1]) or 'all services'}",left=f3(q[2]-a)) for q,a,o in zip(R,r1,ok_) if not o],state='equal' if closed_ and not any(c['do']=='+' or c.get('sure')=='High' for c in C) else 'closed by the loop' if closed_ else 'open')
+    return dict(units=[[q,*k] for k,q in sorted(M.items(),key=lambda z:IX.get(z[0],0))],maybe=maybe,short=x['short'],name=x['name'],page=x['page'],ours=x['ours'],dod=[x['fy25'],x['fy26'],x['fy27']],before=f3(t0),after=f3(t1),changes=C,rows=len(R),rows_equal=sum(ok_) if R else None,summary=x.get('summary'),row_gap=[round(G(r0,rest0,t0),1),round(G(r1,rest1,t1),1)],outside=f3(rest1),books=len(Y),figures=list(np.sum([right(s,y,T) for y in Y],0).tolist()),open=[dict(row=f"{'research' if q[0]=='R' else 'procurement'} {'/'.join(q[1]) or 'all services'}",left=f3(q[2]-a)) for q,a,o in zip(R,r1,ok_) if not o],state='equal' if closed_ and not any(c['do']=='+' or c.get('sure')=='High' for c in C) else 'closed by the loop' if closed_ else 'open')
 if __name__=='__main__':
     from multiprocessing import Pool
     t0=time.time(); KX=[x for x in K27 if x['ours']]

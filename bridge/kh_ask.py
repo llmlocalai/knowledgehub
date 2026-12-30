@@ -26,10 +26,10 @@ def tables(names, home=None):
                 c.execute(f"attach database ? as {Path(n).stem}", (f"file:{p}?mode=ro",) if False else (str(p),))
             continue
         try:
-            R = json.loads(p.read_text(encoding="utf-8")); R = R.get("rows") or R.get("answers") or R
+            R = json.loads(p.read_text(encoding="utf-8")); R = next((R[k] for k in ("rows", "answers") if k in R), R) if isinstance(R, dict) else R
         except (OSError, ValueError):
             continue
-        K = list(dict.fromkeys(k for r in R for k in r)); t = re.sub(r"\W", "_", p.stem)
+        K = list(dict.fromkeys(k for r in R for k in r)) or ["nothing"]; t = re.sub(r"\W", "_", p.stem)
         c.execute(f"create table {t}({', '.join(chr(34) + k + chr(34) for k in K)})"); c.executemany(f"insert into {t} values({','.join('?' * len(K))})", [[json.dumps(r[k]) if isinstance(r.get(k), (list, dict)) else r.get(k) for k in K] for r in R])
     return c
 
@@ -68,7 +68,7 @@ def check(asks=None, home=None, now=None):
                     gap = [" ".join(str(z) for z in r) for r in c.execute(p["missing"]).fetchmany(5)]
                 except sqlite3.Error:
                     pass
-            P.append({"what": p["what"], "value": round(v, 4) if isinstance(v, float) else v, "want": p["want"], "state": "met" if good else "not done" if left else "open", "tried": [x["name"] for x in an if x["used"]], "untried": left, "missing": gap, "weight": p.get("weight", 1), "limit": p.get("limit", "")})
+            P.append({"what": p["what"], "value": round(v, 4) if isinstance(v, float) else v, "want": p["want"], "state": "met" if good else "not done" if left else "open", "tried": [x["name"] for x in an if x["used"]], "untried": left, "missing": gap, "weight": p.get("weight", 1), "step": p.get("step"), "limit": p.get("limit", "")})
         st = "met" if all(p["state"] == "met" for p in P) else "not done" if any(p["state"] == "not done" for p in P) else "open"
         out.append({"id": a["id"], "asked": a["asked"], "words": a["words"], "state": st, "parts": P})
     return out
