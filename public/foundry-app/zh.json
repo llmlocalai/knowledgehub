@@ -7872,5 +7872,12 @@
 "Does: embedding": "用途：生成向量",
 "Does: vision": "用途：看图",
 "Does: worker": "用途：执行",
-"{0} of {1} exam runs right with the live harness, one try each": "现用版本 {1} 次考试运行中对 {0} 次，每题只试一次"
+"{0} of {1} exam runs right with the live harness, one try each": "现用版本 {1} 次考试运行中对 {0} 次，每题只试一次",
+"Your ask, not met yet": "你的要求，还没有达到",
+"Why the report and the budget book differ": "报表和预算书为什么不一致",
+"questions of the readers": "读者的问题",
+"Classified Programs, FY{0}": "保密项目，FY{0}",
+"I promise too much, so I count on less now.": "我承诺得太多，所以现在预计得少一些。",
+"Why: it is the turn of a problem that it found itself.": "原因：轮到它自己找到的问题了。",
+"They are the densest budget artifacts that exist and they are TINY relative to the ju": "它们是信息最密集的预算文件，而且体积很小"
 }

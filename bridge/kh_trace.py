@@ -227,6 +227,8 @@ def feed(ai: Path, workspace: Path, jobs: list[dict], flows: list[dict], nt: dic
     seen = {j["id"] for j in jobs}
     old = [r for f in sorted((ai / "logs/hub-jobs").glob("2*.json"))[-60:] if (r := _json(f)) and r.get("id") not in seen]
     for j in jobs + old:
+        if j.get("action") == "evolve.shift":                 # the engine has its own line, read from its log. The job that woke it is the same thing
+            continue
         name, script = JOBS.get(j.get("action"), (j.get("action"), ""))
         p = j.get("params") or {}
         out.append({"id": j["id"], "at": j.get("started"), "end": j.get("finished"), "what": name, "of": clean(str(p.get("source") or p.get("path") or p.get("name") or p.get("package") or p.get("model") or p.get("repo") or p.get("run") or p.get("ask") or ""))[:160],

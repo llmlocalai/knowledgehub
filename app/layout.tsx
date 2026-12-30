@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script src="/foundry-app/i18n.js" /></head>
+      <head><script src={`/foundry-app/i18n.js?v=${(process.env.VERCEL_GIT_COMMIT_SHA ?? "0").slice(0, 10)}`} /></head>
       <body>
         <Providers>
           <SiteHeader />
