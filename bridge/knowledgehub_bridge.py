@@ -727,7 +727,7 @@ WAKE = threading.Event()
 
 def loops():
     """The improvement loop (kh_loop.py): 3, 10, 30 or 100 times a day, spread over the day, or at once when the owner asks for it. It measures, picks a gap, tries, tests, keeps or takes back, and writes everything down."""
-    time.sleep(420)
+    WAKE.wait(420)                                            # after a start: seven minutes, or at once when he asks
     while True:
         try:
             if not (AI / "logs/conductor/OFF").exists() and not (RISKS and RISKS.held("tables")) and kh_loop.due():

@@ -310,7 +310,7 @@ def keep(kind, x):
 def short(T) -> str:
     """One sentence for a loop that kept nothing: what came nearest and why it was refused."""
     near = [x for x in T if re.search(r"Chance|chance|Another set|No paper names|refused|before,|taken", x["text"])]
-    return ((f"Nearest: {near[0]['text']}" if near else f"{len(T)} ways tried, none fits." if len(T) > 1 else (T[0]["text"] if T else "")))[:500]
+    return ((f"Nearest: {near[0]['text']}" if near and len(T) > 1 else f"{len(T)} ways tried, none fits." if len(T) > 1 else (T[0]["text"] if T else "")))[:500]
 
 
 def once(ask=None, second=None, only=None) -> dict | None:
@@ -365,7 +365,7 @@ def run(n=1, ask=None, second=None, only=None) -> list[dict]:
         r = once(ask, second, only)
         if not r: break
         R.append(r)
-    a = apply(R, before); s = load(STATE, {}); s.pop("extra", None); s.update(at=time.time(), last=R[-1]["id"] if R else s.get("last"), said=f"{len(R)} loops: {sum(r['result'] == 'kept' for r in R)} kept, {sum(r['result'] == 'explained' for r in R)} explained, {sum(r['result'] == 'refused' for r in R)} refused, {sum(r['result'] == 'nothing found' for r in R)} without a find." + (f" Better: {'; '.join(b['what'][:60] for b in a.get('better', []))}." if a.get("better") else "") if R else "Nothing new to try. It looks again when a paper, a number or a way changes.", empty=not R)
+    a = apply(R, before); s = load(STATE, {}); s.pop("extra", None); s.update(at=time.time(), last=R[-1]["id"] if R else s.get("last"), said=f"{len(R)} loop{'s' if len(R) != 1 else ''}: {sum(r['result'] == 'kept' for r in R)} kept, {sum(r['result'] == 'explained' for r in R)} explained, {sum(r['result'] == 'refused' for r in R)} refused, {sum(r['result'] == 'nothing found' for r in R)} without a find." + (f" Better: {'; '.join(b['what'][:60] for b in a.get('better', []))}." if a.get("better") else "") if R else "Nothing new to try. It looks again when a paper, a number or a way changes.", empty=not R)
     save(STATE, s); return R
 
 
