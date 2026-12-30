@@ -35,7 +35,9 @@ def called(b: dict) -> str:
     if m:
         return f"Why the report and the budget book differ: {b['about']}, FY{m[3]}"[:110]
     m = re.match(r"[a-z0-9]+(?:-[a-z0-9]+){2,}: (.+)$", k, re.I)
-    return (f"Your ask, not met yet: {m[1]}" if m else k[:1].upper() + k[1:])[:110].rsplit(" that ", 1)[0]
+    if m:                                                      # one ask has several open questions, and each is a problem of its own
+        return f"Your ask, not met yet: {m[1].split(':')[0]}: {b['about']}"[:130]
+    return (k[:1].upper() + k[1:])[:110]
 
 
 class Self:
