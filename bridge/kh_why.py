@@ -13,7 +13,7 @@ Rules.  ANSWERED only when named parts give the whole amount (to $5,000 between 
 It reads. It changes no paper and no table."""
 from __future__ import annotations
 
-import itertools, json, os, re, sqlite3, sys, time
+import itertools, json, os, re, sqlite3, statistics, sys, time
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -112,6 +112,21 @@ def back(V, i, dv):
     return (next(k for k in range(i + 1, len(V)) if abs(V[k] - V[i - 1]) <= .3 * abs(dv)), "in steps") if e > i and abs(V[e] - V[i - 1]) <= .3 * abs(dv) else (None, "")
 
 
+def inside(c, y, f, l) -> tuple[list, dict]:
+    """The same year in each Treasury account of the account, without its holes. A month without figures between two with figures is a hole: what follows is measured from the last month that has figures, so a hole neither looks like a move nor hides one. Back: the Treasury accounts, and the moves of the whole account on line l, on recoveries (1021) and on obligations (2190)."""
+    A = defaultdict(dict); out, n = [], len(MON); net = {k: [0.] * n for k in (l, 1021, 2190)}
+    for tafs, al, k, *v in c.execute(f"""SELECT tafs, al, l, {', '.join(f'coalesce("{m}", 0)' for m in MON)} FROM s WHERE y = ? AND f = ? AND l IN (?, 1021, 1910, 2190)""", [y, f, l]).fetchall(): A[(tafs, al)][k] = v
+    for (tafs, _), L in A.items():
+        full = L.get(1910) or [1] * n; V = L.get(l) or [0] * n; empty = {k for k in range(n) if (full[k] == 0 and any(full[:k]) and any(full[k + 1:])) or (0 < k < n - 1 and V[k] == 0 and V[k - 1] and V[k + 1])}; since, D = [0] * n, {}
+        for k in net:
+            D[k], last, at = [0.] * n, 0., -1
+            for j, v in enumerate(L.get(k) or [0] * n):
+                if j not in empty: D[k][j], last, since[j], at = v - last, v, at, j
+                net[k][j] += D[k][j]
+        out.append({"tafs": tafs, "v": V, "d": D[l], "rec": D[1021], "obl": D[2190], "empty": empty, "since": since})
+    return out, net
+
+
 def signed(f, y, i, dv) -> tuple[str, bool]:
     """The contracts that war.gov announced in that month and that name this account. Only when the month stands out against the others of that account."""
     N = Path(os.environ.get("KH_NEWS", AI / "data/reference/news.sqlite"))
@@ -137,27 +152,41 @@ def moves(c) -> list[dict]:
     for k in V:
         if k[2] != 1910: lines[k[:2]].append(k)
     for (y, f, i), L in sorted(M.items()):
-        l, dv, oth = max(L, key=lambda x: abs(x[1])); m = MON[i]; W = V[(y, f, l)]; b, how = back(W, i, dv)
+        l, dv, oth = max(L, key=lambda x: abs(x[1])); m = MON[i]
         if (f, y, l, i) in done: continue
-        all_ = {k: V[(y, f, k)][i] - V[(y, f, k)][i - 1] for (yy, ff, k) in lines[(y, f)]}; rec, o = all_.get(1021, 0), all_.get(2190, 0); up = l in (1021, 1085, 2190) and rec and o and near(rec, o, .15) and rec * o > 0
-        if up and b is None: b, how = back(V[(y, f, 1021)], i, rec)
-        r = {"key": f"move {f} {y} {m}", "kind": "a month that moved", "about": f"{f} {title(f)}", "usd": abs(dv), "ask": f"{title(f)}, account {f}, {NAME[m]} of FY{y}: line {l} of the SF 133 moved by {usd(dv)}. In no other year did it move by more than {usd(oth)} in that month. Why?", "account": f, "fy": y, "month": m, "line": l, "proof": [f"SF-133/sf133_lines.parquet :: {f}, FY{y}, line {l}, {m}"]}
-        n0, n1, n2, n3 = (f'coalesce("{MON[k]}", 0)' if 0 <= k < len(MON) else "0" for k in (i - 2, i - 1, i, i + 1)); gone = [f"SELECT sum({n2} - {n1}), count(*), any_value(tafs) FROM s a WHERE y = {y} AND f = {q(f)} AND l = {l} AND (({n1} = 0 AND {n2} <> 0 AND {n0} <> 0) OR ({n2} = 0 AND {n1} <> 0 AND {n3} <> 0)", f' OR (tafs, al) IN (SELECT (tafs, al) FROM (SELECT tafs, al, sum("{MON[i - 1]}") p, sum("{m}") o FROM s WHERE y = {y} AND f = {q(f)} AND l = 1910 GROUP BY 1, 2) WHERE coalesce(p, 0) = 0 OR coalesce(o, 0) = 0))']; void = c.execute("".join(gone)).fetchone()
-        side = c.execute(f"SELECT f, dv FROM d WHERE y = {y} AND i = {i + 1} AND l = {l} AND dv <> 0 ORDER BY abs(dv) DESC").fetchall(); net = sum(v for _, v in side); to = [(a, v) for a, v in side if a != f and v * dv < 0]
+        T, net = inside(c, y, f, l); holes = sorted(x["tafs"] for x in T if {i, i - 1} & x["empty"] and x["v"][i] != x["v"][i - 1]); one = max(T, key=lambda x: abs(x["d"][i])); free = net[l][i]; span = i - one["since"][i] if holes and i not in one["empty"] else 1
+        if holes:                                            # is what is left after the hole more than such a stretch of the year brings anyway?
+            u = [v for v, in c.execute("SELECT sum(dv) FROM d WHERE f = ? AND l = ? AND y <> ? AND i BETWEEN ? AND ? GROUP BY y", [f, l, y, i + 2 - span, i + 1]).fetchall() if v]; mid = statistics.median(u) if len(u) >= 3 else 0; usual = abs(free) <= .2 * abs(dv) or (mid * free > 0 and abs(free) <= 1.5 * abs(mid))
+        if holes and not usual: dv = free
+        b, how = back(list(itertools.accumulate(net[l])), i, dv)
+        all_ = {k: V[(y, f, k)][i] - V[(y, f, k)][i - 1] for (yy, ff, k) in lines[(y, f)]}; most = near(one["d"][i], dv, .15); rec, o = (one["rec"][i], one["obl"][i]) if most else (net[1021][i], net[2190][i]); up = l in (1021, 1085, 2190) and rec and o and near(rec, o, .15) and rec * o > 0
+        if up and b is None: b, how = back(list(itertools.accumulate(net[1021])), i, net[1021][i])
+        if most and how != "once":      # other Treasury accounts can hide what one of them did
+            x = min((k for k in range(len(MON)) if k != i and one["d"][k] * one["d"][i] < 0 and near(one["d"][k], -one["d"][i], .05)), key=lambda k: abs(k - i), default=None)
+            if x is not None: b, how = x, "inside"
+        r = {"key": f"move {f} {y} {m}", "kind": "a month that moved", "about": f"{f} {title(f)}", "usd": abs(dv), "ask": f"{title(f)}, account {f}, {NAME[m]} of FY{y}: line {l} of the SF 133 moved by {usd(dv)}{' since the last month that has figures' if holes and not usual else ''}. In no other year did it move by more than {usd(oth)} in that month. Why?", "account": f, "fy": y, "month": m, "line": l, "proof": [f"SF-133/sf133_lines.parquet :: {f}, FY{y}, line {l}, {m}"]}
+        pair = {1010: 1011, 1011: 1010}.get(l); there = c.execute("SELECT f, sum(dv) w FROM d WHERE y = ? AND l = ? AND i BETWEEN ? AND ? GROUP BY f HAVING sum(dv) <> 0 ORDER BY abs(sum(dv)) DESC", [y, pair, i + 2 - span, i + 1]).fetchall() if pair else []; came = sum(v for _, v in there); gave = c.execute("SELECT sum(dv) FROM d WHERE y = ? AND l = ? AND i BETWEEN ? AND ?", [y, l, i + 2 - span, i + 1]).fetchone()[0] or 0 if pair else 0
+        side = c.execute(f"SELECT f, dv FROM d WHERE y = {y} AND i = {i + 1} AND l = {l} AND dv <> 0 ORDER BY abs(dv) DESC").fetchall(); total = sum(v for _, v in side); to = [(a, v) for a, v in side if a != f and v * dv < 0]
         two = next(((k, v) for k, v in sorted(all_.items(), key=lambda z: -abs(z[1])) if k not in (l, 2190, 1085, 1021) and near(v, -dv, .05)), None); say = ""
-        if void[0] and near(void[0], dv, .2):
-            r["way"] = "a hole in the report"; say = f"No money moved. {void[1]} of its Treasury accounts, {'the first ' if void[1] > 1 else ''}{void[2]}, {'have' if void[1] > 1 else 'has'} no figures in one of the two months, {NAME[MON[i - 1]]} or {NAME[m]}"; done |= {(f, y, k[2], x) for k in lines[(y, f)] for x in range(i - 2, i + 3)}
-        elif up and b is not None: r["way"] = "two lines cancel out"; say = f"Recoveries of prior year obligations and new obligations moved together ({usd(rec)} and {usd(o)}), so the balance did not change and no money was added. It was taken back {'in ' + NAME[MON[b]] if how == 'once' and b > i else 'by ' + NAME[MON[b]] if how != 'once' else 'here, it had been entered in ' + NAME[MON[b]]}"
+        where = f". Nearly all of it stands in one Treasury account, {one['tafs']}" if most and len(T) > 1 else ""
+        if holes and usual:
+            r["way"] = "a hole in the report"; say = f"No money moved out of the ordinary. {len(holes)} of its Treasury accounts, {'the first ' if len(holes) > 1 else ''}{holes[0]}, {'have' if len(holes) > 1 else 'has'} no figures in one of the two months, {NAME[MON[i - 1]]} or {NAME[m]}" + (f". Measured from the last month with figures it is {usd(free)}, and {usd(mid)} in the same stretch of a usual year" if mid else ""); done |= {(f, y, k[2], x) for k in lines[(y, f)] for x in range(i - 2, i + 3)}
+        elif how == "inside":
+            r["way"] = "two lines cancel out" if up else "taken back"; x, z = sorted(((i, one["d"][i]), (b, one["d"][b]))); say = f"It stands in one Treasury account, {one['tafs']}: {usd(x[1])} in {NAME[MON[x[0]]]} and {usd(z[1])} in {NAME[MON[z[0]]]}, so it was entered and taken back" + (". Recoveries of prior year obligations and new obligations moved together, so the balance did not change and no money was added" if up else "")
+        elif up and b is not None: r["way"] = "two lines cancel out"; say = f"Recoveries of prior year obligations and new obligations moved together ({usd(rec)} and {usd(o)}), so the balance did not change and no money was added{where}. It was taken back {'in ' + NAME[MON[b]] if how == 'once' and b > i else 'by ' + NAME[MON[b]] if how != 'once' else 'here, it had been entered in ' + NAME[MON[b]]}"
         elif b is not None and how == "once": r["way"] = "taken back"; say = f"The same amount went the other way in {NAME[MON[b]]}: " + ("entered and taken back" if b > i else "this month takes back what stood there")
-        elif to and abs(net) <= .15 * abs(side[0][1]): done |= {(a, y, l, i) for a, _ in side}; r["way"] = "other accounts"; say = f"It {'went to' if dv < 0 else 'came from'} other accounts on the same line in the same month: " + ", ".join(f"{a} {title(a)} {usd(v)}" for a, v in to[:5]) + f". All accounts together moved by {usd(net)}"
+        elif to and abs(total) <= .15 * abs(side[0][1]): done |= {(a, y, l, i) for a, _ in side}; r["way"] = "other accounts"; say = f"It {'went to' if dv < 0 else 'came from'} other accounts on the same line in the same month: " + ", ".join(f"{a} {title(a)} {usd(v)}" for a, v in to[:5]) + f". All accounts together moved by {usd(total)}"
         elif two: r["way"] = "two lines cancel out"; say = f"Line {two[0]} moved by {usd(two[1])} in the same month, so the total did not change"
         elif b is not None: r["way"] = "taken back"; say = f"It was taken back step by step until {NAME[MON[b]]}"
         if up or r.get("way") == "taken back": done |= {(f, y, k, x) for k in (1021, 1085, 2190, l) for x in range(i, 11)}      # what follows in that year belongs to the same entry
+        if not say and came * dv < 0 and near(came, -gave, .35):
+            r["way"] = "other accounts"; say = f"It {'went to' if dv < 0 else 'came from'} other accounts, line {pair}, in the same months: " + ", ".join(f"{a} {title(a)} {usd(v)}" for a, v in there[:5]) + f". All of Defense: {usd(gave)} on line {l} and {usd(came)} on line {pair}"
         won, all_of_it = signed(f, y, i, dv) if not say and l == 2190 and dv > 0 and not up else ("", False)
         if won and all_of_it: r["way"] = "announced contracts"; say = won
-        if say: r.update(state="answered", left=0, answer=say + ".")
+        if say and pair and r["way"] == "other accounts" and there and not near(came, -gave, .15): r.update(state="partly", left=abs(came + gave), answer=say + ".", next=f"{usd(came + gave)} are left between the two lines. Look for the other side in the accounts of other departments, lines {l} and {pair}.")
+        elif say: r.update(state="answered", left=0, answer=say + ".")
         elif won: r.update(state="partly", left=abs(dv), way="announced contracts", answer=won + ".", next="Find the rest in the award file: contract actions of that account and month.")
-        elif up: r.update(state="partly", left=abs(dv), way="two lines cancel out", answer=f"Recoveries of prior year obligations and new obligations moved together ({usd(rec)} and {usd(o)}), so the balance did not change and no money was added. It was not taken back in the months held.", next="Hold it against File A of the same month. When File A does not have it, the SF 133 was reported wrong and a later version should show it.")
+        elif up: r.update(state="partly", left=abs(dv), way="two lines cancel out", answer=f"Recoveries of prior year obligations and new obligations moved together ({usd(rec)} and {usd(o)}), so the balance did not change and no money was added{where}. It was not taken back in the months held.", next="Hold it against File A of the same month. When File A does not have it, the SF 133 was reported wrong and a later version should show it.")
         else: r.update(state="open", left=abs(dv), answer="", next="Which contracts were signed for this account in that month? Announcements of war.gov and the award file." if l == 2190 else "Read the footnotes and the apportionment of that account and month, and the law of that month.")
         out.append(r)
     return out
@@ -195,6 +224,14 @@ def tie(c) -> list[dict]:
                 b AS (SELECT f, sum("{m}") FILTER (l = 1910) r, sum("{m}") FILTER (l = 2190) o FROM s WHERE y = {y} GROUP BY f) SELECT a.f, a.t, a.r, coalesce(b.r, 0), a.o, coalesce(b.o, 0) FROM a LEFT JOIN b USING (f) ORDER BY a.f""").fetchall():
             gap = max(abs(rs - ra), abs(os_ - oa)); out.append({"fy": y, "month": m, "account": f, "title": t, "res_a": round(ra, 2), "res_s": round(rs, 2), "obl_a": round(oa, 2), "obl_s": round(os_, 2), "gap": round(gap, 2), "ok": int(gap <= max(1e8, .01 * max(abs(ra), abs(oa)))), "file": str(p)})
     return out
+
+
+def ledger(r, T) -> dict:
+    """An entry that was not taken back: does File A have it too? Then it stands in the ledgers and is no error of the report."""
+    if r["state"] == "partly" and r["way"] == "two lines cancel out":
+        x = next((t for t in T if (t["fy"], t["account"]) == (r["fy"], r["account"]) and MON.index(t["month"]) >= MON.index(r["month"])), None)
+        if x and x["ok"]: r["answer"] += f" File A of {NAME[x['month']]} agrees with the SF 133 (obligations {usd(x['obl_a'])} and {usd(x['obl_s'])}), so the entry stands in the ledgers and is no error of the report."; r["next"] = "No public paper says why it was entered. Ask the owner of the account which documents were closed and entered again in that month."; r["proof"].append(x["file"])
+    return r
 
 
 def sources(c, T) -> list[dict]:
@@ -253,7 +290,7 @@ def round_(M=None) -> dict:
         c = part("SF 133", world)
         if c:
             T = part("tie", lambda: tie(c)); R += part("two sources", lambda: sources(c, T)); K = {(r["account"], r["fy"], r["month"]) for r in R if r["kind"] == "two sources"}
-            R += [r for r in part("months", lambda: moves(c)) if (r["account"], r["fy"], r["month"]) not in K]; R += part("year end", lambda: yearend(c)); R += part("broken rules", lambda: broken([o for o in M.get("broken") or [] if not o.get("why")], c)); c.close()
+            R += [ledger(r, T) for r in part("months", lambda: moves(c)) if (r["account"], r["fy"], r["month"]) not in K]; R += part("year end", lambda: yearend(c)); R += part("broken rules", lambda: broken([o for o in M.get("broken") or [] if not o.get("why")], c)); c.close()
     seen = {r["key"] for r in R}
     for x in M.get("questions") or []:                        # the kinds that have no way yet stay on the list, so nobody can say that they are answered
         if x["kind"] in ("hole", "another practice") and x["key"] not in seen: R.append({"key": x["key"], "kind": "a hole in an account" if x["kind"] == "hole" else "another practice", "about": x["about"], "usd": x["usd"], "ask": x["ask"], "state": "open", "left": x["usd"], "answer": "", "next": f"Search: {x['search']}."})
