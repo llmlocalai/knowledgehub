@@ -7895,7 +7895,7 @@
 "A change is split by account and by line until the parts add up, and held against every other year and a second source.": "把变动按账户和行项拆开，直到各部分加起来等于总数，再与其他各年和第二个来源对照。",
 "Then it is answered, or it stays open with its next test.": "然后要么得到答案，要么保持未决并写明下一步检验。",
 "questions answered by code": "个问题由代码回答",
-"accounts and months where the SF 133 and File A agree": "个账户月份的 SF 133 与文件 A 一致",
+"accounts and months where the SF {0} and File A agree": "个账户月份的 SF {0} 与文件 A 一致",
 "months in which accounts filed nothing": "处账户当月未申报",
 "Not settled yet": "尚未解决",
 "Known so far": "目前已知",

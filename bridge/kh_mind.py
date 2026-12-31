@@ -586,7 +586,7 @@ def round_(seconds=1500, quiet=False, ask=model, light=False) -> dict:
     M["guesses"], M["closed"] = G, C; M["why"] = []
     try:                                                      # no question walks out: every one is tested by code before it is asked (kh_why.py)
         import kh_why
-        y = kh_why.round_({**M, "questions": questions(M)}); A = {r["key"]: r["answer"] for r in y["rows"] if r["state"] == "answered"}; M["why"] = [{k: r.get(k) for k in ("key", "kind", "about", "usd", "left", "ask", "answer", "next", "fy", "way")} for r in y["rows"] if r["state"] != "answered" and r["kind"] not in ("a hole in an account", "another practice")]; did += y["text"].split(" The largest that")[:1] + y["bad"]
+        y = kh_why.round_({**M, "questions": questions(M)}); A = {k: r["answer"] for r in y["rows"] if r["state"] == "answered" for k in [r["key"], *(r.get("twins") or [])]}; M["why"] = [{k: r.get(k) for k in ("key", "kind", "about", "usd", "left", "ask", "answer", "next", "fy", "way")} for r in y["rows"] if r["state"] != "answered" and r["kind"] not in ("a hole in an account", "another practice")]; did += y["text"].split(" The largest that")[:1] + y["bad"]
         for u in M["surprises"]: u["why"] = u["why"] or A.get(f"surprise {u['account']} {u['line']} {u['fy']}", "")
         for u in M.get("broken") or []: u["why"] = u["why"] or A.get(f"rule {u['account']} {u['fy']} {u['line']}", "")
     except Exception as e:  # noqa: BLE001  (the lessons are kept when this part fails)
