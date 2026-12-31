@@ -406,6 +406,12 @@ def sf133(T: Tables, accounts, out) -> None:
     if both:
         out["sf_tie"] = {"compared": len(both), "agree": len(both) - len(gap), "open": gap[:10]}
         out["cards"].append(card(f"SF-133/sf133_lines.parquet :: against File A, {', '.join(accounts)}", f"{len(both) - len(gap)} of {len(both)} account years agree within 1 percent between the SF 133 and File A.", [{"fact": g} for g in gap[:10]], ["Allocation accounts and corrections after the year end can make a difference."]))
+    try:                                                      # the same check over every account and month, made by kh_why.py: what may not be used of these accounts
+        import kh_why
+        D = kh_why.doubts(set(accounts))
+    except Exception:  # noqa: BLE001
+        D = []
+    if D: out["cards"].append(card(f"logs/hub-lab/why.json :: SF 133 against File A, {', '.join(accounts)}", "Numbers of these accounts that may not be used before they are confirmed.", [{"fact": d} for d in D[:8]], ["Found by comparing every account and every month that both sources hold."]))
 
 
 def fetch() -> dict:

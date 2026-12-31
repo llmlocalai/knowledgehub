@@ -360,7 +360,7 @@ def learn_authority() -> dict | None:
 
 
 # ---------------------------------------------------------------- 3. what broke the pattern
-def surprises(W, most=60) -> list[dict]:
+def surprises(W, most=240) -> list[dict]:
     """A way that is nearly always right was wrong here. Each reason that code can test is tested before a question is asked."""
     T, p, keys = W["T"], W["p"], W["keys"]; ok = ~np.isnan(T) & ~np.isnan(p) & (np.nan_to_num(W["sure"]) >= .85); d = np.where(ok, T - p, 0); big = np.flatnonzero(ok & (np.abs(d) > np.maximum(2e7, .05 * np.abs(T)))); pos = {k: i for i, k in enumerate(keys)}; out = []; h = read(HELD) if HELD.exists() else None
     fam = defaultdict(list)
@@ -545,11 +545,12 @@ def questions(M) -> list[dict]:
         for r in c["rows"]:
             if r["grade"] == "hole" and r["whole"] > 5e7: Q.append({"key": f"hole {n} {r['part']}", "kind": "hole", "about": n, "usd": r["whole"], "ask": f"{n}: the cost sheet shows {usd(r['whole'])} for {r['part']}, and no contract action is tied to it. Which contracts paid for it?" + "".join(f" {usd(v)} on contracts of {k.title()} name the ship and have no part yet." for k, v in c["others"][:1] if v > .3 * r["whole"]), "search": f"{n} {r['part']} contract government furnished equipment"})
     for s in M.get("surprises") or []:
-        if not s["why"]: Q.append({"key": f"surprise {s['account']} {s['line']} {s['fy']}", "kind": "surprise", "about": s["title"], "usd": abs(s["size"]), "ask": f"{s['title']}, account {s['account']}, line {s['line']}, FY{s['fy']}: the last report of the year says {usd(s['want'])}, the budget book printed {usd(s['got'])} later. That way is right in {pct(s['sure'])} of 100 cases. What happened to {usd(abs(s['size']))}?", "search": f"{s['title']} FY{s['fy']} reprogramming transfer rescission"})
+        if not s["why"] and not M.get("why"): Q.append({"key": f"surprise {s['account']} {s['line']} {s['fy']}", "kind": "surprise", "about": s["title"], "usd": abs(s["size"]), "ask": f"{s['title']}, account {s['account']}, line {s['line']}, FY{s['fy']}: the last report of the year says {usd(s['want'])}, the budget book printed {usd(s['got'])} later. That way is right in {pct(s['sure'])} of 100 cases. What happened to {usd(abs(s['size']))}?", "search": f"{s['title']} FY{s['fy']} reprogramming transfer rescission"})
     for o in M.get("broken") or []:
-        if not o["why"]: Q.append({"key": f"rule {o['account']} {o['fy']} {o['line']}", "kind": "broken rule", "about": o["account"], "usd": abs(o["size"]), "ask": f"{o['account']}, FY{o['fy']}: line {o['line']} ({o['name']}) shows {usd(o['got'])}, but {o['from']} gives {usd(o['want'])}. The rule holds in {100 * o['holds']:.1f} percent of the reports of other departments. What explains {usd(abs(o['size']))}?", "search": f"{o['account'].split(' - ')[-1]} opening balance adjustment FY{o['fy']}"})
+        if not o["why"] and not M.get("why"): Q.append({"key": f"rule {o['account']} {o['fy']} {o['line']}", "kind": "broken rule", "about": o["account"], "usd": abs(o["size"]), "ask": f"{o['account']}, FY{o['fy']}: line {o['line']} ({o['name']}) shows {usd(o['got'])}, but {o['from']} gives {usd(o['want'])}. The rule holds in {100 * o['holds']:.1f} percent of the reports of other departments. What explains {usd(abs(o['size']))}?", "search": f"{o['account'].split(' - ')[-1]} opening balance adjustment FY{o['fy']}"})
     for r in (M.get("rules") or {}).get("rules") or []:
         if r.get("wide") and r.get("worst"): Q.append({"key": f"practice {r['line']} {r['from']}", "kind": "another practice", "about": f"SF 133 line {r['line']}", "usd": r["worst"][0], "ask": f"SF 133 line {r['line']} ({r['name']}): {r['from']} gives it in {100 * r['elsewhere'][1]:.1f} percent of the reports of other departments, but only in {100 * r['defense'][1]:.0f} percent of Defense's. The largest gap is {usd(r['worst'][0])}, {r['worst'][1]}, FY{r['worst'][2]}. Which rule or practice makes Defense different?", "search": f"SF 133 line {r['line']} {r['name']} Defense working capital fund contract authority"})
+    for r in M.get("why") or []: Q.append({"key": r["key"], "kind": r["kind"], "about": r["about"], "usd": r["left"], "ask": r["ask"] + (f" Known so far: {r['answer']}" if r["answer"] else "") + f" Next test: {r['next']}", "search": f"{r['about']} FY{r['fy']} {r['way']}" if r.get("fy") else r["about"]})      # what kh_why.py could not settle, with the next test
     k = {"another practice": .2}                              # a different practice is one thing to learn. Its dollars stand in many reports and are not at stake
     return sorted(Q, key=lambda x: -x["usd"] * k.get(x["kind"], 1))
 
@@ -582,7 +583,15 @@ def round_(seconds=1500, quiet=False, ask=model, light=False) -> dict:
         g = guess(S, H, C, G, (lambda m: ask(m, "none")) if light else ask); M["guessed"] = time.time()
         if not g: did.append("the model gave no guess that could be tried")
         if g: did.append(f"{len(g)} guesses tried, {sum(x['state'] == 'fits' for x in g)} fit"); G = (G + g)[-80:]; C = {n: closed(n, S, H, B, [x for x in G if n in x["ships"]], Z) for n in C}
-    M["guesses"], M["closed"] = G, C; M["questions"] = questions(M)[:60]; due, tr = sum(c["due"] for c in C.values()), sum(min(c["traced"], c["due"]) for c in C.values())
+    M["guesses"], M["closed"] = G, C; M["why"] = []
+    try:                                                      # no question walks out: every one is tested by code before it is asked (kh_why.py)
+        import kh_why
+        y = kh_why.round_({**M, "questions": questions(M)}); A = {r["key"]: r["answer"] for r in y["rows"] if r["state"] == "answered"}; M["why"] = [{k: r.get(k) for k in ("key", "kind", "about", "usd", "left", "ask", "answer", "next", "fy", "way")} for r in y["rows"] if r["state"] != "answered" and r["kind"] not in ("a hole in an account", "another practice")]; did += y["text"].split(" The largest that")[:1] + y["bad"]
+        for u in M["surprises"]: u["why"] = u["why"] or A.get(f"surprise {u['account']} {u['line']} {u['fy']}", "")
+        for u in M.get("broken") or []: u["why"] = u["why"] or A.get(f"rule {u['account']} {u['fy']} {u['line']}", "")
+    except Exception as e:  # noqa: BLE001  (the lessons are kept when this part fails)
+        did.append(f"The questions could not be tested: {type(e).__name__}: {e}"[:200])
+    M["questions"] = questions(M)[:60]; due, tr = sum(c["due"] for c in C.values()), sum(min(c["traced"], c["due"]) for c in C.values())
     k = {"at": time.time(), "seconds": round(time.time() - t0), "right": s["right"], "off": s["off"], "rules": len((M.get("rules") or {}).get("rules") or []), "closed": round(tr / due, 4) if due else 0, "cvn79": (C.get("CVN 79") or {}).get("share"), "questions": len(M["questions"]), "settled": sum(bool(x["why"]) for x in (M["surprises"] + (M.get("broken") or []))), "guesses": sum(g["state"] == "fits" for g in G), "did": did}
     M["at"] = k["at"]; M["did"] = did; M["log"] = (M.get("log") or [])[-200:] + [k]; save(HOME / "mind.json", M); say = " ".join(tell(M)); return {"text": say, "did": did, "seconds": k["seconds"]}
 
@@ -622,12 +631,22 @@ def cards(names) -> dict:
     return {"cards": out, "asks": asks, "text": f"{names[0]}: {len(out)} cards from what the framework taught itself." if out else ""}
 
 
+def why_view(lab) -> dict | None:
+    """What kh_why.py settled and what it could not, short enough for the site."""
+    O = load(Path(lab) / "why.json", None)
+    if not O: return None
+    R = [r for r in O["rows"] if r["kind"] not in ("a hole in an account", "another practice")]; cut = lambda r: {"kind": r["kind"], "state": r["state"], "usd": r["usd"], "ask": r["ask"][:330], "answer": r["answer"][:420], "next": r["next"][:220], "proof": (r.get("proof") or [""])[0][-110:]}; by = defaultdict(list)
+    for r in sorted((r for r in R if r["state"] == "answered"), key=lambda r: -r["usd"]): by[r["kind"]].append(r)
+    done = [r for k in by for r in [x for x in by[k] if x.get("way") != "a hole in the report"][:4]]; t = O.get("tied") or {}
+    return {"at": O["at"], "n": len(R), "done": sum(r["state"] == "answered" for r in R), "holes": sum(r.get("way") == "a hole in the report" for r in R), "tied": [t.get("ok", 0), t.get("rows", 0)], "answered": [cut(r) for r in sorted(done, key=lambda r: -r["usd"])[:9]], "open": [cut(r) for r in sorted((r for r in R if r["state"] != "answered"), key=lambda r: -r["left"])[:8]]}
+
+
 def view(lab=LAB) -> dict | None:
     M = load(Path(lab) / "mind/mind.json", None)
     if not M: return None
     s, r = M.get("lines") or {}, (M.get("rules") or {}).get("rules") or []
     return {"at": M.get("at"), "say": tell(M), "lines": {k: s.get(k) for k in ("right", "off", "judged", "lessons", "ways", "by_hand", "curve", "held", "answered")}, "rules": {"n": len(r), "sample": [x for x in r if x["last"]][:4] + [x for x in r if not x["last"]][:4]}, "written": sorted(M.get("written") or [], key=lambda x: -x["broken"])[:8], "builder": M.get("builder"), "authority": {**{k: v for k, v in (M.get("authority") or {}).items() if k != "found"}, "found": ((M.get("authority") or {}).get("found") or [])[:12]} if M.get("authority") else None,
-            "closed": sorted(({k: c[k] for k in ("name", "whole", "due", "not_due", "traced", "share", "hole", "rows")} for c in (M.get("closed") or {}).values()), key=lambda c: (c["name"] != "CVN 79", -c["whole"]))[:14], "surprises": (M.get("surprises") or [])[:10], "broken": (M.get("broken") or [])[:10], "questions": (M.get("questions") or [])[:10], "guesses": (M.get("guesses") or [])[-8:][::-1], "forecasts": M.get("forecasts"), "log": (M.get("log") or [])[-30:]}
+            "closed": sorted(({k: c[k] for k in ("name", "whole", "due", "not_due", "traced", "share", "hole", "rows")} for c in (M.get("closed") or {}).values()), key=lambda c: (c["name"] != "CVN 79", -c["whole"]))[:14], "surprises": (M.get("surprises") or [])[:10], "broken": (M.get("broken") or [])[:10], "questions": (M.get("questions") or [])[:10], "why": why_view(lab), "guesses": (M.get("guesses") or [])[-8:][::-1], "forecasts": M.get("forecasts"), "log": (M.get("log") or [])[-30:]}
 
 
 if __name__ == "__main__":

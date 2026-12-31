@@ -455,5 +455,138 @@
     ]
    }
   ]
+ },
+ {
+  "id": "no-question-walks-out",
+  "asked": "2026-12-30",
+  "words": "this is what self improvement agent framework do, don't let question walk out, find out what happended with data backed in depth analysis root causes, remember it should apply to any questions, self evaluating, improving, this is a perfect sample, but remember to take this concept and apply to all the occastions.",
+  "tables": [
+   "logs/hub-lab/why.json"
+  ],
+  "parts": [
+   {
+    "what": "two papers that disagree about a budget line: the reason named, to the dollar",
+    "weight": 2,
+    "want": 0.9,
+    "measure": "select avg(state='answered') from why where kind='two papers'",
+    "missing": "select ask, 'Next test:', next from why where kind='two papers' and state<>'answered' order by left desc",
+    "words": [
+     "reprogramming",
+     "procurement",
+     "line",
+     "justification"
+    ],
+    "angles": [
+     {
+      "name": "row by row between the report and the book",
+      "used": "select count(*) from why where way like 'row by row%'"
+     },
+     {
+      "name": "the P-1 and R-1 rows of the years whose book rows are not held, read into held.sqlite",
+      "used": "select count(*)=0 from why where kind='two papers' and next like '%not held%'"
+     },
+     {
+      "name": "the reprogramming actions DD 1415 as data",
+      "used": "select count(*) from why where answer like '%DD 1415%'"
+     }
+    ],
+    "step": 0.7
+   },
+   {
+    "what": "a month that moved in the SF 133: what happened",
+    "weight": 2,
+    "want": 0.95,
+    "measure": "select avg(state='answered') from why where kind='a month that moved'",
+    "missing": "select ask, 'Next test:', next from why where kind='a month that moved' and state<>'answered' order by left desc",
+    "words": [
+     "announcement",
+     "contract",
+     "apportionment"
+    ],
+    "angles": [
+     {
+      "name": "by account, by line, by month, against all other years",
+      "used": "select count(*) from why where kind='a month that moved' and state='answered'"
+     },
+     {
+      "name": "the contracts announced or signed in that month for that account",
+      "used": "select count(*) from why where kind='a month that moved' and way='announced contracts'"
+     },
+     {
+      "name": "the apportionment of that account and month (apportion.sqlite)",
+      "used": "select count(*) from why where answer like '%apportion%'"
+     }
+    ],
+    "step": 0.95
+   },
+   {
+    "what": "a rule of the SF 133 that a report breaks: the reason named",
+    "want": 0.9,
+    "measure": "select avg(state='answered') from why where kind='a rule that broke'",
+    "missing": "select ask, 'Next test:', next from why where kind='a rule that broke' and state<>'answered' order by left desc",
+    "words": [
+     "opening balance",
+     "adjustment",
+     "SF 133"
+    ],
+    "angles": [
+     {
+      "name": "two rows, another meaning, a corrected close",
+      "used": "select count(*) from why where kind='a rule that broke' and state='answered'"
+     },
+     {
+      "name": "the direct, mandatory and expired parts of the opening balance (lines 5311 to 5344)",
+      "used": "select count(*) from why where answer like '%5313%'"
+     }
+    ],
+    "step": 0.8
+   },
+   {
+    "what": "SF 133 against File A, every account and month: each gap has its reason",
+    "weight": 2,
+    "want": 1.0,
+    "measure": "select coalesce(avg(state='answered'), 1.0) from why where kind='two sources'",
+    "missing": "select ask, 'Next test:', next from why where kind='two sources' and state<>'answered' order by left desc",
+    "words": [
+     "SF 133",
+     "execution"
+    ],
+    "angles": [
+     {
+      "name": "the one Treasury account in which it stands",
+      "used": "select count(*) from why where kind='two sources' and state<>'open'"
+     },
+     {
+      "name": "a later version of the SF 133 beside the one held",
+      "used": "select count(*) from why where kind='two sources' and answer like '%later version shows%'"
+     }
+    ],
+    "step": 0.9
+   },
+   {
+    "what": "holes in an account and other practices: answered",
+    "want": 0.5,
+    "measure": "select avg(state='answered') from why where kind in ('a hole in an account', 'another practice')",
+    "missing": "select ask from why where kind in ('a hole in an account', 'another practice') and state<>'answered' order by usd desc",
+    "words": [
+     "contract",
+     "government furnished",
+     "reactor",
+     "electronics"
+    ],
+    "angles": [
+     {
+      "name": "the contractors that the ship cost sheets and P-5a name for each part",
+      "used": "select count(*) from why where kind='a hole in an account' and answer like '%P-5a%'"
+     }
+    ],
+    "step": 0.3
+   },
+   {
+    "what": "every question that is not answered names its next test",
+    "want": 1.0,
+    "measure": "select coalesce(avg(length(next)>20), 1.0) from why where state<>'answered'"
+   }
+  ]
  }
 ]
