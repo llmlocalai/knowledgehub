@@ -10,7 +10,7 @@ import shipped from "@/lib/evolution.json";
 type Gate = { gate: string; old: number; oldN: number; new: number; n: number; luck?: number; slow?: number; going?: boolean; oldFalse?: number; newFalse?: number };
 type Change = { id: string; at: number; by: string; file: string; against: string; idea: string; hope: string; kind: string; gate: string; why: string; gates: Gate[]; slow?: number | null; with: string[]; into: string; edits: { file: string; old: string; new: string; more: number }[] };
 type Speed = { model: string; lanes?: number; per_second?: number; gb?: number | null; free_low?: number; stopped?: string };
-type Story = { changes: Change[]; runs: number; hours: number; kept: number; tried?: number; live: { right: number; n: number; false: number; seconds: number }; causes: { kind: string; n: number }[]; learned: { kind: string; about: string; text: string; proof: string; at: number }[]; lanes?: { speed: Speed[]; work: { lanes?: number; right?: number; of?: number; false_done?: number; runs_per_hour?: number } } | null; at?: number; now?: string };
+type Story = { changes: Change[]; runs: number; hours: number; kept: number; tried?: number; live: { right: number; n: number; false: number; seconds: number }; last?: { version: string; right: number; n: number; false: number; at: number } | null; causes: { kind: string; n: number }[]; learned: { kind: string; about: string; text: string; proof: string; at: number }[]; lanes?: { speed: Speed[]; work: { lanes?: number; right?: number; of?: number; false_done?: number; runs_per_hour?: number } } | null; at?: number; now?: string };
 type Desk = { engine?: { at?: number; now?: string; running?: boolean; stopped?: boolean; active?: string }; goals?: { list?: { id: string; value: number | null; say?: string }[]; tree?: { shelf: { id: string }[]; views: { id: string; name: string }[]; claims: { problems: { routes: { id: string; view: string }[] }[] }[] }; compass?: { story?: Story } } };
 type Two = [string, string];
 
@@ -101,11 +101,12 @@ export default function Evolution() {
     return luck ? t([`Out. Luck alone gives this result ${luck}% of the time. The limit is 15%.`, `出局：单靠运气就有 ${luck}% 的可能得到这个结果，上限是 15%。`]) : tr(x.why);
   };
   const shown = step >= 0 ? STEPS[step] : help ? STEPS[ix(help)] : null, sg = shown && c.gates.find(g => g.gate === shown.id);
-  const fresh: Two = ["New version, its exam comes first", "新版本，先参加考试"];
+  const was = !s.live.n && s.last?.n ? s.last : null, sat = was ?? s.live;
+  const fresh: Two = ["New version, its exam comes first", "新版本，先参加考试"], before: Two = [`${was?.right} of ${was?.n}, the version before. The new one sits its exam next`, `上一个版本 ${was?.right}/${was?.n}。新版本接着参加考试`], beforeF: Two = [`${was?.false} of ${was?.n}, the version before. Must become 0`, `上一个版本 ${was?.false}/${was?.n}，目标是 0`];
   const K: [Two, string, Two, string][] = [
     [["Changes kept", "留下的改进"], String(s.kept), [`of ${s.tried ?? s.changes.length} tried`, `共试了 ${s.tried ?? s.changes.length} 个`], s.kept ? "text-ok" : "text-bad"],
-    [["Scripts right", "脚本做对"], s.live.n ? `${pct(s.live.right, s.live.n)}%` : "…", s.live.n ? [`${s.live.right} of ${s.live.n}, live version`, `现用版本，${s.live.right}/${s.live.n}`] : fresh, ""],
-    [["Wrong, but called done", "做错却说完成"], s.live.n ? `${pct(s.live.false, s.live.n)}%` : "…", s.live.n ? [`${s.live.false} of ${s.live.n}. Must become 0`, `${s.live.false}/${s.live.n}，目标是 0`] : fresh, "text-bad"],
+    [["Scripts right", "脚本做对"], sat.n ? `${pct(sat.right, sat.n)}%` : "…", was ? before : s.live.n ? [`${s.live.right} of ${s.live.n}, live version`, `现用版本，${s.live.right}/${s.live.n}`] : fresh, ""],
+    [["Wrong, but called done", "做错却说完成"], sat.n ? `${pct(sat.false, sat.n)}%` : "…", was ? beforeF : s.live.n ? [`${s.live.false} of ${s.live.n}. Must become 0`, `${s.live.false}/${s.live.n}，目标是 0`] : fresh, "text-bad"],
     [["Exam runs", "考试次数"], String(s.runs), [`${s.hours} hours of work on this Mac`, `这台 Mac 上工作了 ${s.hours} 小时`], ""],
   ];
   const ls = lessons(s, t, tr), causes = s.causes.reduce((a, b) => a + b.n, 0), W = s.lanes?.work, fast = [...(s.lanes?.speed ?? [])].filter(r => r.per_second).sort((a, b) => (b.per_second ?? 0) - (a.per_second ?? 0))[0];

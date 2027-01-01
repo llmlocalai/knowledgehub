@@ -32,6 +32,8 @@ KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the 
     ("tables", "Files A, B and C do not agree, or changed their shape.", "ledger.agree", ["ticket"]),
     ("tables", "Nobody follows the programs from paper to contract to account any more.", "trace.runs", ["trace", "ticket"]),
     ("tables", "What was followed can not be true: more than a whole account, or a finished year that shrinks.", "trace.sane", ["trace", "ticket"]),
+    ("tables", "A step of the rounds fails again and again, or the graph is older than the last round.", "rounds.whole", ["trace", "ticket"]),
+    ("fleet", "Tickets for the coach stay open although their cause is gone, or nobody answers them for three days.", "desk.clean", ["ticket"]),
     ("self", "The framework has not chosen any work for two days.", "self.awake", ["ticket"]),
     ("self", "The framework expects much more of itself than it reaches.", "self.honest", ["ticket"]),
     ("self", "The framework has learned nothing new for three days, or lost a part of what it could do.", "self.learns", ["ticket"]),
@@ -141,7 +143,7 @@ class Risks:
             return
         flat = " ".join(res.lower().split())
         for x in (xs or [])[:2]:
-            if isinstance(x, dict) and len(str(x.get("quote", ""))) >= 12 and " ".join(str(x["quote"]).lower().split()) in flat and len(str(x.get("what", ""))) > 15:
+            if isinstance(x, dict) and len(str(x.get("quote", ""))) >= 12 and (re.search(r"\d", str(x["quote"])) or len(str(x["quote"]).split()) > 6) and " ".join(str(x["quote"]).lower().split()) in flat and len(str(x.get("what", ""))) > 15:
                 self.add(x["what"], where=s["mission"], by=f"second look at {s['id']}", check="result.second", plan=["second", "ticket"], why=str(x["quote"])[:300], ref=s["id"])
 
     # ---- check and act
@@ -193,7 +195,7 @@ class Risks:
             self._save()
 
     def _act(self, r, ok):
-        used = [t["move"] for t in r["tries"] if self.now() - t["at"] < 14 * DAY]
+        used = [t["move"] for t in r["tries"] if self.now() - t["at"] < 14 * DAY and t.get("result") != "helped"]      # a move that helped may be made again: a copy of the code is due every few days
         h = self.s["helps"].get(r["check"], {})
         plan = sorted((m for m in r["plan"] + ["ticket", "owner"] if m not in used and not (h.get(m, [0, 0])[0] == 0 and h.get(m, [0, 0])[1] >= 2)), key=lambda m: -(h.get(m, [0, 0])[0]))
         if ok is None:
@@ -334,6 +336,29 @@ def runs(R, r=None):
     return d <= 3 or "rest until" in str(c.get("said")), f"{c['n']} programs followed. The last pass was {d:.1f} days ago. {c.get('said') or ''}"[:500]
 
 
+def whole_rounds(R, r=None):
+    """Every step of a round must end well, and the graph must be as new as the last round. 2026-12-31: one empty name stopped the graph for two days and no check looked."""
+    try: L = [json.loads(x) for x in (Path(R.ai) / "logs/hub-lab/follow/rounds.jsonl").read_text(encoding="utf-8").splitlines()[-3:]]
+    except (OSError, ValueError): return None, "No round is on record."
+    if not L: return None, "No round is on record."
+    bad = {n: e for n, e in (L[-1].get("failed") or {}).items() if all(n in (x.get("failed") or {}) for x in L[-2:])}; g = Path(R.ai) / "data/reference/graph.sqlite"
+    late = (L[-1]["at"] - g.stat().st_mtime) / 3600 if g.exists() else 999
+    if bad or late > 6: return False, " ".join(f"{n} failed in the last two rounds: {e}." for n, e in bad.items())[:400] + (f" The graph is {late:.0f} hours older than the last round." if late > 6 else "")
+    return True, "Every step of the last round ended well, and the graph is as new as the round."
+
+
+def desk(R, r=None):
+    """Tickets are work, not an archive. What is settled is closed by kh_coach.sweep, what is left may not wait for more than three days."""
+    T = []
+    for d in (Path(R.ai) / "logs/hub-lab/coach", Path(R.ai) / "logs/evolve/coach"):
+        for f in sorted(d.glob("*.json")) if d.exists() else []:
+            try: t = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError): continue
+            if t.get("status") == "open": T.append((t["id"], (R.now() - f.stat().st_mtime) / DAY, t.get("kind") == "stuck"))
+    old = [i for i, d, _ in T if d > 3]; stuck = sum(s for *_, s in T)
+    return not old and stuck < 2, f"{len(T)} tickets are open, {len(old)} of them for more than three days." + (" Two tickets of the kind stuck stop the engine." if stuck >= 2 else "")
+
+
 def sane(R, r=None):
     c = R.chains() if R.chains else None
     if not c or not c["n"]:
@@ -465,13 +490,15 @@ def second(R, r):
         first = {str(f["ref"]).split("::")[0] for f in (s or {"ctx": {}})["ctx"].get("ledger") or []} | {p["ref"].split("::")[0] for p in (s or {"ctx": {}})["ctx"].get("passages") or [] if p["id"] in ((s or {"ctx": {}})["ctx"].get("cited") or [])}
         by = {p["id"]: p["ref"].split("::")[0] for p in n["ctx"].get("passages") or []}
         new = {by[i] for i in n["ctx"].get("cited") or [] if i in by} - first
-        no = re.search(r"(?i)\b(disagree|does not agree|differ|contradict|not support|no other source|do not answer)", str(n["ctx"].get("answer", "")))
+        no = re.search(r"(?i)\b(disagree|does not agree|differs?\b|contradict|not support|no other source|do not answer)", str(n["ctx"].get("answer", "")))
         return (bool(new) and not no), f"Second look {n['id']}: " + (f"other sources: {', '.join(sorted(new))[:200]}. " if new else "no other source found. ") + str(n["ctx"].get("answer", ""))[:200]
     if n and n["status"] in ("running", "queued"):
         return None, "The second look is still running."
     nums = [x for x in re.findall(r"\d[\d,.]*\d|\d", r["why"]) if len(x) > 2 and not re.fullmatch(r"(19|20)\d\d", x)]
     fs = [f for f in (s or {"ctx": {}})["ctx"].get("ledger") or [] if nums and all(x.strip(".,") in str(f.get("fact", "")) + str(f.get("value", "")) for x in nums)]
     src = {x.split("::")[0] for f in fs for x in [str(f["ref"]), *(f.get("also") or [])]}
+    if not nums: return None, "A sentence without a number. Counting sources can not settle it."
+    if any(f.get("by") == "table" for f in fs): return True, f"Code read this figure from DoD's own table: {sorted(src)[0]}. What DoD asked for stands in one place."      # 2026-12-31: a request in the R-1 was held against for having one source
     return len(src) > 1, f"{len(src)} sources carry this in the result."
 
 
@@ -483,7 +510,7 @@ def port(n):
     return f
 
 
-CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
+CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "rounds.whole": whole_rounds, "desk.clean": desk, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
 
 if __name__ == "__main__":
     a = sys.argv[1:]

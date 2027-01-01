@@ -20,6 +20,7 @@ import kh_case
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 LAB = Path(os.environ.get("KH_LAB", AI / "logs/hub-lab"))
 DAY = 86400
+LEAST = .03                                                  # a run that is expected to bring less is not started: the hours go to the engine and the learner
 WAIT, FOUND, NEW_EVERY = 12, 8, DAY / 2                      # results that may wait for the owner, own problems open at a time, and how often a new one may be opened
 WAY = (("contract and account tables", r"^USAspending/|^SF-133/|^SAM-gov/"), ("budget workbooks", r"\.xlsx::"), ("the study of the books", r"^study$"), ("papers that are only downloaded", r"^_raw/"), ("the library", r"."))
 
@@ -58,6 +59,8 @@ class Self:
     # ---- what there is to do
     def trust(self) -> float:
         """What came of its own forecasts: 0.5 means that half of what it expected came true. It starts at 1 and moves slowly."""
+        R = self.s["runs"][-10:]                            # the last ten runs. Old wins hid that ten runs in a row brought 3.8 points where 20 were expected (2026-12-31)
+        if len(R) >= 5: return round(max(.2, min(1.5, (sum(max(0, r.get("got") or 0) for r in R) + .1) / (sum(r["expect"] for r in R) + .1))), 3)
         e, g = self.s["bias"]; return round(max(.2, min(1.5, (g + .5) / (e + .5))), 3)
 
     def expect(self, sol, c) -> float:
@@ -71,7 +74,7 @@ class Self:
         for x in sols:
             c = have.get(x["id"]); mine = x["id"] in self.s["found"]; last = (c or {}).get("at") or 0; dry = (c or {}).get("dry", 0); rest = 0 if not c else 20 * 3600 if dry < 2 else 7 * DAY * 2 ** min(3, dry - 2)
             idle = (self.now() - max(last, self.s["born"])) / DAY; e = self.expect(x, c); share = (c or {}).get("share", 0)
-            why = "it is solved as far as anyone asked" if share >= 1 else f"it rests {round((last + rest - self.now()) / DAY, 1)} more days: {'two runs brought nothing' if dry >= 2 else 'it ran today'}" if c and self.now() - last < rest else ""
+            why = "it is solved as far as anyone asked" if share >= 1 else f"it rests {round((last + rest - self.now()) / DAY, 1)} more days: {'two runs brought nothing' if dry >= 2 else 'it ran today'}" if c and self.now() - last < rest else f"it would bring about {round(100 * e, 1)} points, too little for an hour of the models. It comes back after {max(0, round(7 - idle, 1))} days" if c and e < LEAST and idle < 7 else ""
             out.append({"id": x["id"], "name": x["name"], "family": x["family"], "from": "found" if mine else "owner", "share": share, "runs": len((c or {}).get("runs") or []), "dry": dry, "expect": e, "worth": round(e * (1 if mine else 3) + min(.3, .02 * idle), 3), "not_now": why, "waits": waiting.get(x["id"], 0), "open": [a["ask"] for a in (c or {}).get("answers") or [] if a["state"] == "open"][:4]})
         return sorted(out, key=lambda x: (bool(x["not_now"]), -x["worth"]))
 

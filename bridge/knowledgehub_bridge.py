@@ -35,7 +35,7 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kh_atlas  # noqa: E402
-import kh_catalog, kh_follow_view, kh_graph, kh_ideas, kh_loop, kh_mind, kh_news
+import kh_catalog, kh_coach, kh_follow_view, kh_graph, kh_ideas, kh_loop, kh_mind, kh_news
 import kh_case  # noqa: E402
 import kh_self  # noqa: E402
 import kh_conductor  # noqa: E402
@@ -630,7 +630,10 @@ def patrol() -> dict:
     TRACED["said"] = " ".join(str(x.get("error") or x.get("text", "")) for x in (r, y, i, g, k))[:1800]
     (LAB / "follow").mkdir(parents=True, exist_ok=True)
     with open(LAB / "follow/rounds.jsonl", "a", encoding="utf-8") as h:
-        h.write(json.dumps({"at": time.time(), **{k: r.get(k) for k in ("id", "text", "error", "papers", "rest", "seconds")}}, ensure_ascii=False) + "\n")
+        bad = {n: str(x["error"])[:300] for n, x in (("kh_follow.py", r), ("kh_line.py", y), ("kh_ideas.py", i), ("kh_peel.py", g), ("kh_graph.py", k)) if x.get("error")}      # a step that failed is written down. The graph had failed for two days and nobody was told
+        h.write(json.dumps({"at": time.time(), **{k: r.get(k) for k in ("id", "text", "error", "papers", "rest", "seconds")}, "failed": bad}, ensure_ascii=False) + "\n")
+    try: kh_coach.sweep()                                                            # a ticket whose cause is gone is closed with its proof
+    except Exception as e: print(f"sweep of the tickets: {type(e).__name__}: {e}", flush=True)  # noqa: BLE001,E701
     return {**r, "ok": not r.get("error")}
 
 

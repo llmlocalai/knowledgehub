@@ -59,4 +59,6 @@ R = {"must": ["8082"], "never": ["(?i)^yes"]}
 ok("the guide's exam: right, missed, wrong, and a trap", x.grade(R, "It runs on port 8082 [1].")[0] == "right" and x.grade(R, "")[0] == "missed" and x.grade(R, "Yes, on 8082 [1].")[0] == "wrong" and x.grade({"must": [], "never": ["(?i)^yes"]}, "")[0] == "right")
 import re
 ok("every exam question can be read", all(re.compile(p) for r in json.loads((x.HERE / "guide-exam.json").read_text()) for p in r["must"] + r["never"]))
+import kh_tools as kt  # noqa: E402
+ok("the code agent's own Python lies outside the harness: a library does not change the code of a version", kt.H not in kt.ENV.parents); ok("pytorch is called torch", kt.CALLED["pytorch"] == "torch" and all(kt.PKG.fullmatch(v) for v in kt.CALLED.values()))
 print(f"{N[0]} of {N[1]} pass"); sys.exit(N[0] != N[1])

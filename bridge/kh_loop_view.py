@@ -11,7 +11,7 @@ def view(L) -> dict:
     goals = []
     for a in A.get("asks") or []:
         for p in a["parts"]:
-            h = [x for x in hist.get(f"{a['id']}: {p['what']}", []) if isinstance(x[1], (int, float))][-30:]; goals.append({"ask": a["id"], "asked": a["asked"], "what": p["what"], "value": p["value"] if isinstance(p["value"], (int, float)) else None, "want": p["want"], "step": p.get("step"), "state": p["state"], "missing": p.get("missing") or [], "limit": p.get("limit") or "", "next": (p.get("untried") or [""])[0], "points": h})
+            h = [x for x in hist.get(f"{a['id']}: {p['what']}", []) if isinstance(x[1], (int, float))][-30:]; goals.append({"ask": a["id"], "asked": a["asked"], "what": p["what"], "value": p["value"] if isinstance(p["value"], (int, float)) else None, "want": p["want"], "step": p.get("step"), "state": p["state"], "missing": p.get("missing") or [], "limit": p.get("limit") or "", "say": p.get("say") or "", "next": (p.get("untried") or [""])[0], "points": h})
 
     def task(i, every, last, result, seconds=None, runs=(), nxt=None, on=True):
         week = [r for r in runs if now - r["at"] < 7 * 86400]; T.append({"id": i, "every": every, "last": last or None, "seconds": seconds, "result": (result or "")[:400], "next": None if off or not on else nxt or ((last + every) if last and every else None), "week": len(week), "today": sum(L.day(r["at"]) == L.day() for r in runs), "on": bool(on and not off)}); R.extend(runs)

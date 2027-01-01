@@ -49,6 +49,17 @@ class Fail(Exception):
 
 class Cut(Fail):
     """A model reply stopped at the length limit, so its end is missing."""
+    text = ""
+
+
+def whole_forms(text: str, key: str = "measure") -> list[dict]:
+    """The complete forms of a reply that was cut off. On 2026-12-30 the small model wrote two good forms and then counted account numbers up until the limit, six times 200 seconds, and the good ones were thrown away with the rest."""
+    out, d = [], json.JSONDecoder()
+    for m in re.finditer(r"\{", text):
+        try: x = d.raw_decode(text, m.start())[0]
+        except ValueError: continue
+        if isinstance(x, dict) and key in x and x not in out: out.append(x)
+    return out
 
 
 # How long a model may think, from the first try to the last. The first is the role's own setting, so a call that fits is the same as ever.
@@ -512,7 +523,7 @@ class Flows:
         if r.get("cut_off"):                                 # first, because a model that spent all its room on thinking returns no text at all
             s["cuts"] = s.get("cuts", 0) + 1
             self._tell(s, block, "note", f"{r.get('model', role)} ran out of room while it was {'writing' if str(r.get('text', '')).strip() else 'thinking'}. That reply is not used. The same work is asked again.")
-            e = Cut(f"the {role} model's reply was cut off at the length limit"); e.thinking = not str(r.get("text", "")).strip()
+            e = Cut(f"the {role} model's reply was cut off at the length limit"); e.thinking = not str(r.get("text", "")).strip(); e.text = str(r.get("text", ""))
             raise e
         if r.get("error") or not str(r.get("text", "")).strip():
             raise Fail(f"{role} model: {r.get('error') or 'empty reply'}")
@@ -729,7 +740,8 @@ class Flows:
             r = {"error": str(e)[:200]}
         t["runs"] += 1; t["pages"] = sorted(pages)
         if r.get("error"):
-            x = f"The subject could not be followed through the files: {r['error']}"; c.setdefault("holes", []).append(x); self._tell(s, b, "note", x)
+            x = f"The subject could not be followed through the files: {r['error']}"; self._tell(s, b, "note", x)
+            if "proper name" not in str(r["error"]): c.setdefault("holes", []).append(x)      # a mission about no single system has nothing to follow. That is no hole and no risk
             return 0
         seen, n = {p["ref"]: p for p in c.setdefault("passages", [])}, 0
         for k in r.get("cards") or []:
@@ -792,9 +804,11 @@ class Flows:
                 raise RuntimeError(k["error"])
             c["ledger_card"] = {"brief": k["brief"][:6000], "form": k["form"]}
             a = self._aware(s); ac = list(dict.fromkeys([*(self._subject(a).get("accounts") or [] if a else []), *((c.get("tables") or {}).get("accounts") or [])]))[:8]; old = c.setdefault("forms", [])
-            r = self._ask_json(s, b, "specialist", "You may ask the accounting files of the Defense Department. You fill in forms, plain code finds the numbers. Ask only what helps this mission and what these files can hold. Never repeat a form. Reply with JSON only: "
+            form = (s, b, "specialist", "You may ask the accounting files of the Defense Department. You fill in forms, plain code finds the numbers. Ask only what helps this mission and what these files can hold. Never repeat a form. Reply with JSON only: "
                                '{"ask": [{"measure": "...", "by": ["..."], "where": {"account": ["..."]}, "years": [2025]}]}. Three forms at most. An empty list is a good answer.\n\n' + c["ledger_card"]["form"] + "\n\n" + c["ledger_card"]["brief"],
                                f"Mission: {self.mission_text(s)}\n\nAccounts behind the subject: {', '.join(ac) or 'not known'}\n\nForms filled in before:\n" + ("\n".join(json.dumps(f) for f in old) or "none"))
+            try: r = self._ask_json(*form, level=0)
+            except Cut as e: r = whole_forms(e.text)          # the whole forms are kept, and nobody asks a second time for what was cut off once
             fs = [f for f in (r.get("ask") if isinstance(r, dict) else r) or [] if isinstance(f, dict) and f not in old][:3]; look = [] if c.get("noticed") or s["mission"] == "answer" else ac
             if not fs and not look:
                 return 0

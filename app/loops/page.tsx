@@ -12,7 +12,8 @@ import { TASK, type Two } from "@/lib/tasks";
 
 // The improvement loops: goals, every task that runs by itself, each run with date, time and result, what stays open and how old the sources are.
 // Counted on the Mac by bridge/kh_loop_view.py. The copy in lib/loops.json is shown while the Mac is not connected.
-type Goal = { ask: string; what: string; value: number | null; want: number; step?: number | null; state: string; missing: string[]; limit: string; next: string; points: [number, number][] };
+type Goal = { ask: string; what: string; value: number | null; want: number; step?: number | null; state: string; missing: string[]; limit: string; say?: string; next: string; points: [number, number][] };
+const FAULTS = "every-fault-has-a-number";                // the ask of 2026-12-31: bridge/kh_faults.py counts, bridge/asks.json says what is enough
 type Task = { id: string; every: number; last: number | null; seconds?: number | null; result: string; next: number | null; week: number; today: number; on: boolean };
 type Run = { at: number; task: string; id?: string; kind?: string; name: string; result?: string; text: string; gap?: number[] | null; seconds?: number | null; by?: string; ways?: { way: string; text: string; ok: boolean }[]; refs?: { text: string; file?: string; page?: string | number }[]; goals?: { what: string; before: number; after: number }[]; applied?: number; why?: string };
 type Open = { name: string; kind: string; at: number; times: number; gap?: number[] | null; text: string; size: number };
@@ -26,6 +27,23 @@ const RESULT: Record<string, { name: Two; tone: string }> = {
 };
 // A short name for each goal. The full sentence, as code measures it, stands in the opened row.
 const GOAL: [string, Two][] = [
+  ["the graph of things is built again within 30 hours", ["The graph is built every day", "知识图谱在 30 小时内重建过"]],
+  ["the last ten rounds ran without a failed step", ["Rounds without a failed step", "最近十轮没有步骤失败"]],
+  ["no ticket of the engine waits longer than two days", ["The engine does not wait for an answer", "改进引擎的求助单没有超过两天"]],
+  ["the engine sat an exam within two days", ["The engine works", "改进引擎两天内考过试"]],
+  ["only code makes a new version of the code agent", ["Only code makes a new version", "只有代码改动才算新版本"]],
+  ["collected papers that are in the index", ["Collected papers in the index", "已收集的文件进入检索库的比例"]],
+  ["notes of the last seven days that may be used", ["Notes of the learner that may be used", "最近七天的笔记中可以使用的比例"]],
+  ["USSGL, SFIS and reprogramming papers that the search can find", ["USSGL, SFIS and reprogramming papers in the search", "USSGL、SFIS 和资金调整文件能被检索到的比例"]],
+  ["the right text among the first ten, 100 sealed questions", ["Exam of the search", "检索考试：正确段落排在前十的比例"]],
+  ["the right text among the first ten, the same questions with the unclear ones written again", ["Exam of the search, clear questions only", "检索考试：只含表述清楚的问题"]],
+  ["own missions that moved their goal by three points", ["Own missions that moved a goal", "自选任务中让目标上升三个百分点的比例"]],
+  ["loops whose result was kept", ["Loops with a result that was kept", "结果被留下的循环比例"]],
+  ["the half of the exam it never saw is as good as the other, luck counted", ["No real gap on the sealed half", "没见过的一半考题与另一半没有真实差距"]],
+  ["no ticket of the bridge is open for more than three days", ["No old ticket", "没有超过三天未处理的工单"]],
+  ["libraries, models and skills he asked for that are here", ["What he asked to install is here", "他要求安装的库、模型和技能都已装上"]],
+  ["the newest code has a second copy", ["A second copy of the code", "最新代码有第二份副本"]],
+  ["faults of the last audit that the framework had already seen by itself", ["Faults it saw before a person did", "上次审计的问题中系统自己早已发现的比例"]],
   ["all weapon programs: DoD's own list", ["Weapon systems whose FY2027 money is within 5 percent of DoD's figure", "2027 财年金额与国防部数字相差 5% 以内的武器系统"]],
   ["DoD's own list: rows", ["Rows of DoD's pages that are equal in three years, or proved to be DoD's own difference", "国防部页面上三年都相等、或已证明是国防部书中自身差异的行"]],
   ["all lines: dollars", ["Dollars that stand on a named program", "归到具名项目的金额"]],
@@ -92,8 +110,10 @@ export default function Loops() {
       </section>
 
       <Panel label={t(["Goals", "目标"])} code={t(["Measured by code after every loop that changed something", "每一轮有改动后都用代码测量"])} flush>
+        {[false, true].map(f => { const G = V.goals.filter(g => (g.ask === FAULTS) === f); return G.length ? <Fragment key={String(f)}>
+        {f && <p className="border-b border-line p-3 text-sm"><b>{t(["Each fault of the audit of December 31 has a number of its own.", "12 月 31 日审计发现的每个问题都有自己的数字。"])}</b> {t(["It is counted every day, so a fault that comes back is seen that day. The last line is the real score: how many faults the framework sees before a person does.", "每天统计，问题再出现当天就能看到。最后一行是真正的分数：系统比人先发现多少问题。"])}</p>}
         <ul className="loops-goals">
-          {V.goals.map(g => {
+          {G.map(g => {
             const v = g.value ?? 0, ok = g.value !== null && g.value >= g.want, k = g.ask + g.what, up = g.points.length > 1 ? v - g.points[0][1] : 0;
             return (
               <li key={k}>
@@ -102,12 +122,12 @@ export default function Loops() {
                   <i aria-hidden><b style={{ width: `${Math.min(100, v * 100)}%`, background: ok ? "var(--ok)" : "var(--acc2)" }} /></i>
                   <em>{g.value === null ? t(["not measured", "未测量"]) : pc(g.value)}</em><small>{ok ? t(["reached", "已达到"]) : Math.abs(up) >= .001 ? t([`${up > 0 ? "+" : ""}${(up * 100).toFixed(1)} points since ${ready ? short(g.points[0][0]) : ""}`, `自 ${ready ? short(g.points[0][0]) : ""} 起 ${up > 0 ? "+" : ""}${(up * 100).toFixed(1)} 点`]) : t(["open", "未达到"])}</small>
                 </button>
-                {goal === k && <div className="loops-more"><p>{t(["What code measures:", "代码测量的内容："])} {tr(g.what)}.</p>{g.missing.length > 0 && <p><b>{t(["Missing first:", "首先缺少："])}</b> {g.missing.map(m => name(m)).join("; ")}</p>}{g.limit && <p>{tr(g.limit)}</p>}{g.next && <p><b>{t(["Next way:", "下一个办法："])}</b> {tr(g.next)}</p>}
+                {goal === k && <div className="loops-more"><p>{t(["What code measures:", "代码测量的内容："])} {tr(g.what)}.{f ? t([` Enough: ${pc(g.want)}.`, ` 达标线：${pc(g.want)}。`]) : ""}</p>{g.say && <p><b>{t(["Counted:", "统计："])}</b> {tr(g.say)}</p>}{g.missing.length > 0 && <p><b>{t(["Missing first:", "首先缺少："])}</b> {g.missing.map(m => name(m)).join("; ")}</p>}{g.limit && <p>{tr(g.limit)}</p>}{g.next && <p><b>{t(["Next way:", "下一个办法："])}</b> {tr(g.next)}</p>}
                   {g.points.length > 1 && <p><b>{t(["History:", "历史："])}</b> {g.points.slice(-8).map(([a, b]) => `${ready ? `${day(a)} ${clock(a)}` : ""}: ${pc(b)}`).join(" · ")}</p>}</div>}
               </li>
             );
           })}
-        </ul>
+        </ul></Fragment> : null; })}
       </Panel>
 
       <Panel label={t(["Tasks that improve it by themselves", "自己运行的改进任务"])} code={t(["How often, last run, result, next run, end", "频率、上次运行、结果、下次运行、结束"])} actions={<Link href={"/schedule" as Route} prefetch={false} className="btn">{t(["Everything the Mac runs, hour by hour", "Mac 运行的全部任务，按小时"])}</Link>} flush>

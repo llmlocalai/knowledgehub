@@ -356,7 +356,7 @@ class Pass:
         for f, ys in self.acc.items():
             for y, r in ys.items():
                 s, w = max(r.get("award") or 0, r.get("ledger") or 0), self.whole.get((f, y))
-                if w is not None and s > w * 1.01 + 1e6:
+                if w and w > 0 and s > w * 1.01 + 1e6:            # File A shows nothing for a trust fund that another office reports (011-8242). Nothing is no limit
                     self.find("too much", f"Account {f}, FY{y}: {usd(s)} was traced to it for {n}, but the whole account obligated only {usd(w)}. One of the links is wrong, or another agency spent it for the account.", f"{n} allocation transfer account {f}")
         for n2, s in self.x("SELECT any_value(text), sum(usd) FROM t WHERE nb AND k IN (SELECT k FROM g) HAVING abs(sum(usd)) > 1000"):
             self.find("neighbour", f"{usd(s)} on contracts for {n} names another one, for example \"{' '.join(n2.split())[:90]}\". It is not counted.", "")

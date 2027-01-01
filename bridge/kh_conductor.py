@@ -48,7 +48,7 @@ KNOWN = [
 ]
 SAFE_JOBS = {"kb.sync", "kb.embed", "kb.cites", "kb.defines", "backup.check", "ref.build", "books.load", "site.translate", "site.check", "eval.search", "eval.quiz", "raw.audit", "raw.inventory", "key.prepare"}   # running one twice does no harm
 BAD = re.compile(r"(?i)\b(error|traceback|exception|failed|fatal|out of memory|segfault|killed|refused|timed out)\b")
-FINE = re.compile(r"(?i)\b(0|no|without) (errors?|failed|failures?)\b|\b(errors?|failed|failures?)[ =:]+0\b")
+FINE = re.compile(r"(?i)\b(0|no|without) (errors?|failed|failures?)\b|\b(errors?|failed|failures?)[ =:]+0\b|['\"]?errors?['\"]?[=:] ?\d{1,2}, ['\"]?supported")      # the last one is the running tally of the check of the notes: one judge that did not answer in 2,900 is no fault
 
 
 def norm(t: str) -> str:
@@ -398,7 +398,7 @@ class Conductor:
         """Silence proves nothing while the work itself still runs."""
         if c["kind"] in ("mission", "stuck", "loss", "strange"):
             s = self.flows.mem.get(c.get("next") or c["ref"])
-            return not s or s["status"] in ("done", "waiting", "stopped") or c["kind"] == "stuck" or (c["kind"] == "mission" and c["where"] != f"{s['mission']}, step {s['at']}")
+            return not s or s["status"] in ("done", "waiting", "stopped") or c["kind"] == "stuck" or (c["kind"] == "mission" and (c["where"] != f"{s['mission']}, step {s['at']}" or any(x["status"] in ("done", "waiting") and x["started"] > s["started"] and self._same(x, s) for x in self.flows.mem.values())))
         if c["kind"] == "job":
             return not any(j["action"] == c["key"] and j["status"] == "running" for j in self.jobs())
         return self.now() - c["last"] > (HOUR if c["kind"] == "log" else 2 * TICK - 1)

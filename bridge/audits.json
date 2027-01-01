@@ -1,0 +1,5 @@
+[
+ {"at": "2026-12-31", "who": "Claude, asked by the owner", "faults": 12, "known": 4,
+  "which": "Known before the audit, from a check or a ticket of its own: the engine that waited, the search exam under its bar, the library with another name, the code in one place. Not known: the graph that was not built, the version that counted libraries, the false line of the daily report, the notes nobody may use, missions and loops that bring little, the held-out half, tickets that stay open, the small faults of the site.",
+  "checks": ["graph", "steps", "engine.ticket", "engine.exam", "version", "report", "notes", "papers", "search", "missions", "loops", "heldout", "tickets", "names", "copies"]}
+]

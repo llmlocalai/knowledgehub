@@ -95,4 +95,5 @@ c = [x for x in W.C._quality() if x["kind"] == "strange"]; ok("a finished missio
 # 8 itself
 W = World("k"); W.C._signs = lambda: 1 / 0; W.C._signs.__name__ = "_signs"; W.down = {8082}; W.go(3); ok("one blind sensor does not close the others, and it says so", W.J and "signs" in W.C.view()["blind"] and W.case("log"))
 W2 = K.Conductor(W.ai, W.L, W.job, lambda: W.J, W.model, answers=lambda p: True, now=lambda: W.t); ok("a restart remembers", W2.s["cases"] and W2.view()["cases"]); json.dumps(W2.view())
+ok("a running tally is no fault, a real error is", bool(K.FINE.search("... 200  {'error': 1, 'supported': 160, 'unsupported': 22}  205 s")) and bool(K.FINE.search("sourcecheck: checked=761, error=1, supported=639")) and not K.FINE.search("error: out of memory"))
 print(f"{N - F} of {N} pass"); sys.exit(bool(F))

@@ -41,6 +41,17 @@ def one(c, sql):
         return f"cannot be measured: {e}"
 
 
+def words_of(c, sql) -> str:
+    try: r = c.execute(sql).fetchone(); return str(r[0]) if r and r[0] is not None else ""
+    except sqlite3.Error: return ""
+
+
+def faults():
+    """The numbers of the faults that audits found are counted before the asks are measured (kh_faults.py)."""
+    try: import kh_faults; kh_faults.write()
+    except Exception as e: print(f"faults not counted: {type(e).__name__}: {e}"[:200], file=sys.stderr)  # noqa: BLE001
+
+
 def unopened(words, home=None):
     """Kinds of source that are held, speak of the same thing, and feed no table yet."""
     try:
@@ -68,7 +79,7 @@ def check(asks=None, home=None, now=None):
                     gap = [" ".join(str(z) for z in r) for r in c.execute(p["missing"]).fetchmany(5)]
                 except sqlite3.Error:
                     pass
-            P.append({"what": p["what"], "value": round(v, 4) if isinstance(v, float) else v, "want": p["want"], "state": "met" if good else "not done" if left else "open", "tried": [x["name"] for x in an if x["used"]], "untried": left, "missing": gap, "weight": p.get("weight", 1), "step": p.get("step"), "limit": p.get("limit", "")})
+            P.append({"what": p["what"], "value": round(v, 4) if isinstance(v, float) else v, "want": p["want"], "state": "met" if good else "not done" if left else "open", "tried": [x["name"] for x in an if x["used"]], "untried": left, "missing": gap, "weight": p.get("weight", 1), "step": p.get("step"), "limit": p.get("limit", ""), **({"say": words_of(c, p["say"])} if p.get("say") else {})})
         st = "met" if all(p["state"] == "met" for p in P) else "not done" if any(p["state"] == "not done" for p in P) else "open"
         out.append({"id": a["id"], "asked": a["asked"], "words": a["words"], "state": st, "parts": P})
     return out
@@ -120,7 +131,7 @@ def night():
             k = kh_case.Case(STATE.parent / "case", f.stem, []); S[f.stem] = k.round(go=False)["text"]
     except Exception as e:  # noqa: BLE001
         S["cases"] = f"{type(e).__name__}: {e}"[:300]
-    R = check(); keep(R); n = work(R); x = json.loads(STATE.read_text(encoding="utf-8")); x["steps"] = S; STATE.write_text(json.dumps(x, indent=1, ensure_ascii=False), encoding="utf-8")
+    faults(); R = check(); keep(R); n = work(R); x = json.loads(STATE.read_text(encoding="utf-8")); x["steps"] = S; STATE.write_text(json.dumps(x, indent=1, ensure_ascii=False), encoding="utf-8")
     return {"text": f"{sum(a['state'] == 'met' for a in R)} of {len(R)} asks of the owner are met. " + (f"Next: {n['part']}, {n['now']} of {n['want']}. To try: {n['try']}." if n else "") + " " + "; ".join(f"{k}: {v}" for k, v in S.items()), "asks": owed(R)}
 
 
@@ -138,7 +149,7 @@ def owed(R, most=6) -> list[dict]:
 def main(a):
     if a[:1] == ["night"]:
         print("@@KH@@" + json.dumps(night(), ensure_ascii=False)); return 0
-    R = check(); keep(R)
+    faults(); R = check(); keep(R)
     if a[:1] == ["next"]:
         print(json.dumps(work(R), indent=1, ensure_ascii=False)); return 0
     if a[:1] == ["gate"]:

@@ -62,7 +62,7 @@ def table():
 
 def goals() -> list[dict]:
     import kh_ask
-    table(); R = kh_ask.check(home=HOME); kh_ask.keep(R); return [{"ask": a["id"], "what": p["what"], "value": p["value"], "want": p["want"]} for a in R for p in a["parts"]]
+    table(); kh_ask.faults(); R = kh_ask.check(home=HOME); kh_ask.keep(R); return [{"ask": a["id"], "what": p["what"], "value": p["value"], "want": p["want"]} for a in R for p in a["parts"]]
 
 
 # ---------------------------------------------------------------- the gaps
@@ -91,9 +91,12 @@ def gaps() -> list[dict]:
         if c["state"] != "Newest one held":
             for n in (c["note"].split("; ") if c["source"] == "Missing books" else [c["source"]]): G.append({"kind": "source", "key": f"source {n}", "name": n, "size": 1, "state": mark(c["state"], c.get("due"), time.strftime("%G-%V"), code_of(source_ways)), "source": c})
     S = settings()
+    knob: dict = {}
+    for x in log():
+        if x.get("kind") == "setting" and time.time() - x["at"] < 14 * 86400 and x.get("result") != "kept": knob.setdefault(x["key"].split()[1], set()).add(x["key"].split()[2])      # every new table had opened the same twenty tries again
     for k, V in {"FAR": (1.5, 2, 3, 3.5), "LAM": (.4, .5, .8, 1), "WT": (.6, .7, .9, 1), "SAY": (1, 3, 4), "LIST": (0, 1), "MOST": (5, 6, 10, 12)}.items():
         for v in V:
-            if v != S[k]: G.append({"kind": "setting", "key": f"setting {k} {v:g}", "name": f"learner: {NAMES[k]} {v:g} in place of {S[k]:g}", "size": 1, "state": mark(S, load(WORK / "years-mark.json", ""), code_of(None)), "set": (k, v)})
+            if v != S[k] and f"{v:g}" not in knob.get(k, ()) and len(knob.get(k, ())) < 2: G.append({"kind": "setting", "key": f"setting {k} {v:g}", "name": f"learner: {NAMES[k]} {v:g} in place of {S[k]:g}", "size": 1, "state": mark(S, load(WORK / "years-mark.json", ""), code_of(None)), "set": (k, v)})
     tried = {(x["key"], x["state"]) for x in log()}
     for g in [g for g in G if g["kind"] == "row" and (g["key"], g["state"]) in tried]:      # every known way failed on it: now something new has to come
         G.append({**g, "kind": "idea", "key": "idea " + g["key"][4:], "state": mark(g["state"], time.strftime("%G-%V"))})

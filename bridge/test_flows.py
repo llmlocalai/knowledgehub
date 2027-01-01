@@ -403,4 +403,6 @@ Q = kh_flows.quote_ok
 ok("how a PDF breaks a line is no difference for a quote", Q("the major defense acquisition program", "a major defense acquisi - tion program of the major defense acquisi - tion program") and Q("F-35 ........ 4,274,359 5,286,259", "1 F–35 ................................ 4,274,359 5,286,259"))
 ok("a stitched quote and glued numbers do not count", not Q("at least 25 percent ... in the original estimate", "at least 25 percent over the original estimate") and not Q("a total of 12 aircraft here", "a total of 1 2 aircraft here") and not Q("obligated 4,274,359 in all", "obligated 4,274,351 in all"))
 ok("a short order number does not stop the search", kh_flows.dashed("N0002415C2114") == "N00024-15-C-2114" and kh_flows.dashed("0001") == "0001" and kh_flows.dashed("") == "")
+CUTOFF = '{"ask": [{"measure": "obligations", "by": ["account"], "years": [2025]}, {"measure": "outlays", "where": {"account": ["8641"]}}, {"measure": "obligations", "where": {"account": ["8641", "8642", "86'
+ok("the whole forms of a reply that was cut off are kept", [f["measure"] for f in kh_flows.whole_forms(CUTOFF)] == ["obligations", "outlays"] and kh_flows.whole_forms("") == [], kh_flows.whole_forms(CUTOFF))
 print(f"{N} of {N} pass")

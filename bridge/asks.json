@@ -588,5 +588,144 @@
     "measure": "select coalesce(avg(length(next)>20), 1.0) from why where state<>'answered'"
    }
   ]
+ },
+ {
+  "id": "every-fault-has-a-number",
+  "asked": "2026-12-31",
+  "words": "fix them all, also add to your memory with metrics, as self improving rsi framework",
+  "tables": [
+   "logs/hub-lab/faults.json"
+  ],
+  "parts": [
+   {
+    "what": "the graph of things is built again within 30 hours",
+    "weight": 1,
+    "want": 1.0,
+    "measure": "select value from faults where id='graph'",
+    "say": "select say from faults where id='graph'"
+   },
+   {
+    "what": "the last ten rounds ran without a failed step",
+    "weight": 1,
+    "want": 0.9,
+    "measure": "select value from faults where id='steps'",
+    "say": "select say from faults where id='steps'"
+   },
+   {
+    "what": "no ticket of the engine waits longer than two days",
+    "weight": 2,
+    "want": 1.0,
+    "measure": "select value from faults where id='engine.ticket'",
+    "say": "select say from faults where id='engine.ticket'"
+   },
+   {
+    "what": "the engine sat an exam within two days",
+    "weight": 2,
+    "want": 1.0,
+    "measure": "select value from faults where id='engine.exam'",
+    "say": "select say from faults where id='engine.exam'"
+   },
+   {
+    "what": "only code makes a new version of the code agent",
+    "weight": 1,
+    "want": 1.0,
+    "measure": "select value from faults where id='version'",
+    "say": "select say from faults where id='version'"
+   },
+   {
+    "what": "collected papers that are in the index",
+    "weight": 1,
+    "want": 0.99,
+    "measure": "select value from faults where id='report'",
+    "say": "select say from faults where id='report'"
+   },
+   {
+    "what": "notes of the last seven days that may be used",
+    "weight": 2,
+    "want": 0.5,
+    "measure": "select value from faults where id='notes'",
+    "say": "select say from faults where id='notes'"
+   },
+   {
+    "what": "USSGL, SFIS and reprogramming papers that the search can find",
+    "weight": 2,
+    "want": 1.0,
+    "measure": "select value from faults where id='papers'",
+    "say": "select say from faults where id='papers'"
+   },
+   {
+    "what": "the right text among the first ten, 100 sealed questions",
+    "weight": 2,
+    "want": 0.88,
+    "measure": "select value from faults where id='search'",
+    "say": "select say from faults where id='search'",
+    "angles": [
+     {
+      "name": "the questions read blind by two models, and the unclear ones written again as set v2",
+      "used": "select count(*) from faults where id='search.v2' and value is not null"
+     },
+     {
+      "name": "section number and heading on each card of the US Code",
+      "used": "select count(*) from faults where id='search' and say like '%section headings%'"
+     }
+    ]
+   },
+   {
+    "what": "the right text among the first ten, the same questions with the unclear ones written again",
+    "weight": 2,
+    "want": 0.88,
+    "measure": "select value from faults where id='search.v2'",
+    "say": "select say from faults where id='search.v2'"
+   },
+   {
+    "what": "own missions that moved their goal by three points",
+    "weight": 1,
+    "want": 0.3,
+    "measure": "select value from faults where id='missions'",
+    "say": "select say from faults where id='missions'"
+   },
+   {
+    "what": "loops whose result was kept",
+    "weight": 1,
+    "want": 0.1,
+    "measure": "select value from faults where id='loops'",
+    "say": "select say from faults where id='loops'"
+   },
+   {
+    "what": "the half of the exam it never saw is as good as the other, luck counted",
+    "weight": 2,
+    "want": 1.0,
+    "measure": "select value from faults where id='heldout'",
+    "say": "select say from faults where id='heldout'"
+   },
+   {
+    "what": "no ticket of the bridge is open for more than three days",
+    "weight": 1,
+    "want": 1.0,
+    "measure": "select value from faults where id='tickets'",
+    "say": "select say from faults where id='tickets'"
+   },
+   {
+    "what": "libraries, models and skills he asked for that are here",
+    "weight": 1,
+    "want": 1.0,
+    "measure": "select value from faults where id='names'",
+    "say": "select say from faults where id='names'"
+   },
+   {
+    "what": "the newest code has a second copy",
+    "weight": 2,
+    "want": 1.0,
+    "measure": "select value from faults where id='copies'",
+    "say": "select say from faults where id='copies'"
+   },
+   {
+    "what": "faults of the last audit that the framework had already seen by itself",
+    "weight": 3,
+    "want": 0.8,
+    "measure": "select value from faults where id='known'",
+    "say": "select say from faults where id='known'"
+   }
+  ]
  }
 ]

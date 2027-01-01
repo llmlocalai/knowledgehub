@@ -16,9 +16,10 @@ from pathlib import Path
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 H = AI / "apps/harness"
-ENV = H / "toolvenv"
+ENV = AI / "apps/toolvenv"      # beside the harness, not in it: the name of a version is the hash of every file in there, and 436 files of pip had made a new one
 CONTRACT, ADDED = H / "contract.json", H / "added-libraries.json"
 PKG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
+CALLED = {"pytorch": "torch", "sklearn": "scikit-learn", "cv2": "opencv-python-headless", "opencv": "opencv-python-headless", "bs4": "beautifulsoup4", "yaml": "pyyaml", "pil": "pillow", "fitz": "pymupdf", "dateutil": "python-dateutil", "docx": "python-docx", "pptx": "python-pptx", "huggingface": "huggingface-hub"}      # what people call it -> its name on pypi.org
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
 SKILL = re.compile(r"[a-z][a-z0-9-]{2,39}")
 
@@ -60,7 +61,9 @@ def contract(py: Path, packages: list[dict]) -> None:
 def library(op: str, spec: str) -> int:
     if not PKG.fullmatch(spec):
         sys.exit("a library is a name such as openpyxl, or name==version")
-    name = spec.split("==")[0]
+    name, at, v = spec.partition("==")
+    if name.lower() in CALLED:
+        print(f"On pypi.org {name} is called {CALLED[name.lower()]}. That one is taken."); name = CALLED[name.lower()]; spec = name + at + v
     have = json.loads(ADDED.read_text())["packages"] if ADDED.exists() else []
     if op == "remove":
         if not any(p["name"].lower() == name.lower() for p in have):
@@ -79,7 +82,7 @@ def library(op: str, spec: str) -> int:
     m = dict(re.findall(r"^(Name|Version|Summary|License|License-Expression|Home-page): (.*)$", r.stdout, re.M))
     row = {"name": m.get("Name", name), "version": m.get("Version", "?"), "what": m.get("Summary", "")[:200], "licence": (m.get("License-Expression") or m.get("License") or "")[:60], "at": time.time()}
     contract(py, [p for p in have if p["name"].lower() != row["name"].lower()] + [row])
-    print(f"DONE {row['name']} {row['version']}: {row['what']}\nThe code agent is told about it from the next script on.")
+    print(f"DONE {row['name']} {row['version']}: {row['what']}\nThe code agent is told about it from the next script on. It is a new version of it now, so the next shift of the engine sits the whole exam again.")
     return 0
 
 

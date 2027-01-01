@@ -38,7 +38,7 @@ def build() -> dict:
         s = load(f, {})
         if not isinstance(s, dict) or not s.get("names"): continue
         p = thing("program:" + f.stem, "program", s["names"][0]); P[p] = (s["names"], set(s.get("contracts") or {}))
-        for w in (s.get("part_of") or {}).values(): link(p, "part of", thing("program:" + sid(w), "program", w), grade="proven", by="award file")
+        for w in filter(None, (s.get("part_of") or {}).values()): link(p, "part of", thing("program:" + sid(w), "program", w), grade="proven", by="award file")
         for k, z in (s.get("contracts") or {}).items():
             link(p, "bought by", thing("contract:" + k, "contract", k), z.get("usd"), None, "", "proven" if z.get("grade") == "proven" else "said", "award file", ", ".join(z.get("ev") or []))
             if z.get("who"): link("contract:" + k, "won by", thing("company:" + firm(z["who"]), "company", z["who"]), grade="proven", by="award file")
