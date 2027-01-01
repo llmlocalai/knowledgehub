@@ -665,8 +665,16 @@
       "used": "select count(*) from faults where id='search.v2' and value is not null"
      },
      {
-      "name": "section number and heading on each card of the US Code",
+      "name": "eleven ways after the pool: section headings, a wider pool, both orders together",
       "used": "select count(*) from faults where id='search' and say like '%section headings%'"
+     },
+     {
+      "name": "a second wording of the question, because three of four misses never reach the pool",
+      "used": "select count(*) from faults where id='search' and say like '%second wording%'"
+     },
+     {
+      "name": "section number and heading inside the vectors of the US Code",
+      "used": "select count(*) from faults where id='search' and say like '%inside the vectors%'"
      }
     ]
    },

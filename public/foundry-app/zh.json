@@ -7969,5 +7969,7 @@
 "the right text among the first ten, the same questions with the unclear ones written again": "检索考试：同一套问题，不清楚的已重写",
 "Ways tried on {0} practice questions: section headings, a wider pool, both orders together.": "已在 {0} 道练习题上试过：章节标题、更大的候选池、两种排序合用。",
 "The best one is switched on.": "最好的一种已启用。",
-"None was proved better.": "没有一种被证明更好。"
+"None was proved better.": "没有一种被证明更好。",
+"Ways tried on {0} practice questions: section headings, a wider pool, both orders together, a second wording.": "已在 {0} 道练习题上试过：章节标题、更大的候选池、两种排序合用、换一种问法。",
+"One is proved and switched on.": "有一种已被证明更好并启用。"
 }

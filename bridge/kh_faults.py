@@ -90,8 +90,8 @@ def papers():
 
 def search():
     L = [x for x in lines(AI / "evals/retrieval/history.jsonl") if x.get("collection") == "DOD-FM" and x.get("gold") == "main" and x.get("variant") == "nightly"]
-    T = lines(AI / "evals/retrieval/search-trials.jsonl"); t = T[-1] if T else None
-    tried = f" Ways tried on {t['questions']} practice questions: section headings, a wider pool, both orders together. " + ("The best one is switched on." if t.get("on") else "None was proved better.") if t else ""
+    T = lines(AI / "evals/retrieval/search-trials.jsonl"); W = {k for t in T for w in t["ways"] for k in w["way"]}; names = {"heads": "section headings", "pool": "a wider pool", "blend": "both orders together", "second": "a second wording"}
+    tried = f" Ways tried on {T[-1]['questions']} practice questions: {', '.join(n for k, n in names.items() if k in W)}. " + ("One is proved and switched on." if any(t.get("on") for t in T) else "None was proved better.") if T else ""
     return (None, "No exam of the search yet.") if not L else (L[-1]["same@10"], f"The right text was among the first ten for {100 * L[-1]['same@10']:.0f} of 100 sealed questions. The bar is 88.{tried}")
 
 
