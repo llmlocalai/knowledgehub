@@ -7966,5 +7966,8 @@
 "{0} of {1} right on the half it never saw, {2} of {3} on the other.": "没见过的一半 {1} 次对 {0} 次，另一半 {3} 次对 {2} 次。",
 "The new set of questions did not run yet.": "新的一套问题还没有考过。",
 "The right text was among the first ten for {0} of {1} clear questions.": "{1} 道表述清楚的问题中，{0} 道的正确段落排在前十。",
-"the right text among the first ten, the same questions with the unclear ones written again": "检索考试：同一套问题，不清楚的已重写"
+"the right text among the first ten, the same questions with the unclear ones written again": "检索考试：同一套问题，不清楚的已重写",
+"Ways tried on {0} practice questions: section headings, a wider pool, both orders together.": "已在 {0} 道练习题上试过：章节标题、更大的候选池、两种排序合用。",
+"The best one is switched on.": "最好的一种已启用。",
+"None was proved better.": "没有一种被证明更好。"
 }
