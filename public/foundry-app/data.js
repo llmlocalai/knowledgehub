@@ -72,7 +72,7 @@ const BLOCKS = [
   { id: "reconcile", room: "fleet", seq: 3, shape: "scale", name: "Reconciler", state: "new", in: "table", out: "table, verdict",
     what: "Plain code, no model. It drops a fact whose quote is not in the source, removes repeats and lists values that disagree.", mac: "kh_flows.py, reconcile step", gap: "It reconciles facts from documents. Matching GL transaction lines is still to build." },
   { id: "checker", room: "fleet", seq: 4, shape: "bot", tint: "#a78bfa", name: "Checker", state: "built", in: "text, table", out: "verdict",
-    what: "A model from another family tests each claim against the evidence.", mac: "inkling-2-mini:26b-a5b", gb: 15.2, gap: "It still misses some false done reports." },
+    what: "A model from another family tests each claim against the evidence.", mac: "inkling-2-mini:26b-a5b", gb: 22.2, gap: "It still misses some false done reports." },
   { id: "solutions", room: "studio", seq: 0, shape: "diorama", name: "Solution shelf", state: "new", in: "text", out: "question",
     what: "Every solution the framework can run: weapon systems, policy, audit, budget execution, oversight. Each one is a brief, never new code.", mac: "solutions.json and logs/hub-lab/solutions/", proof: "Six briefs in five families to start." },
   { id: "brief", room: "studio", seq: 1, shape: "easel", name: "Brief writer", state: "new", in: "question", out: "text",
@@ -94,7 +94,7 @@ const BLOCKS = [
   { id: "board", room: "proof", seq: 1, shape: "board", name: "Scoreboard", state: "new", in: "verdict", out: "verdict",
     what: "One table of scores for every model, block and mission, over time.", mac: "Sync part: scores, from runs.jsonl and logs/hub-flows", gap: "Quiz and gold-set scores are not in it yet." },
   { id: "governor", room: "proof", seq: 2, shape: "tank", name: "Memory governor", state: "built", in: "signal", out: "signal",
-    what: "Checks every 20 seconds and unloads models before the Mac runs out of memory.", mac: "launchd governor, 56 GB Ollama ceiling" },
+    what: "Checks every 20 seconds and unloads models before the Mac runs out of memory.", mac: "launchd governor, 64 GB Ollama ceiling" },
   { id: "report", room: "proof", seq: 3, shape: "printer", name: "Report", state: "new", in: "text, verdict", out: "",
     what: "Delivers the result with its sources and evidence.", mac: "logs/hub-flows/<id>.md" },
 ];
@@ -102,12 +102,12 @@ const SWAPS = {
   embed: { title: "Embedding model", unit: "hit@10, 60,000-chunk test, 2026-09-30", options: [
     { id: "nomic", name: "nomic-embed-text", score: 0.77, max: 1, note: "The older model, kept as a fallback.", gb: 0.6 },
     { id: "gemma", name: "embeddinggemma 300M", score: 0.88, max: 1, note: "Tested, not used.", gb: 0.6 },
-    { id: "qwen", name: "qwen3-embedding 0.6B", score: 0.91, max: 1, note: "In use for DoD FM search. Vectors are filled in for all passages.", gb: 1.5 } ] },
+    { id: "qwen", name: "qwen3-embedding 0.6B", score: 0.91, max: 1, note: "In use for DoD FM search. Vectors are filled in for all passages.", gb: 1.2 } ] },
   worker: { title: "Code agent model", unit: "hidden tests passed, of 18", options: [
-    { id: "q38", name: "Qwen3.8-27B", score: 17, max: 18, note: "Chosen by the benchmark. 124 s a run.", gb: 21.8 },
-    { id: "ink", name: "Inkling 2 Mini", score: 17, max: 18, note: "Already the checker. One model should not check itself.", gb: 15.2 },
-    { id: "q4", name: "Qwen4-35B-A3B", score: 16, max: 18, note: "Close second.", gb: 24 },
-    { id: "q36", name: "Qwen3.6-35B-A3B", score: 8, max: 18, note: "Seven false done reports.", gb: 27 } ] },
+    { id: "q38", name: "Qwen3.8-27B", score: 17, max: 18, note: "Chosen by the benchmark. 124 s a run.", gb: 18.5 },
+    { id: "ink", name: "Inkling 2 Mini", score: 17, max: 18, note: "Already the checker. One model should not check itself.", gb: 22.2 },
+    { id: "q4", name: "Qwen4-35B-A3B", score: 16, max: 18, note: "Close second.", gb: 24.5 },
+    { id: "q36", name: "Qwen3.6-35B-A3B", score: 8, max: 18, note: "Seven false done reports.", gb: 23.7 } ] },
 };
 const SOCKETS = [
   { id: "s1", room: "intake", seq: 4, after: "sources", type: "docs" },

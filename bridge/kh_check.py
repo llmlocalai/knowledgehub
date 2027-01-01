@@ -57,7 +57,7 @@ CHECKS = [
     ("Both lists are merged with 60", lambda: has(A / "tools/knowledge_base.py", r"^RRF_K = 60")),
     ("The reranker gets about 30 cards on port 8091", lambda: has(A / "tools/knowledge_base.py", r"127\.0\.0\.1:8091.{0,160}AGENT_KB_RERANK_POOL\", \"30\"")),
     ("The memory guard looks every 20 seconds", lambda: (lambda d: (d["interval_s"] == 20, f"interval_s {d['interval_s']}"))(js(A / "memory_budget.json"))),
-    ("Ollama may hold 56 GB", lambda: (lambda d: (d["ollama_total_gb"] == 56 and con("budgets", "ollama_ceiling_gb") == 56, f"{d['ollama_total_gb']} GB"))(js(A / "memory_budget.json"))),
+    ("Ollama may hold 64 GB", lambda: (lambda d: (d["ollama_total_gb"] == 64 and con("budgets", "ollama_ceiling_gb") <= 64, f"{d['ollama_total_gb']} GB"))(js(A / "memory_budget.json"))),
     ("The harness tries four times", lambda: (con("budgets", "max_build_tries") == 4, str(con("budgets", "max_build_tries")))),
     ("A test may take 60 seconds", lambda: (con("budgets", "test_timeout_s") == 60, str(con("budgets", "test_timeout_s")))),
     ("Tests run with the internet off", lambda: (con("sandbox", "network") is False, "network off")),
