@@ -735,5 +735,43 @@
     "say": "select say from faults where id='known'"
    }
   ]
+ },
+ {
+  "id": "nightly-job-in-the-framework",
+  "asked": "2027-01-01",
+  "words": "see if this is duplicative actions, if not, has this been captured in the current framework, and if our self improving rsi framework take account this daily job, and if the front ui has a place to track and display",
+  "tables": [
+   "logs/hub-lab/faults.json"
+  ],
+  "parts": [
+   {
+    "what": "nightly job: findings of its report that the framework works on",
+    "weight": 2,
+    "want": 1.0,
+    "measure": "select value from faults where id='night.owned'",
+    "say": "select say from faults where id='night.owned'"
+   },
+   {
+    "what": "nightly job: stages that are in order",
+    "weight": 1,
+    "want": 1.0,
+    "measure": "select value from faults where id='night.stages'",
+    "say": "select say from faults where id='night.stages'"
+   },
+   {
+    "what": "nightly job: notes that were checked once and not twice",
+    "weight": 1,
+    "want": 0.99,
+    "measure": "select value from faults where id='night.once'",
+    "say": "select say from faults where id='night.once'"
+   },
+   {
+    "what": "nightly job: sources that bring something",
+    "weight": 1,
+    "want": 0.97,
+    "measure": "select value from faults where id='night.sources'",
+    "say": "select say from faults where id='night.sources'"
+   }
+  ]
  }
 ]

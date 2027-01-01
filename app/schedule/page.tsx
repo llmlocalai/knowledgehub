@@ -7,13 +7,15 @@ import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
 import { useBridge } from "@/components/useBridge";
 import { sync } from "@/lib/sync";
-import { PART, PROGRAM, STEP, TASK, type Two, WHEN } from "@/lib/tasks";
+import { DOES, PART, PROGRAM, STAGE, STEP, TASK, type Two, WHEN } from "@/lib/tasks";
 
 // Every task this Mac runs: by day, by hour, with the last run, the next run and what does not work.
 // Counted on the Mac by bridge/kh_tasks.py, brought by the hourly sync or Sync now. The copy in lib/schedule.json is shown while the Mac is not connected.
 type Group = { id: string; today: number; yesterday: number; week: number; hand: [number, number]; work: [number, number]; kinds: [string, number, number][]; last: number | null; next: number | null; on: boolean; result: string; state?: string; since?: number | null };
 type Timed = { id: string; cal: [number, number, number][]; every?: number | null; last: number | null; ok: boolean | null; say: Two | null; good: number | null; next: number | null; missed: boolean; running: boolean; off?: boolean };
+type Report = { at: number; findings: { id: string; text: string; zh: string; since: string; work?: { state: string; move: string; at: number } | null }[]; gone: { id: string; text: string; zh: string }[]; stages: { id: string; ok: boolean; text: string; zh: string }[]; days: { d: string; n: number; bad: number; files: number }[] };
 type View = {
+  report?: Report | null;
   at: number; making?: boolean; days: { d: string; n: number; hand: number; calls: number; learner: number }[]; hours: Record<string, Record<string, number[]>>; groups: Group[]; timed: Timed[]; always: { id: string; port: string; up: boolean | null; off?: boolean }[];
   night: { at?: number; mode?: string; end?: { at: number; ok: boolean } | null; steps: { n: number; name: string; ok: boolean; min: number }[] }; week: number; problems: { id: string; at: number | null; good?: number | null; say: Two }[];
 };
@@ -34,6 +36,7 @@ export default function Schedule() {
   const today = V.days[V.days.length - 1], before = V.days[V.days.length - 2], day = V.days.find(x => x.d === pick) ?? before, H = V.hours[day.d] ?? {}, all = HOURS.map(h => sum(V.groups.map(g => H[g.id]?.[h] ?? 0))), calls = H.calls ?? [];
   const yAll = HOURS.map(h => sum(V.groups.map(g => V.hours[before.d]?.[g.id]?.[h] ?? 0))), peak = Math.max(...yAll), most = Math.max(...V.days.map(x => x.n), 1), isToday = day.d === today.d, nowHour = new Date(V.at * 1000).getHours();
   const on = V.always.filter(x => !x.off), off = V.always.filter(x => x.off);
+  const RP = V.report, both = (x: { text: string; zh: string }) => (zh ? x.zh || tr(x.text) : x.text), top = Math.max(1, ...(RP?.days ?? []).map(x => x.n));
   const due = (x: { cal: [number, number, number][]; every?: number | null }) => (x.every ? t([`Every ${x.every / 60} minutes`, `每 ${x.every / 60} 分钟`]) : x.cal.map(([w, h, m]) => { const a = new Date(2026, 0, 1, h, m).toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit" }); return w < 0 ? t([`Daily ${a}`, `每天 ${a}`]) : `${t(WEEKDAY[w % 7])} ${a}`; }).join(", "));
   return (
     <div className="page sched" data-en>
@@ -93,6 +96,13 @@ export default function Schedule() {
 
       {V.night.steps.length > 0 && <Panel label={t(["The last night shift", "最近一次夜班"])} code={ready && V.night.at ? `${date(V.night.at)}, ${clock(V.night.at)}${V.night.end ? ` ${t(["to", "到"])} ${clock(V.night.end.at)}` : ""}` : ""} flush>
         <ol className="sched-night">{V.night.steps.map((s, i) => <li key={`${s.name}-${i}`}><i aria-hidden style={{ background: s.ok ? "var(--ok)" : "var(--bad)" }} /><span>{t(STEP[s.name] ?? [s.name, s.name])}</span><small>{s.ok ? "" : `${t(["error", "出错"])} · `}{s.min >= 1 ? t([`${Math.round(s.min)} min`, `${Math.round(s.min)} 分钟`]) : t(["under 1 min", "不到 1 分钟"])}</small></li>)}</ol>
+      </Panel>}
+
+      {RP && <Panel label={t(["What the night found", "夜班发现了什么"])} status={RP.findings.length ? "bad" : undefined} code={ready ? t([`Report of ${date(RP.at)}, ${clock(RP.at)}. The same goes out by mail`, `${date(RP.at)} ${clock(RP.at)} 的报告，同样内容也发邮件`]) : ""} flush>
+        {RP.findings.length > 0 ? <ul className="sched-bad sched-found">{RP.findings.map(f => <li key={f.id}><span>{both(f)}</span><b>{f.work ? t(DOES[f.work.state === "cleared" ? "cleared" : f.work.move] ?? DOES[f.work.state] ?? [f.work.state, f.work.state]) : t(["Not taken up yet", "还没有开始处理"])}</b><small>{f.since && ready ? `${t(["since", "自"])} ${date(Date.parse(f.since) / 1000)}` : ""}</small></li>)}</ul> : <p className="sched-say pt-4"><b>{t(["The night found nothing wrong.", "夜班没有发现问题。"])}</b></p>}
+        <ul className="sched-on sched-stage">{RP.stages.map(s => <li key={s.id}><i aria-hidden style={{ background: s.ok ? "var(--ok)" : "var(--bad)" }} /><b>{t(STAGE[s.id] ?? [s.id, s.id])}{s.ok ? "" : ` · ${t(["not in order", "不正常"])}`}</b><span>{both(s)}</span></li>)}</ul>
+        {RP.days.length > 1 && <div className="sched-track" role="img" aria-label={t(["Findings in each nightly report", "每份夜班报告的问题数"])}><b>{t(["Findings, night by night", "每晚发现的问题数"])}</b><ol>{RP.days.map(x => <li key={x.d} title={`${long(x.d)}: ${x.n}`}><i aria-hidden><u style={{ height: `${Math.max(3, (100 * x.n) / top)}%` }} /></i><em>{x.n}</em><small>{ready ? of(x.d).toLocaleDateString(loc, { month: "numeric", day: "numeric" }) : x.d.slice(5)}</small></li>)}</ol></div>}
+        {RP.gone.length > 0 && <p className="sched-say pt-3"><b>{t(["Gone since the report before:", "与上一份报告相比已消失："])}</b> {RP.gone.map(both).join(zh ? "；" : " · ")}</p>}
       </Panel>}
 
       <Panel label={t(["Always on", "一直运行"])} code={t([`${on.filter(x => x.up !== false).length} of ${on.length} services run${off.length ? `, ${off.length} more are switched off` : ""}`, `${on.length} 个服务中 ${on.filter(x => x.up !== false).length} 个在运行${off.length ? `，另有 ${off.length} 个已关闭` : ""}`])} flush>

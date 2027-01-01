@@ -147,8 +147,47 @@ def known():
     return (None, "No audit yet.") if not a else (a["known"] / a["faults"], f"The audit of {a['at']} found {a['faults']} faults. {a['known']} of them the framework had seen by itself.")
 
 
+# ---- the nightly job (daily-cycle.sh). Until 2027-01-01 the framework read only whether it ended, and what it found went out by mail and nowhere else
+def nightly():
+    """The report as data (daily_report.py), or None when it is older than 30 hours: an old report says nothing about last night."""
+    d = load(AI / "logs/daily-report/latest.json", {}); return d if d.get("stages") and now() - d.get("at", 0) < 30 * HOUR else None
+
+
+def night_stages():
+    d = nightly()
+    if not d: return (0.0, "The nightly job left no report in the last 30 hours.") if (AI / "logs/daily-report").exists() else (None, "The nightly report was not kept as data yet.")
+    bad = [x["id"] for x in d["stages"] if not x["ok"]]; n = len(d["stages"]); return (n - len(bad)) / n, f"{n - len(bad)} of {n} stages of the nightly job are in order." + (f" Not in order: {', '.join(bad).lower()}." if bad else "")
+
+
+def night_owned():
+    """Self-improvement begins where a finding gets an owner: a risk with a check, a plan and a day (kh_risk.py, Risks.night)."""
+    d = nightly()
+    if not d: return None, "There is no report of last night."
+    R = (load(AI / "logs/risks/risks.json", {}) or {}).get("risks") or {}; F = [f["id"] for f in d["findings"]]; no = [f for f in F if f"night|{f}" not in R]
+    return (len(F) - len(no)) / len(F) if F else 1.0, f"{len(F) - len(no)} of {len(F)} findings of the nightly report have a check, a plan and a day in the framework." + (f" Without: {', '.join(no[:4])}." if no else "") if F else "The nightly report found nothing."
+
+
+def night_once():
+    """Two programs took the same notes from the same line at the same time. A note that the second one rejects although it is already out of service was checked twice."""
+    try: t = (AI / "logs/scheduler.log").read_text(encoding="utf-8", errors="replace")[-6_000_000:]
+    except OSError: return None, "The learner left no log."
+    day = time.strftime("%Y-%m-%d", time.localtime(now() - 7 * DAY)); n = two = 0
+    for m in re.finditer(r"^\[scheduler (\d{4}-\d\d-\d\d) \S+\]\s+sourcecheck: (.*)$", t, re.M):
+        if m[1] < day: continue
+        x = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", m[2])}; n += x.get("unsupported", 0); two += max(0, x.get("unsupported", 0) - x.get("out_of_service", 0))
+    return (None, f"{n} rejected notes in seven days are too few to judge.") if n < 50 else (1 - two / n, f"{two} of {n:,} notes that the learner rejected in seven days had been rejected by the night shift already.")
+
+
+def night_sources():
+    d = nightly()
+    if not d: return None, "There is no report of last night."
+    s = d["sources"]; bad = [x if isinstance(x, str) else x["id"] for k in ("unasked", "empty", "failing") for x in s[k]]
+    return (s["active"] - len(bad)) / max(1, s["active"]), f"{s['active'] - len(bad)} of {s['active']} sources bring something." + (f" Not: {', '.join(bad[:6])}." if bad else "")
+
+
 ROWS = {"graph": graph, "steps": steps, "engine.ticket": engine_ticket, "engine.exam": engine_exam, "version": version, "report": report, "notes": notes, "papers": papers, "search": search, "search.v2": search2, "missions": missions, "loops": loops,
-        "heldout": heldout, "tickets": tickets, "names": names, "copies": copies, "known": known}
+        "heldout": heldout, "tickets": tickets, "names": names, "copies": copies, "known": known,
+        "night.stages": night_stages, "night.owned": night_owned, "night.once": night_once, "night.sources": night_sources}
 
 
 def write(age=HOUR) -> list[dict]:

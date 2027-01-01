@@ -17,7 +17,7 @@ from pathlib import Path
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 DAY = 86400
-MOVES = {"hold": "stop using this source until its check passes", "fetch": "download it again", "absorb": "turn the downloads into tables", "trace": "follow the next program through the files", "heal": "let the tool find the new names by itself, then prove it on known totals", "copy": "make a dated copy", "second": "look for a second source that does not lean on the first",
+MOVES = {"hold": "stop using this source until its check passes", "fetch": "download it again", "absorb": "turn the downloads into tables", "trace": "follow the next program through the files", "heal": "let the tool find the new names by itself, then prove it on known totals", "ask": "ask the source now, without waiting for its day", "copy": "make a dated copy", "second": "look for a second source that does not lean on the first",
          "ticket": "ask the coach to mend the cause", "owner": "tell the owner: only a person can do it", "watch": "look again tomorrow"}
 ADMITS = re.compile(r"(?i)\b(could not|can not be|cannot|not (?:verified|proven|checked|recogni[sz]ed|clear)|unproven|unverified|assum(?:ed|ing|ption)|no table found|no column|could be .* or |out of date|get known totals wrong)\b")
 # words of a risk -> the check that can settle it, and the plan when it is true
@@ -45,6 +45,7 @@ KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the 
     ("fleet", "Code of the fleet exists in one place only.", "code.copied", ["copy", "owner"]),
     ("missions", "Missions finish without opening the records they should rest on.", "missions.rest", ["ticket"]),
     ("conductor", "The conductor makes moves that do not help.", "conductor.helps", ["ticket"]),
+    ("night", "The nightly job left no report, so nobody knows what the night found.", "night.report", ["ticket"]),
     ("security", "Port 8787 is open and nothing needs it.", "port.8787", ["owner"]),
 ]
 
@@ -54,9 +55,9 @@ def norm(t) -> str:
 
 
 class Risks:
-    def __init__(self, ai=AI, flows=None, tables_look=None, model=None, ticket=None, helps=None, repo=None, live=None, now=time.time, quick=False, fetch=None, learn=None, absorb=None, chains=None, patrol=None, me=None):
+    def __init__(self, ai=AI, flows=None, tables_look=None, model=None, ticket=None, helps=None, repo=None, live=None, now=time.time, quick=False, fetch=None, learn=None, absorb=None, chains=None, patrol=None, me=None, ask=None):
         self.ai, self.flows, self.look, self.model, self.ticket, self.helps, self.now, self.quick = Path(ai), flows, tables_look, model, ticket, helps, now, quick
-        self.fetch, self.learn, self.absorb, self.chains, self.patrol, self.me = fetch, learn, absorb, chains, patrol, me
+        self.fetch, self.learn, self.absorb, self.chains, self.patrol, self.me, self.ask = fetch, learn, absorb, chains, patrol, me, ask
         self.home = self.ai / "logs/risks"; (self.home / "inbox").mkdir(parents=True, exist_ok=True)
         self.repo, self.live = Path(repo or self.ai / "git/knowledgehub/bridge"), Path(live or Path(__file__).resolve().parent)
         self.lk, self.busy, self.looked, self.learned = threading.RLock(), False, None, None
@@ -82,18 +83,19 @@ class Risks:
         self.s["days"][k] = [d, n[1] + 1]
         return True
 
-    def add(self, what, where="", by="code", check="", plan=None, why="", standing=False, ref="") -> dict:
+    def add(self, what, where="", by="code", check="", plan=None, why="", standing=False, ref="", key="") -> dict:
         """Nothing gets in without a check, a plan and a day."""
         what = " ".join(str(what).split())[:400]
         if not check:
             check, plan = next(((c, p) for rx, c, p in MATCH if re.search(rx, what, re.I)), ("", None))
         check = check if check in CHECKS else ""
-        key = f"check|{check}" if check and check != "result.second" else f"text|{norm(what)}"
+        key = key or (f"check|{check}" if check and check != "result.second" else f"text|{norm(what)}")
         with self.lk:
             r = self.s["risks"].get(key)
             if r:                                             # the same risk, seen again
                 if not standing:
                     r["seen"] += 1; r["last"] = self.now()
+                    if key.startswith("night|"): r["what"] = what      # the same finding with the numbers of last night
                     if r["state"] == "cleared":
                         r["next"] = min(r["next"], self.now())
                     if by not in r["by"]:
@@ -109,7 +111,16 @@ class Risks:
         return any(r.get("held") and r["where"] == what for r in self.s["risks"].values())
 
     # ---- find
+    def night(self):
+        """What the nightly job found (daily-cycle.sh, daily_report.py). Until 2027-01-01 it went out by mail and nothing here could read it, so the same four lines stood there every morning and none became work."""
+        d = _report(self)
+        if not d or d["at"] == self.s.get("night"): return
+        self.s["night"] = d["at"]
+        for f in d["findings"]:
+            self.add(f["text"], where="night", by="the nightly report", check="night.gone", plan=["ask", "ticket"] if f["id"] == "sources.unasked" else ["ticket"], ref=f["id"], key=f"night|{f['id']}")
+
     def find(self):
+        self.night()
         for f in sorted((self.home / "inbox").glob("*.json"))[:20]:                  # any part of the fleet
             try:
                 x = json.loads(f.read_text()); self.add(x["what"], where=str(x.get("where", "")), by=str(x.get("by", "an agent")))
@@ -218,7 +229,7 @@ class Risks:
         r["tries"].append({"move": m, "at": self.now(), **({"result": "could not be done: " + res} if res else {})}); del r["tries"][:-12]
         if m in ("ticket", "owner") and not res:
             r["state"] = m
-        r["next"] = self.now() + (60 if res or m in ("heal", "hold", "copy", "fetch", "absorb", "trace") else 3600 if m == "second" else DAY)
+        r["next"] = self.now() + (60 if res or m in ("heal", "hold", "copy", "fetch", "absorb", "trace") else 3600 if m in ("second", "ask") else DAY)
         r["due"] = max(r["due"], self.now() + 2 * DAY)
         self._log("move", r, move=m, result=res)
 
@@ -231,6 +242,12 @@ class Risks:
             f = {"fetch": self.fetch, "absorb": self.absorb, "trace": self.patrol}[m]; self.learned = None
             x = f() if f else {"text": "there is nothing here that can fetch it"}; self.looked = None
             return "" if x.get("ok") else str(x.get("text") or x.get("error"))[:200]
+        elif m == "ask":
+            ids = [i for i in (_report(self) or {}).get("sources", {}).get("unasked") or [] if not _asked(self, i)][:3]
+            if not self.ask or not ids: return "there is no source to ask"
+            if not self._count("asks", 2): return "later: enough sources asked for today"
+            try: self.ask(ids)
+            except Exception as e: return f"later: {type(e).__name__} {e}"[:200]  # noqa: BLE001  (the collector is at work)
         elif m == "copy":
             return self._copy()
         elif m == "second":
@@ -510,6 +527,35 @@ def second(R, r):
     return len(src) > 1, f"{len(src)} sources carry this in the result."
 
 
+def _report(R) -> dict:
+    try: d = json.loads((Path(R.ai) / "logs/daily-report/latest.json").read_text(encoding="utf-8")); return d if d.get("at") and isinstance(d.get("findings"), list) else {}
+    except (OSError, ValueError, AttributeError): return {}
+
+
+def _asked(R, source) -> bool:
+    try: return bool(((json.loads((Path(R.ai) / "knowledge-bank/DOD-FM-Knowledge-Bank/_collector/state.json").read_text(encoding="utf-8")).get("sources") or {}).get(source) or {}).get("last_run"))
+    except (OSError, ValueError, AttributeError): return False
+
+
+def reported(R, r=None):
+    d = _report(R); h = (R.now() - d.get("at", 0)) / 3600
+    return (False, "There is no report.") if not d else (h < 30, f"The last report is {h:.0f} hours old and names {len(d['findings'])} findings.")
+
+
+def gone(R, r):
+    """Does the finding still stand in the newest report? One bad night is no cause for work, two are."""
+    d = _report(R); h = (R.now() - d.get("at", 0)) / 3600
+    if not d or h >= 30: return None, "There is no report of last night to look into."
+    f = next((x for x in d["findings"] if x["id"] == r["ref"]), None)
+    if not f: return True, f"The report of {d['day']} does not name it any more."
+    if r["ref"] == "sources.unasked":
+        no = [i for i in d["sources"]["unasked"] if not _asked(R, i)]
+        return (not no), f"Not asked yet: {', '.join(no)}." if no else "All of them were asked."
+    try: old = R.now() - time.mktime(time.strptime(f["since"][:16], "%Y-%m-%dT%H:%M"))
+    except (KeyError, ValueError, TypeError): old = DAY
+    return (None, "It stood there for the first time last night. The next report decides.") if old < 20 * 3600 else (False, f"It stands in the nightly report since {f['since'][:10]}.")
+
+
 def port(n):
     def f(R, r=None):
         with socket.socket() as s:
@@ -518,7 +564,7 @@ def port(n):
     return f
 
 
-CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "rounds.whole": whole_rounds, "desk.clean": desk, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "port.8787": port(8787)}
+CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "rounds.whole": whole_rounds, "desk.clean": desk, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "night.report": reported, "night.gone": gone, "port.8787": port(8787)}
 
 if __name__ == "__main__":
     a = sys.argv[1:]

@@ -1264,7 +1264,7 @@ if __name__ == "__main__":
     AWAKE = stay_awake()
     if os.environ.get("KH_CONDUCTOR") != "off":              # the orchestrator: sees what goes wrong, acts, checks, learns
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
-        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]))
+        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]), ask=lambda ids: [start_job("collect.source", {"source": i}) for i in ids])
         FLOWS.held_fn = RISKS.held
         CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=loops, daemon=True, name="loops").start(); threading.Thread(target=tally, daemon=True, name="tally").start(); threading.Thread(target=news, daemon=True, name="news").start()
 

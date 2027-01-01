@@ -404,7 +404,19 @@ def view(ai, lab, agents, flows, tasks=(), wait=True) -> dict:
     calls = lambda d: S["calls"].get(d) or [0] * 24
     return {"at": now, "days": [{"d": d, "n": hist(d), "hand": sum(x["hand"] for x in (S["day"].get(d) or {}).values()), "calls": sum(calls(d)), "learner": round(eff.get(d, 0))} for d in D],
             "hours": {d: {**{g: G(d, g)["h"] for g in GROUPS if any(G(d, g)["h"])}, "calls": calls(d)} for d in D}, "groups": out, "timed": sorted(timed, key=lambda x: (x["next"] or 9e12)), "always": always,
-            "night": {"at": nt.get("at"), "mode": nt.get("mode"), "end": nt.get("end"), "steps": nt.get("steps") or []}, "week": len(full), "problems": problems(W, eff, D, timed, always, nt)}
+            "night": {"at": nt.get("at"), "mode": nt.get("mode"), "end": nt.get("end"), "steps": nt.get("steps") or []}, "report": report(ai), "week": len(full), "problems": problems(W, eff, D, timed, always, nt)}
+
+
+def report(ai: Path) -> dict | None:
+    """What the nightly job found, since when, and what the framework does about it. The report is written by daily_report.py, the work stands in kh_risk.py."""
+    d = load(ai / "logs/daily-report/latest.json")
+    if not isinstance(d, dict) or not d.get("stages"): return None
+    K = (load(ai / "logs/risks/risks.json", {}) or {}).get("risks") or {}; F, D = [], {}
+    for f in d.get("findings") or []:
+        r = K.get(f"night|{f['id']}"); m = (r or {}).get("tries") or []
+        F.append({**f, "work": r and {"state": r.get("state"), "move": m[-1]["move"] if m else "", "at": m[-1]["at"] if m else r.get("at")}})
+    for h in rows(ai / "logs/daily-report/history.jsonl"): D[h.get("day")] = {"d": h.get("day"), "n": len(h.get("findings") or []), "bad": sum(not v for v in (h.get("stages") or {}).values()), "files": h.get("files") or 0}      # the last report of a day counts
+    return {"at": d["at"], "findings": F, "gone": d.get("gone") or [], "stages": d["stages"], "days": [D[k] for k in sorted(k for k in D if k)][-DAYS:]}
 
 
 def span(h: float) -> list[str]:

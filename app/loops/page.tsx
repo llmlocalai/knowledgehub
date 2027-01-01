@@ -13,7 +13,7 @@ import { TASK, type Two } from "@/lib/tasks";
 // The improvement loops: goals, every task that runs by itself, each run with date, time and result, what stays open and how old the sources are.
 // Counted on the Mac by bridge/kh_loop_view.py. The copy in lib/loops.json is shown while the Mac is not connected.
 type Goal = { ask: string; what: string; value: number | null; want: number; step?: number | null; state: string; missing: string[]; limit: string; say?: string; next: string; points: [number, number][] };
-const FAULTS = "every-fault-has-a-number";                // the ask of 2026-12-31: bridge/kh_faults.py counts, bridge/asks.json says what is enough
+const FAULTS = ["every-fault-has-a-number", "nightly-job-in-the-framework"];                // the asks of 2026-12-31 and 2027-01-01: bridge/kh_faults.py counts, bridge/asks.json says what is enough
 type Task = { id: string; every: number; last: number | null; seconds?: number | null; result: string; next: number | null; week: number; today: number; on: boolean };
 type Run = { at: number; task: string; id?: string; kind?: string; name: string; result?: string; text: string; gap?: number[] | null; seconds?: number | null; by?: string; ways?: { way: string; text: string; ok: boolean }[]; refs?: { text: string; file?: string; page?: string | number }[]; goals?: { what: string; before: number; after: number }[]; applied?: number; why?: string };
 type Open = { name: string; kind: string; at: number; times: number; gap?: number[] | null; text: string; size: number };
@@ -44,6 +44,10 @@ const GOAL: [string, Two][] = [
   ["libraries, models and skills he asked for that are here", ["What he asked to install is here", "他要求安装的库、模型和技能都已装上"]],
   ["the newest code has a second copy", ["A second copy of the code", "最新代码有第二份副本"]],
   ["faults of the last audit that the framework had already seen by itself", ["Faults it saw before a person did", "上次审计的问题中系统自己早已发现的比例"]],
+  ["nightly job: findings of its report", ["Nightly job: findings that are worked on", "夜班：报告里的问题已有人处理"]],
+  ["nightly job: stages", ["Nightly job: stages in order", "夜班：正常的阶段"]],
+  ["nightly job: notes", ["Nightly job: notes checked once, not twice", "夜班：笔记只检查一次，没有重复"]],
+  ["nightly job: sources", ["Nightly job: sources that bring something", "夜班：能带回内容的来源"]],
   ["two papers that disagree about a budget line", ["Two papers disagree about a budget line: the reason is named", "两份文件对同一预算行说法不同：已说明原因"]],
   ["a month that moved in the SF 133", ["A month that moved in the SF 133: what happened", "SF 133 中某月异常变动：已说明发生了什么"]],
   ["a rule of the SF 133 that a report breaks", ["A report breaks a rule of the SF 133: the reason is named", "报告违反 SF 133 规则：已说明原因"]],
@@ -116,8 +120,8 @@ export default function Loops() {
       </section>
 
       <Panel label={t(["Goals", "目标"])} code={t(["Measured by code after every loop that changed something", "每一轮有改动后都用代码测量"])} flush>
-        {[false, true].map(f => { const G = V.goals.filter(g => (g.ask === FAULTS) === f); return G.length ? <Fragment key={String(f)}>
-        {f && <p className="border-b border-line p-3 text-sm"><b>{t(["Each fault of the audit of December 31 has a number of its own.", "12 月 31 日审计发现的每个问题都有自己的数字。"])}</b> {t(["It is counted every day, so a fault that comes back is seen that day. The last line is the real score: how many faults the framework sees before a person does.", "每天统计，问题再出现当天就能看到。最后一行是真正的分数：系统比人先发现多少问题。"])}</p>}
+        {[false, true].map(f => { const G = V.goals.filter(g => FAULTS.includes(g.ask) === f); return G.length ? <Fragment key={String(f)}>
+        {f && <p className="border-b border-line p-3 text-sm"><b>{t(["Each fault that an audit found has a number of its own.", "每次审计发现的问题都有自己的数字。"])}</b> {t(["It is counted every day, so a fault that comes back is seen that day. “Faults it saw before a person did” is the real score of self-improvement.", "每天统计，问题再出现当天就能看到。“系统自己早已发现的比例”是自我改进的真正分数。"])}</p>}
         <ul className="loops-goals">
           {G.map(g => {
             const v = g.value ?? 0, ok = g.value !== null && g.value >= g.want, k = g.ask + g.what, up = g.points.length > 1 ? v - g.points[0][1] : 0;

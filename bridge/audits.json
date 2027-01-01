@@ -1,5 +1,39 @@
 [
- {"at": "2026-12-31", "who": "Claude, asked by the owner", "faults": 12, "known": 4,
+ {
+  "at": "2026-12-31",
+  "who": "Claude, asked by the owner",
+  "faults": 12,
+  "known": 4,
   "which": "Known before the audit, from a check or a ticket of its own: the engine that waited, the search exam under its bar, the library with another name, the code in one place. Not known: the graph that was not built, the version that counted libraries, the false line of the daily report, the notes nobody may use, missions and loops that bring little, the held-out half, tickets that stay open, the small faults of the site.",
-  "checks": ["graph", "steps", "engine.ticket", "engine.exam", "version", "report", "notes", "papers", "search", "missions", "loops", "heldout", "tickets", "names", "copies"]}
+  "checks": [
+   "graph",
+   "steps",
+   "engine.ticket",
+   "engine.exam",
+   "version",
+   "report",
+   "notes",
+   "papers",
+   "search",
+   "missions",
+   "loops",
+   "heldout",
+   "tickets",
+   "names",
+   "copies"
+  ]
+ },
+ {
+  "at": "2027-01-01",
+  "who": "Claude, asked by the owner about the nightly job",
+  "faults": 12,
+  "known": 0,
+  "which": "Nothing was known before, because the framework read only whether the nightly job ended. Not known: the weekly exams ran on Sunday and again on Monday, two programs checked the same notes at the same time, one note that the judge can not read was tried again in every run, the report was mailed and never kept, a batch size was called a stuck gauge, one unread note was called a learner error, three sources that never brought anything were not counted, a pause that was over was still reported, 14 percent of sampled notes without support stood on no list, look-ups by the exams were counted as use, the day of the weekly run was wrong, the format check compares one single year.",
+  "checks": [
+   "night.stages",
+   "night.owned",
+   "night.once",
+   "night.sources"
+  ]
+ }
 ]
