@@ -8,7 +8,7 @@ sys.path.insert(0, AGENT); os.chdir(AGENT)
 async def main(mode, coll, q):
     if mode == "claims":
         from tools.recall_claims import recall_claims
-        return await recall_claims(q, k=8)
+        return await recall_claims(q, domain=coll, k=8)
     from tools.knowledge_base import search_knowledge_base
     r = await search_knowledge_base(coll, q, top_k=8)
     for p in r.get("results", []):

@@ -46,7 +46,7 @@ KNOWN = [
     ("sign", r"backup|copy|disk|restore", ["owner"]),
     ("job", r"timed out|timeout|connection|restarted|refused|not answer", ["services+rejob", "ticket"]),
 ]
-SAFE_JOBS = {"kb.sync", "kb.embed", "kb.cites", "kb.defines", "backup.check", "ref.build", "books.load", "site.translate", "site.check", "eval.search", "eval.quiz", "raw.audit", "raw.inventory", "key.prepare"}   # running one twice does no harm
+SAFE_JOBS = {"kb.sync", "kb.embed", "kb.cites", "kb.defines", "backup.check", "ref.build", "books.load", "site.translate", "site.check", "eval.search", "eval.quiz", "search.improve", "notes.trial", "raw.audit", "raw.inventory", "key.prepare"}   # running one twice does no harm
 BAD = re.compile(r"(?i)\b(error|traceback|exception|failed|fatal|out of memory|segfault|killed|refused|timed out)\b")
 FINE = re.compile(r"(?i)\b(0|no|without) (errors?|failed|failures?)\b|\b(errors?|failed|failures?)[ =:]+0\b|['\"]?errors?['\"]?[=:] ?\d{1,2}, ['\"]?supported")      # the last one is the running tally of the check of the notes: one judge that did not answer in 2,900 is no fault
 

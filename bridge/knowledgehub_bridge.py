@@ -279,7 +279,7 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("HARNESS_WORKSPACE", AI / "workspace"))
 kh_tools_pkg = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}(==[A-Za-z0-9.+!_-]{1,30})?")
 TOOLS = str(HERE / "kh_tools.py")
-ONE = {"books.load": "books", "ocr.run": "ocr", "words.trial": "words", "words.off": "words", "library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.redo": "ref", "model.use": "switch", "model.base": "switch", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "site.translate": "zh", "site.check": "site", "evolve.shift": "evolve", "key.prepare": "key"}   # only one job of a group at a time
+ONE = {"books.load": "books", "ocr.run": "ocr", "words.trial": "words", "words.off": "words", "library.add": "tools", "library.remove": "tools", "skill.add": "tools", "skill.switch": "tools", "project.plan": "project", "project.build": "project", "ref.build": "ref", "ref.prefer": "ref", "ref.exam": "ref", "fact.draft": "ref", "fact.redo": "ref", "model.use": "switch", "model.base": "switch", "fact.recheck": "ref", "model.pull": "model", "kb.embed": "kb", "kb.cites": "kb", "kb.defines": "kb", "eval.search": "eval", "eval.chat": "eval", "eval.claims": "eval", "eval.quiz": "eval", "eval.code": "eval", "search.improve": "eval", "notes.trial": "eval", "site.translate": "zh", "site.check": "site", "evolve.shift": "evolve", "key.prepare": "key"}   # only one job of a group at a time
 
 def _won(p):
     f = str(p.get("flow", ""))
@@ -359,6 +359,9 @@ ACTIONS = {
     "eval.search": lambda p: ([PY, str(HERE / "kh_exam.py")], AGENT),
     "eval.chat": lambda p: ([PY, str(NIGHTLY / "chat_eval.py"), "--reps", "1"], AGENT),
     "eval.claims": lambda p: ([PY, str(NIGHTLY / "claim_fidelity.py"), "--n", "40"], AGENT),
+    # the search and the notes improve themselves: one step each, tried on practice questions, proved on sealed ones, taken back when it does not hold
+    "search.improve": lambda p: ([PY, str(NIGHTLY / "search_trial.py"), "--auto"], AGENT),
+    "notes.trial": lambda p: ([PY, str(NIGHTLY / "notes_trial.py")], AGENT),
     "eval.code": lambda p: ([PY, str(HARNESS / "evals/run_bench.py"), "--label", "hub", "--tasks", "t01"], HARNESS),
     # the owner's part: find the pages of the answer key, and one shift of the self-improvement engine
     "key.prepare": lambda p: ([PY, str(HERE / "kh_key.py"), "prepare"], AI),
@@ -746,6 +749,25 @@ def loops():
         except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
             MIND["loops"] = f"The round failed: {type(e).__name__}: {e}"[:300]
         WAKE.wait(300); WAKE.clear()
+
+
+IMPROVE = LAB / "improver.json"
+
+
+def improver():
+    """Once a day, in the afternoon when the engine rests, the search and the notes take one step each by themselves (search_trial.py --auto, notes_trial.py). Until 2027-01-01 every
+    trial waited for somebody to start it, and the number of the search stood still for weeks. Each step tries, proves, switches on or writes down why not. logs/conductor/OFF stops this too."""
+    time.sleep(600)
+    while True:
+        try:
+            s = kh_mind.load(IMPROVE, {}); h = time.localtime().tm_hour
+            if not (AI / "logs/conductor/OFF").exists() and 14 <= h < 21 and not any(j["status"] == "running" and ONE.get(j["action"]) == "eval" for j in list(JOBS.values())):
+                for a in ("search.improve", "notes.trial"):
+                    if time.time() - s.get(a, 0) > 20 * 3600:
+                        start_job(a, {}); s[a] = time.time(); IMPROVE.write_text(json.dumps(s), encoding="utf-8"); break      # one after the other: both use the small model
+        except Exception as e:  # noqa: BLE001  (it must not take the bridge down)
+            sys.stderr.write(f"improver: {type(e).__name__}: {e}\n")
+        time.sleep(900)
 
 
 def truth(b: dict) -> dict:
@@ -1264,9 +1286,9 @@ if __name__ == "__main__":
     AWAKE = stay_awake()
     if os.environ.get("KH_CONDUCTOR") != "off":              # the orchestrator: sees what goes wrong, acts, checks, learns
         CONDUCTOR = kh_conductor.Conductor(AI, FLOWS, start_job, lambda: [job_view(i) or {} for i in list(JOBS)], model)
-        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]), ask=lambda ids: [start_job("collect.source", {"source": i}) for i in ids])
+        CONDUCTOR.risks = RISKS = kh_risk.Risks(AI, FLOWS, lambda: tables({}, "look"), model, risk_ticket, lambda: CONDUCTOR.s["helps"], fetch=lambda: tables({}, "fetch"), learn=lambda: tables({}, "learn", tool="kh_ledger.py"), absorb=lambda: tables({}, "absorb", tool="kh_ledger.py"), chains=chains, patrol=patrol, me=lambda: kh_self.view(LAB, FLOWS.solutions(), waiting_for_owner()[0]), ask=lambda ids: [start_job("collect.source", {"source": i}) for i in ids], job=start_job)
         FLOWS.held_fn = RISKS.held
-        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=loops, daemon=True, name="loops").start(); threading.Thread(target=tally, daemon=True, name="tally").start(); threading.Thread(target=news, daemon=True, name="news").start()
+        CONDUCTOR.start(); threading.Thread(target=patrols, daemon=True, name="patrols").start(); threading.Thread(target=school, daemon=True, name="school").start(); threading.Thread(target=debts, daemon=True, name="debts").start(); threading.Thread(target=loops, daemon=True, name="loops").start(); threading.Thread(target=tally, daemon=True, name="tally").start(); threading.Thread(target=news, daemon=True, name="news").start(); threading.Thread(target=improver, daemon=True, name="improver").start()
 
     def shift_again():
         """Within ten minutes of the stop, and once. The engine keeps its queue on disk, so only the run at work is lost."""

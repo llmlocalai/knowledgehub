@@ -35,7 +35,7 @@ put("apps/agent-server/tools/knowledge_base.py", '''
         h = int(hashlib.md5(q.encode()).hexdigest(), 16) % 90 + 10
         return {"results": [{"source": "01-Regulations/Treasury-CARS/a.pdf", "chunk": h, "text": f"The CVN 79 end cost for fiscal year 20{h} was $1,2{h} million in the shipbuilding request."}]}
 ''')
-put("apps/agent-server/tools/recall_claims.py", "async def recall_claims(q, k=8):\n    return {'claims': [{'id': 7, 'claim': 'Expired funds stay open for adjustments for five years.', 'source': 'fmr'}]}\n")
+put("apps/agent-server/tools/recall_claims.py", "async def recall_claims(q, domain=None, k=8):\n    return {'claims': [{'id': 7, 'claim': 'Expired funds stay open for adjustments for five years.', 'source': 'fmr'}]}\n")
 put("apps/evolve/owner.json", json.dumps({"modes": {"facts": "ask"}}))      # these missions ask a person. What code and a second AI judge alone is in test_review.py
 put("apps/harness/contract.json", json.dumps({"roles": {"specialist": "stub/9b"}})); put("apps/harness/h/__init__.py", "")
 put("apps/harness/h/llm.py", '''
@@ -50,7 +50,7 @@ put("apps/harness/h/llm.py", '''
             return "```json\\n" + json.dumps({"queries": [f"CVN 79 end cost look {n}", "CVN 79 end cost look 1"], "why": "x"}) + "\\n```" if n < 3 else json.dumps({"queries": ["CVN 79 end cost look 1"]})
         if "pull out the facts" in s:
             f = []
-            for p, t in re.findall(r"\\[(P\\d+)\\] [^\\n]+\\n(.+)", u):
+            for p, t in [x for x in re.findall(r"\\[(P\\d+)\\] [^\\n]+\\n(.+)", u) if " million" in x[1]]:
                 v = re.search(r"\\$[\\d,]+ million", t).group(0)
                 f.append({"passage": p, "fact": f"End cost was {v}", "subject": "CVN 79 end cost", "period": "FY", "value": v, "quote": t})
             f.append({"passage": "P1", "fact": "Invented", "quote": "this sentence is not in the passage", "value": ""})
@@ -61,7 +61,7 @@ put("apps/harness/h/llm.py", '''
             return json.dumps({"id": "../../x", "name": "Columbia class cost", "goal": "Find what the Columbia class submarine has cost by fiscal year.", "measures": ["end cost"] + (["cost cap"] if "sent the last brief back" in u else []), "seeds": ["Columbia class end cost"]})
         if "write study questions" in s:
             r = []
-            for p, t in re.findall(r"\\[(P\\d+)\\] [^\\n]+\\n(.+)", u):
+            for p, t in [x for x in re.findall(r"\\[(P\\d+)\\] [^\\n]+\\n(.+)", u) if " million" in x[1]]:
                 v = re.search(r"\\$[\\d,]+ million", t).group(0); y = re.search(r"year (\\d+)", t).group(1)
                 r += [{"passage": p, "question": f"What was the CVN 79 end cost in fiscal year {y}?", "answer": f"It was {v}.", "quote": t, "key": v}, {"passage": p, "question": "What does the passage say about cost in general?", "answer": v, "quote": t, "key": v}]
             return json.dumps({"rows": r})
@@ -206,6 +206,7 @@ v = until(f, "done", "failed"); ok("at the round limit the report says what is u
 
 f = call("flows", {"mission": "solve", "rounds": 6, "params": {"solution": "weapon-cost-cvn79"}, "extra": [{"id": "s7", "after": "checker", "kind": "second"}]})["id"]
 v = until(f, "waiting", "failed"); ok("the evidence loop ends when a round adds nothing", v["status"] == "waiting" and v["round"] in (4, 5) and v["score"]["new"] == 0, f"{v['round']} {v.get('score')} {v['why']}")
+ok("a mission looks at the notes of the learner once, and reads the page they come from", sum("through notes of the learner" in e["text"] for e in v["events"]) == 1, [e["text"] for e in v["events"]][:9])
 ok("an invented quote is dropped", all("Invented" not in x["fact"] for x in v["ledger"]) and any("1 dropped" in e["text"] for e in v["events"]))
 ok("values that disagree are listed", v["score"]["breaks"] == 1)
 ok("a plugged-in second checker ran", "s7" in v["done"])

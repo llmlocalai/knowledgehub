@@ -184,7 +184,7 @@ def records(ai: Path, lab: Path, flows: list, cut: float):
     for f in (ai / "logs/hub-jobs").glob("2*.json"):
         j = load(f) or {}
         if j.get("action") and j["action"] != "evolve.shift":  # the shift is the engine's own line
-            yield j.get("started") or 0, "site", j["action"], (j.get("finished") or now) - (j.get("started") or now), j["action"] not in ("site.translate", "raw.audit")
+            yield j.get("started") or 0, "site", j["action"], (j.get("finished") or now) - (j.get("started") or now), j["action"] not in ("site.translate", "raw.audit", "search.improve", "notes.trial")
     try:
         c = sqlite3.connect(f"file:{ai / 'logs/evolve/evolve.db'}?mode=ro", uri=True, timeout=3)
         try:

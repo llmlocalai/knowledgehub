@@ -773,5 +773,36 @@
     "say": "select say from faults where id='night.sources'"
    }
   ]
+ },
+ {
+  "id": "knowledge-into-the-loop",
+  "asked": "2027-01-01",
+  "words": "how to put the knowledge into the rsi self improving framework. if it is not duplicate, the framework need to aware, come up with bridge and actions to make part of framework build as rsi self improving framework",
+  "tables": [
+   "logs/hub-lab/faults.json"
+  ],
+  "parts": [
+   {
+    "what": "knowledge in use: missions whose result stands on a text that only a note of the learner had led to",
+    "weight": 2,
+    "want": 0.5,
+    "measure": "select value from faults where id='notes.use'",
+    "say": "select say from faults where id='notes.use'"
+   },
+   {
+    "what": "knowledge checked where it is needed: notes on the cards that missions needed, held against their source",
+    "weight": 2,
+    "want": 0.9,
+    "measure": "select value from faults where id='notes.checked'",
+    "say": "select say from faults where id='notes.checked'"
+   },
+   {
+    "what": "acting by itself: findings of the night that the framework settled without a person",
+    "weight": 2,
+    "want": 0.8,
+    "measure": "select value from faults where id='night.self'",
+    "say": "select say from faults where id='night.self'"
+   }
+  ]
  }
 ]

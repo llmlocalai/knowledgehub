@@ -5,6 +5,25 @@ import json, re, time
 clean = lambda t: re.sub(r"^Open: [^()]*\([^()]*\)\. ", "", t or "")      # the first loops wrote the open amounts into the sentence
 
 
+KIND = {"notes": "notes of the learner as signposts", "second": "a second wording of the question", "pool": "a wider pool", "blend": "both orders together", "keep": "the first finds kept", "heads": "section headings read too"}
+
+
+def tuned(ai) -> tuple[list, list]:
+    """Every trial by which the search and the use of the notes improve themselves (search_trial.py, notes_trial.py), as rows of the page."""
+    def read(p):
+        try: return [x for x in (json.loads(l) for l in (ai / p).read_text(encoding="utf-8").splitlines() if l.strip()) if isinstance(x, dict) and x.get("at")]
+        except (OSError, ValueError): return []
+    S, N = [], []
+    for x in read("evals/retrieval/search-trials.jsonl")[-40:]:
+        at = time.mktime(time.strptime(x["at"], "%Y-%m-%d %H:%M")); W = x.get("ways") or []; b = W[0] if W else {}
+        if x.get("taken_back"): S.append({"at": at, "task": "tune", "name": "A way of the search is taken back", "result": "taken back", "text": str(x.get("why", ""))[:600]}); continue
+        k = x.get("kind") or ("second" if any("second" in w["way"] for w in W) else ""); S.append({"at": at, "task": "tune", "name": f"The search tries: {KIND.get(k, 'several ways')}", "result": "kept" if x.get("on") else "refused", "text": f"Found today: {x.get('now')} of {x.get('questions')} practice questions. Best way: {b.get('found')}, with {b.get('more')} more and {b.get('less')} less. Luck explains that in {100 * b.get('luck', 1):.0f} of 100 cases." + (" The sealed questions agreed, so it is switched on." if x.get("on") else " Not proved, so nothing was changed."),
+            "ways": [{"way": " + ".join(KIND.get(n, n) for n in w["way"]), "text": f"{w['found']} found, {w['more']} more, {w['less']} less", "ok": bool(x.get("on")) and w is b} for w in W[:6]]})
+    for x in read("evals/claims/notes-trials.jsonl")[-40:]:
+        N.append({"at": x["at"], "task": "notes", "name": "The new way of reading notes is taken back" if x.get("taken_back") else "Which notes may be read as facts", "result": "taken back" if x.get("taken_back") else "kept" if x.get("on") else "refused", "text": str(x.get("why", ""))[:600]})
+    return S, N
+
+
 def view(L) -> dict:
     """L is kh_loop.py. All times are seconds, so that the page writes them in the reader's own way."""
     now = time.time(); s = L.state(); G = L.log(); A = L.load(L.LAB / "asks-state.json", {}); hist = A.get("history", {}); D = (L.load(L.OUT / "loop-day.json", {}).get("rows") or [{}])[0]; T, R = [], []; H = 3600; off = (L.AI / "logs/conductor/OFF").exists()
@@ -30,6 +49,10 @@ def view(L) -> dict:
     try:
         import kh_news; N = kh_news.view(); task("news", 86400, N.get("looked"), N.get("text"), runs=[{"at": N["looked"], "task": "news", "name": "New contract announcements read", "result": "done", "text": N.get("text", "")[:600]}] if N.get("looked") else [], on=not N.get("refused"))
     except Exception: pass  # noqa: BLE001,E722  (without the news the rest stands)
+    IM = L.load(L.LAB / "improver.json", {}); tune, notes = tuned(L.AI)      # the two steps the bridge starts every afternoon (improver in knowledgehub_bridge.py)
+    for i, a, lg in (("tune", "search.improve", tune), ("notes", "notes.trial", notes)):
+        d = max([x for x in (IM.get(a), lg[-1]["at"] if lg else None) if x], default=None); due = time.mktime(time.strptime(L.day(now + (86400 if d and L.day(d) == L.day() or time.localtime(now).tm_hour >= 21 else 0)) + " 14:00", "%Y-%m-%d %H:%M"))
+        task(i, 86400, d, lg[-1]["text"] if lg else "No trial yet.", runs=lg, nxt=max(now, due))
     f = L.AI / "logs/evolve/shift.log"
     if f.exists():
         E = L.load(L.AI / "logs/evolve/self.json", {}); t = [x for x in f.read_text(encoding="utf-8", errors="replace")[-4000:].splitlines() if x.startswith("Changes so far")]; task("engine", 0, f.stat().st_mtime, t[-1] if t else str(E.get("now") or "")[:300], runs=[{"at": f.stat().st_mtime, "task": "engine", "name": "Exam of a change to its own code", "result": "done", "text": (t[-1] if t else "")[:600]}])

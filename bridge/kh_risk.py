@@ -17,7 +17,7 @@ from pathlib import Path
 
 AI = Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA"))
 DAY = 86400
-MOVES = {"hold": "stop using this source until its check passes", "fetch": "download it again", "absorb": "turn the downloads into tables", "trace": "follow the next program through the files", "heal": "let the tool find the new names by itself, then prove it on known totals", "ask": "ask the source now, without waiting for its day", "copy": "make a dated copy", "second": "look for a second source that does not lean on the first",
+MOVES = {"hold": "stop using this source until its check passes", "fetch": "download it again", "absorb": "turn the downloads into tables", "trace": "follow the next program through the files", "heal": "let the tool find the new names by itself, then prove it on known totals", "ask": "ask the source now, without waiting for its day", "again": "run the step of the night that failed once more", "trial": "try another way of using the notes, and switch it on only when it is proved", "copy": "make a dated copy", "second": "look for a second source that does not lean on the first",
          "ticket": "ask the coach to mend the cause", "owner": "tell the owner: only a person can do it", "watch": "look again tomorrow"}
 ADMITS = re.compile(r"(?i)\b(could not|can not be|cannot|not (?:verified|proven|checked|recogni[sz]ed|clear)|unproven|unverified|assum(?:ed|ing|ption)|no table found|no column|could be .* or |out of date|get known totals wrong)\b")
 # words of a risk -> the check that can settle it, and the plan when it is true
@@ -55,9 +55,9 @@ def norm(t) -> str:
 
 
 class Risks:
-    def __init__(self, ai=AI, flows=None, tables_look=None, model=None, ticket=None, helps=None, repo=None, live=None, now=time.time, quick=False, fetch=None, learn=None, absorb=None, chains=None, patrol=None, me=None, ask=None):
+    def __init__(self, ai=AI, flows=None, tables_look=None, model=None, ticket=None, helps=None, repo=None, live=None, now=time.time, quick=False, fetch=None, learn=None, absorb=None, chains=None, patrol=None, me=None, ask=None, job=None):
         self.ai, self.flows, self.look, self.model, self.ticket, self.helps, self.now, self.quick = Path(ai), flows, tables_look, model, ticket, helps, now, quick
-        self.fetch, self.learn, self.absorb, self.chains, self.patrol, self.me, self.ask = fetch, learn, absorb, chains, patrol, me, ask
+        self.fetch, self.learn, self.absorb, self.chains, self.patrol, self.me, self.ask, self.job = fetch, learn, absorb, chains, patrol, me, ask, job
         self.home = self.ai / "logs/risks"; (self.home / "inbox").mkdir(parents=True, exist_ok=True)
         self.repo, self.live = Path(repo or self.ai / "git/knowledgehub/bridge"), Path(live or Path(__file__).resolve().parent)
         self.lk, self.busy, self.looked, self.learned = threading.RLock(), False, None, None
@@ -117,7 +117,7 @@ class Risks:
         if not d or d["at"] == self.s.get("night"): return
         self.s["night"] = d["at"]
         for f in d["findings"]:
-            self.add(f["text"], where="night", by="the nightly report", check="night.gone", plan=["ask", "ticket"] if f["id"] == "sources.unasked" else ["ticket"], ref=f["id"], key=f"night|{f['id']}")
+            self.add(f["text"], where="night", by="the nightly report", check="night.gone", plan=night_plan(f["id"]), ref=f["id"], key=f"night|{f['id']}")["plan"] = night_plan(f["id"])      # also for one that was filed under an older plan
 
     def find(self):
         self.night()
@@ -197,7 +197,7 @@ class Risks:
                     self._log("cleared", r, proof=proof[:200])
                 r.update(state="cleared", held=False, next=now + (DAY if r["standing"] else 7 * DAY), due=now + 8 * DAY)
             elif ok is None and now < r["due"] and r["check"]:
-                r.update(next=now + DAY / 2)
+                r.update(next=now + (1800 if proof.endswith("is at work.") else DAY / 2))
             elif r["state"] in ("ticket", "owner"):
                 r.update(next=now + DAY)                      # it waits for somebody. The check goes on
             else:
@@ -229,7 +229,7 @@ class Risks:
         r["tries"].append({"move": m, "at": self.now(), **({"result": "could not be done: " + res} if res else {})}); del r["tries"][:-12]
         if m in ("ticket", "owner") and not res:
             r["state"] = m
-        r["next"] = self.now() + (60 if res or m in ("heal", "hold", "copy", "fetch", "absorb", "trace") else 3600 if m in ("second", "ask") else DAY)
+        r["next"] = self.now() + (60 if res or m in ("heal", "hold", "copy", "fetch", "absorb", "trace") else 3600 if m in ("second", "ask", "again", "trial") else DAY)
         r["due"] = max(r["due"], self.now() + 2 * DAY)
         self._log("move", r, move=m, result=res)
 
@@ -248,6 +248,13 @@ class Risks:
             if not self._count("asks", 2): return "later: enough sources asked for today"
             try: self.ask(ids)
             except Exception as e: return f"later: {type(e).__name__} {e}"[:200]  # noqa: BLE001  (the collector is at work)
+        elif m in ("again", "trial"):
+            a = "notes.trial" if m == "trial" else rerun(r["ref"])
+            if not self.job or not a: return "there is no job that can do this step again"
+            if not self._count("jobs", 4): return "later: enough jobs for today"
+            try: self.job(a, {})
+            except Exception as e: return f"later: {type(e).__name__} {e}"[:200]  # noqa: BLE001  (one like it is running)
+            r["job"] = [a, self.now()]
         elif m == "copy":
             return self._copy()
         elif m == "second":
@@ -527,6 +534,28 @@ def second(R, r):
     return len(src) > 1, f"{len(src)} sources carry this in the result."
 
 
+# The moves the framework makes by itself on a finding of the night, before it asks anybody. What can be settled by asking again, running again or trying
+# another way needs no person. A ticket is for a cause that lies in the code.
+RERUN = {"collect": "collect.daily", "kb_sync": "kb.sync", "embed new chunks": "kb.embed", "citation index": "kb.cites", "definition index": "kb.defines", "retrieval eval": "eval.search", "agent quiz": "eval.quiz", "chat eval": "eval.chat", "claim fidelity": "eval.claims"}
+
+
+def rerun(ref: str) -> str:
+    return "kb.sync" if ref == "papers.waiting" else RERUN.get(ref[5:], "") if ref.startswith("step ") else ""
+
+
+def night_plan(ref: str) -> list[str]:
+    return [*(["ask"] if ref == "sources.unasked" else ["trial"] if ref.startswith("notes.") else ["again"] if rerun(ref) else []), "ticket"]
+
+
+def _ran(R, job) -> dict | None:
+    """The last run of a job that a risk had started."""
+    for f in sorted((Path(R.ai) / "logs/hub-jobs").glob("2*.json"), reverse=True)[:80]:
+        try: j = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError): continue
+        if isinstance(j, dict) and j.get("action") == job[0] and (j.get("started") or 0) >= job[1] - 120: return j
+    return None
+
+
 def _report(R) -> dict:
     try: d = json.loads((Path(R.ai) / "logs/daily-report/latest.json").read_text(encoding="utf-8")); return d if d.get("at") and isinstance(d.get("findings"), list) else {}
     except (OSError, ValueError, AttributeError): return {}
@@ -551,6 +580,12 @@ def gone(R, r):
     if r["ref"] == "sources.unasked":
         no = [i for i in d["sources"]["unasked"] if not _asked(R, i)]
         return (not no), f"Not asked yet: {', '.join(no)}." if no else "All of them were asked."
+    if r.get("job") and r["job"][1] >= d["at"]:            # a move was made after this report. Did it end well?
+        j = _ran(R, r["job"]); s = (j or {}).get("status")
+        if s == "running" or not j: return None, f"{r['job'][0]} is at work."
+        if s != "done": return False, f"{r['job'][0]} ran again and did not end well."
+        return (True, f"{r['job'][0]} ran again and ended well.") if rerun(r["ref"]) else (None, f"{r['job'][0]} ended. The next report decides whether it helped.")
+    if rerun(r["ref"]): return False, "The step failed last night."      # running it again costs nothing, so nobody waits for a second night
     try: old = R.now() - time.mktime(time.strptime(f["since"][:16], "%Y-%m-%dT%H:%M"))
     except (KeyError, ValueError, TypeError): old = DAY
     return (None, "It stood there for the first time last night. The next report decides.") if old < 20 * 3600 else (False, f"It stands in the nightly report since {f['since'][:10]}.")

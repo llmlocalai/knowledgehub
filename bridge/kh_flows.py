@@ -1149,6 +1149,9 @@ class Flows:
         self._tell(s, b, "out", f"{n} new passages from {len(qs)} searches.")
         if not c["passages"]:
             raise Fail("the library returned no passages for this. Collect a source that covers it first")
+        if s["mission"] in ("solve", "teach") and not c.get("noted"):      # 2027-01-01: two million notes of the learner, and no mission looked at them. A note names the page it came from, and the workers read that page, not the note
+            c["noted"] = True; k = self._passages(s, b, [s["params"]["ask"], *[q for q in qs if q != s["params"]["ask"]][:2]], "claims"); c["new_passages"] += k
+            self._tell(s, b, "out", f"{k} more texts found through notes of the learner.")
 
     def s_rerank(self, s, b):
         self._tell(s, b, "out", "The search tool reranked the shortlist in the same call.")

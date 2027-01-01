@@ -13,7 +13,7 @@ import { TASK, type Two } from "@/lib/tasks";
 // The improvement loops: goals, every task that runs by itself, each run with date, time and result, what stays open and how old the sources are.
 // Counted on the Mac by bridge/kh_loop_view.py. The copy in lib/loops.json is shown while the Mac is not connected.
 type Goal = { ask: string; what: string; value: number | null; want: number; step?: number | null; state: string; missing: string[]; limit: string; say?: string; next: string; points: [number, number][] };
-const FAULTS = ["every-fault-has-a-number", "nightly-job-in-the-framework"];                // the asks of 2026-12-31 and 2027-01-01: bridge/kh_faults.py counts, bridge/asks.json says what is enough
+const FAULTS = ["every-fault-has-a-number", "nightly-job-in-the-framework", "knowledge-into-the-loop"];                // the asks of 2026-12-31 and 2027-01-01: bridge/kh_faults.py counts, bridge/asks.json says what is enough
 type Task = { id: string; every: number; last: number | null; seconds?: number | null; result: string; next: number | null; week: number; today: number; on: boolean };
 type Run = { at: number; task: string; id?: string; kind?: string; name: string; result?: string; text: string; gap?: number[] | null; seconds?: number | null; by?: string; ways?: { way: string; text: string; ok: boolean }[]; refs?: { text: string; file?: string; page?: string | number }[]; goals?: { what: string; before: number; after: number }[]; applied?: number; why?: string };
 type Open = { name: string; kind: string; at: number; times: number; gap?: number[] | null; text: string; size: number };
@@ -48,6 +48,9 @@ const GOAL: [string, Two][] = [
   ["nightly job: stages", ["Nightly job: stages in order", "夜班：正常的阶段"]],
   ["nightly job: notes", ["Nightly job: notes checked once, not twice", "夜班：笔记只检查一次，没有重复"]],
   ["nightly job: sources", ["Nightly job: sources that bring something", "夜班：能带回内容的来源"]],
+  ["knowledge in use", ["Missions with a result that the learner's notes led to", "成果用到了学习笔记所指原文的任务比例"]],
+  ["knowledge checked", ["Notes checked where missions need them", "任务用到的段落上，已核对出处的笔记比例"]],
+  ["acting by itself", ["Findings of the night settled without a person", "夜班问题中无需人手、自行解决的比例"]],
   ["two papers that disagree about a budget line", ["Two papers disagree about a budget line: the reason is named", "两份文件对同一预算行说法不同：已说明原因"]],
   ["a month that moved in the SF 133", ["A month that moved in the SF 133: what happened", "SF 133 中某月异常变动：已说明发生了什么"]],
   ["a rule of the SF 133 that a report breaks", ["A report breaks a rule of the SF 133: the reason is named", "报告违反 SF 133 规则：已说明原因"]],

@@ -90,8 +90,8 @@ def papers():
 
 def search():
     L = [x for x in lines(AI / "evals/retrieval/history.jsonl") if x.get("collection") == "DOD-FM" and x.get("gold") == "main" and x.get("variant") == "nightly"]
-    T = lines(AI / "evals/retrieval/search-trials.jsonl"); W = {k for t in T for w in t["ways"] for k in w["way"]}; names = {"heads": "section headings", "pool": "a wider pool", "blend": "both orders together", "second": "a second wording"}
-    tried = f" Ways tried on {T[-1]['questions']} practice questions: {', '.join(n for k, n in names.items() if k in W)}. " + ("One is proved and switched on." if any(t.get("on") for t in T) else "None was proved better.") if T else ""
+    T = lines(AI / "evals/retrieval/search-trials.jsonl"); W = {k for t in T for w in t.get("ways") or [] for k in w["way"]}; Q = [t["questions"] for t in T if t.get("questions")]; on = (load(AI / "data/reference/search-options.json", {}) or {}).get("proof"); names = {"notes": "notes of the learner as signposts", "heads": "section headings", "pool": "a wider pool", "blend": "both orders together", "second": "a second wording"}
+    tried = f" Ways tried on {Q[-1]} practice questions: {', '.join(n for k, n in names.items() if k in W)}. " + ("One is proved and switched on." if on else "None was proved better.") if Q else ""
     return (None, "No exam of the search yet.") if not L else (L[-1]["same@10"], f"The right text was among the first ten for {100 * L[-1]['same@10']:.0f} of 100 sealed questions. The bar is 88.{tried}")
 
 
@@ -185,9 +185,50 @@ def night_sources():
     return (s["active"] - len(bad)) / max(1, s["active"]), f"{s['active'] - len(bad)} of {s['active']} sources bring something." + (f" Not: {', '.join(bad[:6])}." if bad else "")
 
 
+def night_self():
+    """Of the findings of the night that were settled: how many by a move of the framework, and how many needed a ticket. One that went away by itself counts for nobody."""
+    R = (load(AI / "logs/risks/risks.json", {}) or {}).get("risks") or {}; own = other = 0; who = []
+    for k, r in R.items():
+        t = next((t for t in reversed(r.get("tries") or []) if "could not" not in str(t.get("result", "")) and now() - t["at"] < 30 * DAY), None) if k.startswith("night|") else None
+        if t and r["state"] == "cleared" and t["move"] in ("ask", "again", "trial"): own += 1; who.append(f"{k[6:]} ({t['move']})")
+        elif t and t["move"] in ("ticket", "owner"): other += 1
+    return (None, "No finding of the night was settled by a move yet.") if not own + other else (own / (own + other), f"{own} of {own + other} findings of the last 30 days were settled by the framework itself" + (f": {', '.join(who[:4])}." if who else ". The others need a change of code."))
+
+
+def note_use():
+    """Missions whose result stands on a text that only a note of the learner had led to (kh_flows.py, s_search and s_claims). Before 2027-01-01 only the short answer mission looked at the notes."""
+    n = k = looked = texts = 0
+    for f in (AI / "logs/hub-flows").glob("2*.json"):
+        if now() - f.stat().st_mtime > 7 * DAY or not isinstance(x := load(f, {}), dict) or x.get("mission") not in ("answer", "solve", "teach") or x.get("status") != "done": continue
+        c = x.get("ctx") or {}; N = [p for p in c.get("passages") or [] if p.get("kind") == "claims"]; cited = set(c.get("cited") or []); ledger = {r.get("ref") for r in c.get("ledger") or [] if isinstance(r, dict) and r.get("ok", True)}
+        u = [p for p in N if p["id"] in cited or p["ref"] in ledger]; n += 1; looked += bool(N); k += bool(u); texts += len(u)
+    return (None, "No mission ended in seven days.") if not n else (k / n, f"{n} missions ended in seven days. {looked} looked at the notes, and the result of {k} stands on a text that only a note had led to ({texts} texts).")
+
+
+def asked_cards(days):
+    """The cards that searches of the framework's own work brought up. Exams carry a tag."""
+    try: t = (AI / "logs/agents/retrieval_trace.jsonl").read_text(encoding="utf-8", errors="replace")[-60_000_000:]
+    except OSError: return set()
+    day = time.strftime("%Y-%m-%dT%H", time.gmtime(now() - days * DAY)); R = set()
+    for l in t.splitlines():
+        try: x = json.loads(l) if '"results"' in l else {}
+        except ValueError: continue
+        if not x.get("tag") and x.get("collection") == "DOD-FM" and str(x.get("ts", "")) >= day: R |= {r for r in x.get("results") or [] if isinstance(r, str)}
+    return R
+
+
+def note_checked():
+    """Of the notes on the cards that the framework's own work needed in the last 30 days: how many were held against their source (claim_verify.py takes these first)."""
+    R = sorted(asked_cards(30))
+    if not R: return None, "No search of a mission in 30 days."
+    a, b = pg("""SELECT count(*), count(k.atom_hash) FROM brain.atoms a JOIN unnest(?::text[]) AS q(ref) ON q.ref = a.source_ref LEFT JOIN brain.atom_checks k ON k.atom_hash = a.atom_hash
+        WHERE a.domain = 'DOD-FM' AND brain.doc_source(a.source_ref) = ANY(?) AND a.source_kind = 'kb' AND a.status NOT IN ('quarantined', 'retired', 'unsupported', 'refuted', 'superseded')""", (R, sorted({r.rpartition("::")[0] for r in R})))[0]
+    return (None, f"The {len(R):,} cards that missions needed carry no note yet.") if not a else (b / a, f"Missions needed {len(R):,} cards in 30 days. Of the {a:,} notes on them that are in service, {b:,} were held against their source. They come first in the line of the check.")
+
+
 ROWS = {"graph": graph, "steps": steps, "engine.ticket": engine_ticket, "engine.exam": engine_exam, "version": version, "report": report, "notes": notes, "papers": papers, "search": search, "search.v2": search2, "missions": missions, "loops": loops,
         "heldout": heldout, "tickets": tickets, "names": names, "copies": copies, "known": known,
-        "night.stages": night_stages, "night.owned": night_owned, "night.once": night_once, "night.sources": night_sources}
+        "night.stages": night_stages, "night.owned": night_owned, "night.once": night_once, "night.sources": night_sources, "night.self": night_self, "notes.use": note_use, "notes.checked": note_checked}
 
 
 def write(age=HOUR) -> list[dict]:
