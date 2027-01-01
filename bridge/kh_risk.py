@@ -46,6 +46,7 @@ KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the 
     ("missions", "Missions finish without opening the records they should rest on.", "missions.rest", ["ticket"]),
     ("conductor", "The conductor makes moves that do not help.", "conductor.helps", ["ticket"]),
     ("night", "The nightly job left no report, so nobody knows what the night found.", "night.report", ["ticket"]),
+    ("self", "The search and the use of the notes have not tried to improve themselves for three days.", "improve.runs", ["ticket"]),
     ("security", "Port 8787 is open and nothing needs it.", "port.8787", ["owner"]),
 ]
 
@@ -427,6 +428,16 @@ def _mind(R) -> dict:
     except (OSError, ValueError): return {}
 
 
+def improving(R, r=None):
+    """The two steps of the afternoon (improver in knowledgehub_bridge.py). A step that is never started looks like a step that finds nothing."""
+    d = {}; f = Path(R.ai) / "logs/hub-lab/improver.json"; b = Path(R.ai) / "apps/knowledgehub-bridge/knowledgehub_bridge.py"
+    try: d = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError): pass
+    if not b.exists(): return None, "There is no bridge here."
+    old = {a: (R.now() - (d.get(a) or b.stat().st_mtime)) / DAY for a in ("search.improve", "notes.trial")}; a = max(old, key=old.get)
+    return old[a] <= 3, f"{a} started {old[a]:.1f} days ago." if d.get(a) else f"{a} has not started yet. The bridge is {old[a]:.1f} days old."
+
+
 def awake(R, r=None):
     m = R.me() if R.me else None
     if not m or not m.get("at"):
@@ -599,7 +610,7 @@ def port(n):
     return f
 
 
-CHECKS = {"tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "rounds.whole": whole_rounds, "desk.clean": desk, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "night.report": reported, "night.gone": gone, "port.8787": port(8787)}
+CHECKS = {"improve.runs": improving, "tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "rounds.whole": whole_rounds, "desk.clean": desk, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "night.report": reported, "night.gone": gone, "port.8787": port(8787)}
 
 if __name__ == "__main__":
     a = sys.argv[1:]

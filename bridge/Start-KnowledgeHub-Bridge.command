@@ -67,8 +67,9 @@ PLIST
 chmod 600 "$LA/$LABEL.plist"
 launchctl unload "$LA/$LABEL.plist" >/dev/null 2>&1 || true
 launchctl load   "$LA/$LABEL.plist" >/dev/null 2>&1 || true
-sleep 2
-if launchctl list | grep -q "$LABEL" && /usr/bin/curl -fsS -m 3 -H "Authorization: Bearer $KH_BRIDGE_TOKEN" http://127.0.0.1:8790/health >/dev/null; then
+UP=""      # it needs up to half a minute after a restart. Two seconds of waiting said "did not answer" on 2027-01-01 while it was starting
+for i in {1..20}; do sleep 2; /usr/bin/curl -fsS -m 3 -H "Authorization: Bearer $KH_BRIDGE_TOKEN" http://127.0.0.1:8790/health >/dev/null 2>&1 && { UP=1; break; }; done
+if [ -n "$UP" ] && launchctl list | grep -q "$LABEL"; then
   echo "Bridge running under launchd ($LABEL). Restarts on crash and at login. Log: $LOG"
 else
   echo "Bridge did not answer on 127.0.0.1:8790. Last log lines:"; tail -n 15 "$LOG" 2>/dev/null || true
