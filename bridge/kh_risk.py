@@ -173,6 +173,7 @@ class Risks:
             ok, proof = CHECKS[r["check"]](self, r) if r["check"] else (None, "No check can settle this yet.")
         except Exception as e:  # noqa: BLE001  (a check that breaks says nothing about the risk)
             ok, proof = None, f"The check could not run: {type(e).__name__} {e}"[:300]
+        if not ok and not r["standing"] and (why := self._settled(r)): ok, proof = True, why
         with self.lk:
             r["proof"], r["checked"] = proof[:600], now
             t = r["tries"][-1] if r["tries"] else None
@@ -193,6 +194,13 @@ class Risks:
                     r["state"] = "real"; r["real"] = now; self._log("true", r, proof=proof[:200])
                 self._act(r, ok)
             self._save()
+
+    def _settled(self, r) -> str:
+        """A ticket that was read and closed settles its risk too. On 2027-01-01 five risks still stood there whose tickets had been closed the evening before. Seen again after that day, it counts as new."""
+        try:
+            t = json.loads((Path(self.ai) / f"logs/hub-lab/coach/{r['ticket']}.json").read_text(encoding="utf-8")); c = t["closed"]
+            return f"Settled {c['at'][:10]}: {c['why']}" if t["status"] == "closed" and time.mktime(time.strptime(c["at"], "%Y-%m-%d %H:%M")) + 60 >= r["last"] else ""
+        except (KeyError, OSError, ValueError, TypeError): return ""
 
     def _act(self, r, ok):
         used = [t["move"] for t in r["tries"] if self.now() - t["at"] < 14 * DAY and t.get("result") != "helped"]      # a move that helped may be made again: a copy of the code is due every few days
