@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 const dir = new URL("..", import.meta.url).pathname, r = f => fs.readFileSync(`${dir}public/foundry-app/${f}`, "utf8"), none = "{getItem(){return null},setItem(){}}";
 const A = new Function("addEventListener", "document", "localStorage", `${["data.js", "pages.js", "guide.js", "toons.js", "steps.js", "play.js", "truth.js", "build.js"].map(r).join("\n")};return {BLOCKS,ROOMS,MISSIONS,LOOPS,STATES,PAGES,HOW,JOURNEYS,PLAYS,BUILDS}`)(() => {}, {}, { getItem: () => null, setItem() {} });
-const roles = { specialist: "Qwen3.5-9B", checker: "Inkling 2 Mini", worker: "Qwen3.8-27B", chat: "Qwen3.6-35B-A3B", embedding: "qwen3-embedding:0.6b", judge: "Qwen3.6-35B-A3B" };
+const roles = { specialist: "Qwen3.5-9B", checker: "Inkling 2 Mini", worker: "Qwen3.8-27B", chat: "Qwen4-35B-A3B", embedding: "qwen3-embedding:0.6b", judge: "Qwen4-35B-A3B" };
 const x = { L: { trace: { tools: { roles: new Proxy({}, { get: (_, k) => roles[k] }) } }, setup: null, signs: null }, esc: s => s };
 const v = f => { if (typeof f !== "function") return f || ""; try { const o = f(x); return typeof o === "string" && !/undefined/.test(o) ? o : ""; } catch { return ""; } };
 const N = [], add = n => { for (const k of Object.keys(n)) if (n[k] === "" || n[k] == null || (Array.isArray(n[k]) && !n[k].length)) delete n[k]; N.push(n); };
