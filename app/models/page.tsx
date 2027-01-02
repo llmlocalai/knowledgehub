@@ -11,7 +11,7 @@ import { RadialGauge } from "@/components/hud/RadialGauge";
 type M = { name: string; size?: number; vram?: number; family?: string; params?: string; quant?: string; expires?: string };
 type Models = { ollama: { installed?: M[]; loaded?: M[]; installed_error?: string; loaded_error?: string }; mlx?: { data?: { id: string }[] } | null; mlx_error?: string; contract_roles?: Record<string, string> };
 
-const RAM = 96e9, CEILING = 56e9;
+const RAM = 96e9, CEILING = 64e9;
 // What was on the disk on December 21, shown while the Mac is not connected. Nothing is shown as loaded, because that is not known.
 const DEMO: Models = {
   ollama: { installed: ["qwen3.8:27b", "qwen3.8:27b-q8_0", "qwen3.8:27b-mxfp8", "qwen3.6:35b-a3b", "qwen3.6:35b-a3b-nvfp4", "qwen4:35b-a3b-nvfp4", "inkling-2-mini:26b-a5b-nvfp4", "qwen3-embedding:0.6b", "nomic-embed-text:latest"].map(name => ({ name })), loaded: [] },
