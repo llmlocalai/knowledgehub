@@ -15,6 +15,8 @@ from __future__ import annotations
 import hashlib, json, os, re, time
 from pathlib import Path
 
+import kh_identity
+
 LAB = Path(os.environ.get("KH_LAB", Path(os.environ.get("KH_AI_DATA", "/Volumes/AI_DATA")) / "logs/hub-lab"))
 BAR, LEAST, GROUP = .9, 20, 8                                  # caught share, after this many false copies, facts in one question
 WORDS = dict(zip("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty ninety".split(), [*range(1, 21), 30, 40, 50, 60, 90]))
@@ -60,7 +62,7 @@ def known(ref: str, names=()) -> set[str]:
     return there(re.sub(r"[_\-]+", " ", str(ref).split("::")[0])) | there(" ".join(names))
 
 
-RULES = 2                                                      # goes up when code learns to see a new kind of fault: facts accepted before are read again (kh_flows._recheck)
+RULES = 3                                                      # goes up when code learns to see a new kind of fault: facts accepted before are read again (kh_flows._recheck)
 UNIT = {"thousand": r"thousands?|k\b|000\b", "million": r"millions?|mil\b|mm?\b", "billion": r"billions?|bn?\b"}
 
 
@@ -87,6 +89,7 @@ def code(f: dict, page: str, names=()) -> str:
     no = [x for x in dict.fromkeys(raw(f"{f.get('fact', '')} {f.get('value', '')}")) if val(x) not in have and not (big and scaled(val(x), have))]
     if no: return f"The page does not hold the number {', '.join(no[:4])}."
     if w := unit(f, page): return w
+    if w := kh_identity.refuse(f): return w                   # it says enacted and its paper is no law, or its paper is not what its name says
     if re.match(r"\s*(?:this|these|those|such|it|they)\b", f.get("fact", ""), re.I): return "Read alone, it does not say what it is about."
     return ""
 

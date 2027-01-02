@@ -16,10 +16,10 @@ role through the harness. One flow at a time holds the large-model lease; the ot
 """
 from __future__ import annotations
 
-import json, os, re, threading, time, uuid
+import json, os, re, sqlite3, threading, time, uuid
 from pathlib import Path
 
-import kh_atlas, kh_case, kh_key, kh_owner, kh_review, kh_self, kh_tie
+import kh_atlas, kh_case, kh_identity, kh_key, kh_owner, kh_review, kh_self, kh_tie
 
 ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{6}")
 dashed = lambda p: f"{p[:6]}-{p[6:8]}-{p[8]}-{p[9:]}" if len(p) == 13 else p      # N0002415C2114 as papers print it. An order number of four signs stays as it is
@@ -927,7 +927,7 @@ class Flows:
 
     def _kind(self, s, ref) -> str:
         a = s["ctx"].get("aware")
-        return self.atlas.label(a["world"], ref) if self.atlas and a else ""
+        return (self.atlas.label(a["world"], ref) if self.atlas and a else "") + kh_identity.tail(ref)      # 2027-01-01: and what this very paper is
 
     def _passages(self, s, block, queries, mode="kb") -> int:
         """Add what the searches return. A claim is a paraphrase, so its source passage is what the models read."""
@@ -1400,13 +1400,29 @@ class Flows:
             except Exception as e: self._event(s, s.get("at") or "", "note", f"The accepted facts were not read again: {type(e).__name__}: {str(e)[:120]}")      # noqa: BLE001  (one odd record does not hold up the missions)
         for fid in again: self._go(fid)
 
+    def _restage(self, s) -> int:
+        """Until 2027-01-01 every paper of the Congress shelf counted as enacted. A committee report proposes. The stamp of each such fact is set again, and the table in a finished answer says so too."""
+        c = s.get("ctx") or {}; a = c.get("aware"); n = 0
+        if c.get("staged") or not a or not self.atlas or not self.atlas.card: return 0
+        w = self.atlas.worlds.get(a.get("world")) or {}; swap = {}
+        for f in c.get("ledger") or []:
+            r = self.atlas.kind(w, f.get("ref", "")) if w.get("records") and f.get("stage") == "enacted" else None
+            if not r or r["stage"] != "proposed": continue
+            new = self.atlas.stage(f, r)
+            if new != "enacted": f["stage"], f["rec"] = new, r["name"]; swap[f["ref"]] = new; n += 1
+        c["staged"] = 1
+        if n:
+            if isinstance(s.get("result"), str): s["result"] = "\n".join(re.sub(r"\| enacted(?=[,| ])", f"| {next(v for k, v in swap.items() if k in l)}", l) if l.startswith("|") and "| enacted" in l and any(k in l for k in swap) and re.search(r"\bF\d+\b", l) else l for l in s["result"].split("\n"))
+            self._event(s, s.get("at") or "", "note", f"{n} facts rest on a committee report or a bill and were stamped enacted. They are proposals, and now say so."); self._save(s)
+        return n
+
     def _recheck(self, s) -> int:
         """Plain code learned something new: it reads the facts that were accepted before once more. In an open mission they are judged and written again, in a finished one they are taken out."""
-        c = s.get("ctx") or {}; L = [f for f in c.get("ledger") or [] if f.get("ok") and str((f.get("review") or {}).get("by", "")).startswith("code and")]
+        c = s.get("ctx") or {}; self._restage(s); L = [f for f in c.get("ledger") or [] if f.get("ok") and str((f.get("review") or {}).get("by", "")).startswith("code and")]
         if not L or c.get("rechecked") == kh_review.RULES or not getattr(self, "home", None): return 0
         page = {p["ref"]: p["text"] for o in list(self.mem.values()) if o is s or s["params"].get("solution") and o["params"].get("solution") == s["params"].get("solution") for p in o["ctx"].get("passages") or []}; names = (c.get("aware") or {}).get("names") or []; bad = []
         for f in L:
-            t = page.get(f["ref"], ""); g = {**f, "ok": True}; w = t and (kh_review.unit(f, t) or (g["why"] if names and kh_atlas.bound(g, t, names) else ""))
+            t = page.get(f["ref"], ""); g = {**f, "ok": True}; w = t and (kh_review.unit(f, t) or kh_identity.refuse(f) or (g["why"] if names and kh_atlas.bound(g, t, names) else ""))
             if w: bad.append(f); f.update(ok=False, why=w, scope=g.get("scope", f.get("scope", "")), review={"by": "code", "at": time.time()})
         c["rechecked"] = kh_review.RULES
         if bad:
@@ -1533,8 +1549,21 @@ class Flows:
         return {"run": run, "ask": self._run_file("ask.md", run), "spec": self._run_file("spec.md", run), "readme": self._run_file("delivery/README.md", run),
                 "steps": self._run_file("steps.jsonl", run).splitlines()[-40:]}
 
+    def _exams(self) -> tuple[list, str]:
+        """(days, error). The engine files its runs in its own record. The scoreboard did not read it and stood still from 2026-12-21 to 2027-01-01, while 711 runs were scored."""
+        f = self.root.parent / "evolve/evolve.db"; c = None
+        if not f.exists():
+            return [], ""
+        try:
+            c = sqlite3.connect(f"file:{f}?mode=ro", uri=True, timeout=3)
+            return c.execute("SELECT date(at,'unixepoch','localtime'), count(*), sum(status LIKE 'delivered%'), sum(ok), sum(false_done), sum(seconds), datetime(max(at),'unixepoch','localtime') FROM runs GROUP BY 1").fetchall(), ""
+        except sqlite3.Error as e:
+            return [], str(e)[:200]
+        finally:
+            if c: c.close()
+
     def scores(self) -> dict:
-        days: dict = {}
+        days: dict = {}; asked = newest = ""
         try:
             for line in self.runs_file.read_text(encoding="utf-8").splitlines():
                 try:
@@ -1545,12 +1574,18 @@ class Flows:
                 d["runs"] += 1
                 d["delivered" if str(r.get("status", "")).startswith("delivered") else "stopped"] += 1
                 d["seconds"] += r.get("seconds") or 0
+                asked = max(asked, str(r.get("ts", "")))
         except OSError:
             pass
+        newest = asked; exams, unread = self._exams()
+        for day, n, done, right, false, sec, at in exams:      # counts only. The sealed half of the exam stays sealed
+            d = days.setdefault(day, {"day": day, "runs": 0, "delivered": 0, "stopped": 0, "seconds": 0})
+            d["runs"] += n; d["delivered"] += done; d["stopped"] += n - done; d["seconds"] += sec or 0
+            d["exam"], d["right"], d["false"] = n, right, false; newest = max(newest, at)
         with self.cv:
             fl = [{"day": time.strftime("%Y-%m-%d", time.localtime(s["started"])), "mission": s["mission"], "status": s["status"], "rounds": s["round"],
                    "calls": s.get("calls", 0), "minutes": round(((s["finished"] or time.time()) - s["started"]) / 60, 1), "score": s.get("score")} for s in self.mem.values()]
-        return {"harness": sorted(days.values(), key=lambda d: d["day"]), "flows": fl[-100:]}
+        return {"harness": sorted(days.values(), key=lambda d: d["day"]), "asked": asked, "newest": newest, "unread": unread, "flows": fl[-100:]}
 
 
 def _gate(self, s, b):

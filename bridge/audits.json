@@ -35,5 +35,18 @@
    "night.once",
    "night.sources"
   ]
+ },
+ {
+  "at": "2027-01-01",
+  "who": "Claude, asked by the owner after Foundry found a wrong name",
+  "faults": 8,
+  "known": 0,
+  "which": "Nothing was known before, because no check had ever held a name against its paper. Not known: bills and reports named like the law, budget books under a wrong year or a wrong account, 220 budget books on the shelf of Army regulations, committee reports on the shelf of explanatory statements, years cut off in the middle of a title, laws without a title, the collector that trusts the title of a web site, facts from committee reports stamped enacted.",
+  "checks": [
+   "source.names",
+   "source.proven",
+   "source.gate",
+   "source.stage"
+  ]
  }
 ]

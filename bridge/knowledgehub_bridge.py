@@ -44,6 +44,7 @@ import kh_risk  # noqa: E402
 import kh_lab  # noqa: E402
 import kh_fact  # noqa: E402
 import kh_guide  # noqa: E402
+import kh_identity  # noqa: E402
 import kh_key  # noqa: E402
 import kh_owner  # noqa: E402
 import kh_ref  # noqa: E402
@@ -893,7 +894,7 @@ def tally():
 
 
 # The pages Loops, Source book, Raw store and Mac schedule read these. They come with the sync like all the others, so no page asks on its own.
-PARTS.update({"loops": lambda: loop_view(), "schedule": lambda: kh_tasks.view(AI, LAB, AGENTS, flow_rows(), loop_view()["tasks"], wait=False), "catalog": lambda: kh_catalog.view(lambda: tables({}, "indexed", tool="kh_catalog.py", wait=120).get("paths")),
+PARTS.update({"loops": lambda: loop_view(), "schedule": lambda: kh_tasks.view(AI, LAB, AGENTS, flow_rows(), loop_view()["tasks"], wait=False), "identity": lambda: kh_identity.view(), "catalog": lambda: kh_catalog.view(lambda: tables({}, "indexed", tool="kh_catalog.py", wait=120).get("paths")),
               "raw-inventory": lambda: json.loads((AI / "logs/raw-inventory.json").read_text()) if (AI / "logs/raw-inventory.json").exists() else None})
 PARTS.update(ref=lambda: json.loads(kh_ref.SUM.read_text()) if kh_ref.SUM.exists() else {"at": 0, "paras": 0, "editions": {}, "exam": []}, facts=lambda: kh_fact.table(), setup=lambda: kh_setup.setup(AI, BANK, COLL), lang=lambda: kh_zh.state(), guide=lambda: guide_state(), desk=lambda: desk())
 
@@ -1166,6 +1167,7 @@ def load_flows() -> None:
     FLOWS.truth_fn = truth
     FLOWS.study_fn = lambda b: tables(b, "study", tool="kh_case.py")
     FLOWS.atlas = kh_atlas.Atlas(LAB)                      # what the framework knows about its field, and what it knows it does not know
+    FLOWS.atlas.card = kh_identity.card                    # what each paper is, read from the paper itself
 
 
 class H(BaseHTTPRequestHandler):
@@ -1204,7 +1206,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, kh_loop.view())
             if p == "catalog-docs":
                 g = {k: v[0][:200] for k, v in parse_qs(self.path.partition("?")[2]).items()}
-                return self._send(200, kh_catalog.docs(g.get("q", ""), g.get("kind", ""), g.get("cat", ""), g.get("status", ""), int(g["page"]) if g.get("page", "").isdigit() else 0))
+                return self._send(200, kh_identity.told(kh_catalog.docs(g.get("q", ""), g.get("kind", ""), g.get("cat", ""), g.get("status", ""), int(g["page"]) if g.get("page", "").isdigit() else 0)))
             if p == "sources":
                 return self._send(200, {"sources": sources()})
             if p == "downloads":

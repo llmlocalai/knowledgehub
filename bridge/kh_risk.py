@@ -24,6 +24,7 @@ ADMITS = re.compile(r"(?i)\b(could not|can not be|cannot|not (?:verified|proven|
 MATCH = [(r"known total", "tables.proof", ["hold", "heal", "ticket"]), (r"no table|no column|could be .* or |tables could not|is not used", "tables.shape", ["heal", "ticket"]), (r"quarters|copies or slices|File C", "tables.quarters", ["ticket"]),
          (r"cut off|length limit|ran out of room", "models.room", ["ticket"]), (r"backup|copy of|not in git", "code.copied", ["copy", "owner"]), (r"differs? from|not installed|older than", "bridge.same", ["ticket"])]
 KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the first minute
+    ("papers", "A source paper is not what its name says, and everything built on it is wrong.", "papers.names", ["ticket"]),
     ("tables", "The columns or folders of the contract and account tables have other names than the tool expects.", "tables.shape", ["heal", "ticket"]),
     ("tables", "The table tool adds up wrong totals.", "tables.proof", ["hold", "heal", "ticket"]),
     ("tables", "File C quarters are read as copies when they are slices, or the other way round.", "tables.quarters", ["ticket"]),
@@ -47,6 +48,7 @@ KNOWN = [   # what the build of 2026-12 left open. Each one is checked from the 
     ("conductor", "The conductor makes moves that do not help.", "conductor.helps", ["ticket"]),
     ("night", "The nightly job left no report, so nobody knows what the night found.", "night.report", ["ticket"]),
     ("self", "The search and the use of the notes have not tried to improve themselves for three days.", "improve.runs", ["ticket"]),
+    ("fleet", "The scoreboard stands still while the harness goes on working.", "scores.fresh", ["ticket"]),
     ("security", "Port 8787 is open and nothing needs it.", "port.8787", ["owner"]),
 ]
 
@@ -438,6 +440,16 @@ def improving(R, r=None):
     return old[a] <= 3, f"{a} started {old[a]:.1f} days ago." if d.get(a) else f"{a} has not started yet. The bridge is {old[a]:.1f} days old."
 
 
+def scored(R, r=None):
+    """The newest run on the disk, wherever a harness wrote it, against the newest one on the scoreboard. It stood still for eleven days and a person had to see it (2027-01-01)."""
+    F = [p.stat().st_mtime for g in ("apps/*/runs/runs.jsonl", "workspace/*/runs/*/*/_log/runs.jsonl") for p in Path(R.ai).glob(g)]
+    if not F or not R.flows: return None, "No harness has run yet."
+    s = R.flows.scores(); day = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
+    if s["unread"]: return False, f"The record of the exam runs can not be read: {s['unread']}"
+    new = time.mktime(time.strptime(s["newest"], "%Y-%m-%d %H:%M:%S")) if s["newest"] else 0
+    return max(F) - new <= 2 * DAY, f"The newest run on the disk is of {day(max(F))}, the newest on the scoreboard of {s['newest'] or 'no day'}."
+
+
 def awake(R, r=None):
     m = R.me() if R.me else None
     if not m or not m.get("at"):
@@ -504,6 +516,14 @@ def copied(R, r=None):
         return None, "There is no fleet code here."
     late = not cs or new - cs[-1].stat().st_mtime > 2 * DAY
     return not late, f"{len(fs)} files. " + (f"Last copy: {cs[-1].name}." if cs else "No copy yet.") + (" The code is newer than its copy by more than two days." if cs and late else "")
+
+
+def names_true(R, r=None):
+    """2027-01-01: a House bill was named like the law. Every paper has a card now (identity.py); this looks whether a wrong one came back, and whether the gate still sees a false name."""
+    import kh_identity; m = kh_identity.measure()
+    if not m: return None, "There are no cards of papers here."
+    late = time.time() - m["at"] > 3 * DAY
+    return not (m["raw_wrong"] or m["hold"] or late), f"{m['papers']:,} papers, {m['raw_wrong']} wrong names in the raw store, {m['hold']} on hold, {m['unread']:,} not proven." + (" The cards are older than three days." if late else "")
 
 
 def rest(R, r=None):
@@ -610,7 +630,7 @@ def port(n):
     return f
 
 
-CHECKS = {"improve.runs": improving, "tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "rounds.whole": whole_rounds, "desk.clean": desk, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "conductor.helps": helping, "night.report": reported, "night.gone": gone, "port.8787": port(8787)}
+CHECKS = {"improve.runs": improving, "scores.fresh": scored, "tables.sf133": sf133, "ledger.years": years, "ledger.agree": agree, "trace.runs": runs, "rounds.whole": whole_rounds, "desk.clean": desk, "trace.sane": sane, "self.awake": awake, "self.honest": honest, "self.learns": learns, "asks.kept": kept, "awards.lying": lying, "result.second": second, "tables.shape": shape, "tables.proof": proof, "tables.quarters": quarters, "models.room": room, "bridge.same": same, "bridge.whole": whole, "code.copied": copied, "missions.rest": rest, "papers.names": names_true, "conductor.helps": helping, "night.report": reported, "night.gone": gone, "port.8787": port(8787)}
 
 if __name__ == "__main__":
     a = sys.argv[1:]

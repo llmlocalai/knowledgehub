@@ -19,8 +19,9 @@ import json, os, re, sys, threading, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+CARD = {"bill": "bill", "resolution": "bill", "committee report": "creport", "rule report": "creport", "committee print": "creport", "conference report": "stmt", "explanatory statement": "stmt", "public law": "law", "statute": "law", "code": "law"}      # the kind on the card of a paper -> the record of the world
 SHORT = re.compile(r"((?:[A-Z][\w&/’'-]+|of|and|the|for|to|in|on)(?:[ -](?:[A-Z][\w&/’'-]+|of|and|the|for|to|in|on)){1,8}) \(([A-Z][A-Za-z&/]{1,8}[A-Z])s?\)")
-STAGE = (("request", r"\brequest(?:s|ed)?\b|president'?s budget|\bpb\b|proposed"), ("enacted", r"\benacted\b|\bappropriated\b|public law|conference agreement"), ("executed", r"\bobligat|\boutlay|\bexpended\b|\bdisburs"),
+STAGE = (("request", r"\brequest(?:s|ed)?\b|president'?s budget|\bpb\b"), ("proposed", r"\bpropos(?:es|ed|al)\b|\bcommittee\b.{0,60}\brecommend|\brecommend(?:s|ed|ation)\b|(?:house|senate) bill|passed by the (?:house|senate)"), ("enacted", r"\benacted\b|\bappropriated\b|public law|conference agreement"), ("executed", r"\bobligat|\boutlay|\bexpended\b|\bdisburs"),
          ("estimate", r"\bestimat|\bunit cost\b|life[- ]cycle|baseline"), ("contract", r"\bcontract\b|\bawarded\b|\bmodification\b"))
 ANGLES = "Look at it as four people would: the budget analyst, the accountant, the contracting officer and the auditor."
 
@@ -71,7 +72,7 @@ class Atlas:
     def __init__(self, home, worlds=HERE):
         self.home, self.lk = Path(home) / "atlas", threading.RLock()
         self.home.mkdir(parents=True, exist_ok=True)
-        self.worlds = {}
+        self.worlds = {}; self.card = None                   # kh_identity.card: what a paper is, read from the paper
         for f in sorted(Path(worlds).glob("world-*.json")):
             try:
                 w = json.loads(f.read_text(encoding="utf-8")); self.worlds[w["id"]] = w
@@ -110,7 +111,12 @@ class Atlas:
         return {"id": re.sub(r"[^a-z0-9]+", "-", head.lower()).strip("-")[:40], "names": list(dict.fromkeys(cand))[:6], "parts": {n: [] for n in cand if n != head and re.fullmatch(re.escape(head) + r"[A-Z]", n)}, "none": []}
 
     def kind(self, w: dict, ref: str) -> dict | None:
-        """What kind of record a file is, by its place and name."""
+        """What kind of record a file is: by its card, which was read from the paper itself (kh_identity.py), and where it has none by its place and name."""
+        i = CARD.get(((self.card(ref) if self.card else None) or {}).get("kind"))
+        if i:
+            o = self.card(ref); i = "law" if i == "bill" and "BECAME-LAW" in (o.get("standing") or "") else i
+            r = next((r for r in w["records"] if r["id"] == i), None)
+            if r: return r
         f = low(str(ref).split("::")[0]).replace(" ", "-")
         return next((r for r in w["records"] if any(re.search(p, f) for p in r["paths"])), None)
 
@@ -216,12 +222,23 @@ class Atlas:
             self._keep(w["id"], k)
         return new
 
+    def stage(self, f: dict, r: dict | None, said=None) -> str:
+        """Asked for, proposed, enacted, spent ... A paper that is no law can not give its own year's amount as enacted, whatever words it uses."""
+        if said is None:
+            wide = low(f"{f.get('subject', '')} {f.get('fact', '')} {f.get('quote', '')}"); said = [n for n, rx in STAGE if re.search(rx, wide)]
+        st = said[0] if len(said) == 1 else (r["stage"] if r and (not said or r["stage"] in said) else said[0] if said else "")
+        if st == "enacted" and r and r["stage"] == "proposed":
+            t = low(f"{f.get('fact', '')} {f.get('period', '')}"); m = re.search(r"\benacted\b|\bappropriated\b|public law \d+-\d+", t); own = (self.card(f.get("ref", "")) if self.card else None) or {}
+            Y = sorted((min(abs(x.start() - m.end()), abs(x.end() - m.start())), int(x[1]) if len(x[1]) == 4 else 2000 + int(x[1])) for x in re.finditer(r"(?:fiscal years?|fy)\s*'?((?:19|20)\d\d|\d\d)\b", t)) if m else []
+            if not (m and (m[0].startswith("public law") or Y and own.get("fy") and Y[0][1] < int(own["fy"]))): st = "proposed"      # a report also prints what was enacted the year before
+        return st
+
     def place(self, a: dict, f: dict, passage: dict | None) -> None:
         """What a number is, next to the number. What does not fit the picture is kept and shown, never dropped: it may be the picture that is wrong."""
         w = self.worlds[a["world"]]; r = self.kind(w, f.get("ref", "")); t = low(f"{f.get('subject', '')} {f.get('fact', '')}"); wide = t + " " + low(f.get("quote", ""))
         said = [n for n, rx in STAGE if re.search(rx, wide)]
         f["rec"] = r["name"] if r else ""
-        f["stage"] = said[0] if len(said) == 1 else (r["stage"] if r and (not said or r["stage"] in said) else said[0] if said else "")
+        f["stage"] = self.stage(f, r, said)
         f["part"] = next((p for p in a["parts"] if low(p) in wide), "")
         f["who"] = next((n for n, rx in w["services"].items() if re.search(rx, wide, re.I)), "") or ((a["parts"].get(f["part"]) or [""])[0] if len(a["parts"].get(f["part"]) or []) == 1 else "")
         f["dollars"] = "base-year" if re.search(r"base[- ]year|constant|\bby ?20\d\d", wide) else "then-year" if re.search(r"then[- ]year|current dollars|\bty\b", wide) else ""

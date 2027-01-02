@@ -226,9 +226,35 @@ def note_checked():
     return (None, f"The {len(R):,} cards that missions needed carry no note yet.") if not a else (b / a, f"Missions needed {len(R):,} cards in 30 days. Of the {a:,} notes on them that are in service, {b:,} were held against their source. They come first in the line of the check.")
 
 
+# ---- 2027-01-01: is every source paper what its name says (identity.py). An error there runs through everything that is built on it
+def _cards():
+    import kh_identity; m = kh_identity.measure(); return kh_identity, m
+
+
+def source_names():
+    k, m = _cards(); bad = m["raw_wrong"] + m["raw_mislead"]
+    return 1 - min(1, bad / 100), f"{m['papers']:,} papers have a card. In the raw store {m['raw_wrong']} names say something else than the paper, {m['raw_mislead']} call a bill or a report an act. {m['renamed']:,} got their right name, {m['hold']} are on hold, {m['live_wrong']} of the library stand on a wrong shelf and say so wherever they are read."
+
+
+def source_proven():
+    k, m = _cards(); return (m["proven"] + m["plain"]) / max(1, m["papers"]), f"{m['proven']:,} of {m['papers']:,} names are proven by what is printed in the paper, {m['plain']} claim nothing. {m['unread']:,} are not proven and say so."
+
+
+def source_gate():
+    f = AI / "data/reference/identity.sqlite"; L = db(f, "SELECT at, n, caught, miss FROM plants ORDER BY at DESC LIMIT 7"); n, c = sum(x[1] for x in L), sum(x[2] for x in L)
+    if not L or now() - L[0][0] > 3 * DAY: return None, "No test with false names in three days."
+    return c / max(1, n), f"{c} of {n} false names were seen in the last {len(L)} tests." + (f" Missed: {', '.join(x[0] for x in json.loads(L[0][3])[:3])}." if json.loads(L[0][3]) else "")
+
+
+def source_stage():
+    import kh_identity; bad, n = kh_identity.stamped()
+    return (None, "No accepted fact rests on a bill or a report.") if not n else (1 - bad / n, f"{bad} of {n} accepted facts that rest on a bill, a committee report or a print are stamped enacted.")
+
+
 ROWS = {"graph": graph, "steps": steps, "engine.ticket": engine_ticket, "engine.exam": engine_exam, "version": version, "report": report, "notes": notes, "papers": papers, "search": search, "search.v2": search2, "missions": missions, "loops": loops,
         "heldout": heldout, "tickets": tickets, "names": names, "copies": copies, "known": known,
-        "night.stages": night_stages, "night.owned": night_owned, "night.once": night_once, "night.sources": night_sources, "night.self": night_self, "notes.use": note_use, "notes.checked": note_checked}
+        "night.stages": night_stages, "night.owned": night_owned, "night.once": night_once, "night.sources": night_sources, "night.self": night_self, "notes.use": note_use, "notes.checked": note_checked,
+        "source.names": source_names, "source.proven": source_proven, "source.gate": source_gate, "source.stage": source_stage}
 
 
 def write(age=HOUR) -> list[dict]:

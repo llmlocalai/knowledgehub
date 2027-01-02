@@ -4,7 +4,7 @@
 // Actions wait in a list and go out together with the next sync. All windows share the copy, the list and the clock.
 export const HOUR = 3_600_000;
 const SNAP = "kh.snap.v1", LIST = "kh.outbox.v1", FAIL = "kh.fail.v1", LOCK = "kh-sync";
-const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace", "ref", "facts", "setup", "lang", "guide", "desk", "loops", "catalog", "raw-inventory", "schedule"], LIGHT = ["flows"];
+const WANT = ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads", "signs", "trace", "ref", "facts", "setup", "lang", "guide", "desk", "loops", "catalog", "raw-inventory", "schedule", "identity"], LIGHT = ["flows"];
 
 export type Action = { key: string; kind: "job" | "cancel" | "flow" | "signal" | "playbook" | "autopilot" | "coach" | "rate" | "paper" | "ref" | "fact" | "owner"; body: Record<string, unknown>; label: string; at: number };
 export type Answer = { key: string; ok: boolean; error?: string; value?: { id?: string; cmd?: string; status?: string; cancelled?: boolean; paper?: unknown; ref?: unknown } };

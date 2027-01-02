@@ -5,13 +5,14 @@ import { PageHeader } from "@/components/hud/PageHeader";
 import { Panel } from "@/components/hud/Panel";
 import { useBridge } from "@/components/useBridge";
 import { num } from "@/lib/format";
+import { ProofView } from "./Proof";
 
 type Kind = {
   id: string; cat: string; name: string; files: number; bytes: number; years: number[]; ext: string[]; n: Record<string, number>; status: "use" | "search" | "idle" | "want"; blocked: boolean; value: number;
   why: string; use: string[]; data: string; has: string[]; say: string[]; next: string; last: string; from: string[];
 };
 type View = { at: number; making?: boolean; docs: number; bytes: number; n: Record<string, number>; cats: { id: string; name: string; kinds: number; files: number }[]; kinds: Kind[] };
-type Doc = { path: string; name: string; kind: string; bytes: number; year: number | null; status: string; has: string; pages: number | null };
+type Doc = { path: string; name: string; kind: string; bytes: number; year: number | null; status: string; has: string; pages: number | null; what?: string; verdict?: string };
 
 const STATE: Record<Kind["status"], [string, string]> = { use: ["In use", "var(--ok)"], search: ["Search only", "var(--acc2)"], idle: ["Not used yet", "var(--warn)"], want: ["Missing", "var(--bad)"] };
 const DOC: Record<string, [string, string]> = { facts: ["Feeds a table", "var(--ok)"], search: ["Searchable", "var(--acc2)"], looked: ["Looked through", "var(--mag)"], held: ["Not used yet", "var(--warn)"] };
@@ -26,7 +27,7 @@ export default function Catalog() {
   const [snap, setSnap] = useState<View | null>(null);
   useEffect(() => { import("@/lib/catalog.json").then(m => setSnap(m.default as unknown as View)); }, []);
   const V = live?.kinds?.length ? live : snap, onMac = !!live?.kinds?.length;
-  const [by, setBy] = useState<"source" | "doc">("source"), [q, setQ] = useState(""), [asked, setAsked] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [val, setVal] = useState(0), [open, setOpen] = useState(""), [kind, setKind] = useState("");
+  const [by, setBy] = useState<"source" | "doc" | "proof">("source"), [q, setQ] = useState(""), [asked, setAsked] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [val, setVal] = useState(0), [open, setOpen] = useState(""), [kind, setKind] = useState("");
   const names = useMemo(() => Object.fromEntries((V?.kinds ?? []).map(k => [k.id, k.name])), [V]), cats = useMemo(() => Object.fromEntries((V?.cats ?? []).map(c => [c.id, c.name])), [V]);
   const rows = useMemo(() => {
     const w = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -41,23 +42,23 @@ export default function Catalog() {
         meta={V ? [["Documents", num(V.docs)], ["Feed a table", num(V.n.facts ?? 0)], ["Searchable", num(V.n.search ?? 0)], ["Not used yet", num((V.n.held ?? 0) + (V.n.looked ?? 0))], ["Kinds of sources", V.kinds.length], ["Missing", count("want")]] : []} />
       <section className="card grid gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Chip on={by === "source"} tap={() => { setBy("source"); setSt(""); }}>By source</Chip><Chip on={by === "doc"} tap={() => { setBy("doc"); setAsked(q); setSt(""); }}>By document</Chip>
-          <form className="flex min-w-[220px] flex-1 gap-2" onSubmit={e => { e.preventDefault(); setAsked(q); }}>
+          <Chip on={by === "source"} tap={() => { setBy("source"); setSt(""); }}>By source</Chip><Chip on={by === "doc"} tap={() => { setBy("doc"); setAsked(q); setSt(""); }}>By document</Chip><Chip on={by === "proof"} tap={() => setBy("proof")}>By proof</Chip>
+          {by !== "proof" && <form className="flex min-w-[220px] flex-1 gap-2" onSubmit={e => { e.preventDefault(); setAsked(q); }}>
             <input value={q} onChange={e => setQ(e.target.value)} aria-label="Find by name" placeholder={by === "source" ? "Find a source: reprogramming, shipbuilding, audit" : "Find a document by name: virginia, 1416, 2025"} className="field min-w-0 flex-1" />
             {by === "doc" && <button type="submit" className="btn btn-primary"><Search size={14} />Find</button>}
-          </form>
+          </form>}
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Status">
+        {by !== "proof" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Status">
           <Chip on={!st} tap={() => setSt("")}>Every status</Chip>
           {by === "source" ? Object.entries(STATE).map(([k, s]) => <Chip key={k} on={st === k} tap={() => setSt(st === k ? "" : k)}><Mark of={s} /> <span>{count(k)}</span></Chip>) : Object.entries(DOC).map(([k, s]) => <Chip key={k} on={st === k} tap={() => setSt(st === k ? "" : k)}><Mark of={s} /></Chip>)}
           {by === "source" && <span className="flex flex-wrap gap-2 sm:ml-4" role="group" aria-label="Importance">{[3, 2, 1].map(v => <Chip key={v} on={val === v} tap={() => setVal(val === v ? 0 : v)}>{`${VALUE[v]} importance`}</Chip>)}</span>}
-        </div>
-        <label className="flex flex-wrap items-center gap-2">Category
+        </div>}
+        {by !== "proof" && <label className="flex flex-wrap items-center gap-2">Category
           <select value={cat} onChange={e => { setCat(e.target.value); setKind(""); }} className="field min-w-0 max-w-full"><option value="">All categories</option>{(V?.cats ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           {kind && by === "doc" && <Chip on tap={() => setKind("")}>{`${names[kind] ?? kind} ×`}</Chip>}
-        </label>
+        </label>}
       </section>
-      {!V ? <Panel><p>The list is being read.</p></Panel> : by === "source" ? (
+      {by === "proof" ? <ProofView /> : !V ? <Panel><p>The list is being read.</p></Panel> : by === "source" ? (
         <Panel label="Sources" code={`${rows.length} shown, the most important and least used first`} flush>
           <div className="overflow-x-auto">
             <table className="tb sm:min-w-[760px]">
@@ -131,7 +132,7 @@ function Docs({ q, cat, status, kind, names, online, at }: { q: string; cat: str
           <tbody>
             {(d?.rows ?? []).map(r => (
               <tr key={r.path}>
-                <td className="max-w-[420px]"><div className="break-all font-semibold" title={r.path} data-en>{r.name}</div></td>
+                <td className="max-w-[420px]"><div className="break-all font-semibold" title={r.path} data-en>{r.name}</div>{r.what && <div style={r.verdict === "wrong" ? { color: "var(--bad)" } : undefined} data-en>{r.what}</div>}</td>
                 <td className={WIDE}>{names[r.kind] ?? r.kind}</td><td className={WIDE} data-en>{r.year ?? ""}</td><td><Mark of={DOC[r.status] ?? DOC.held} /></td>
                 <td className={WIDE}>{r.has ? r.has.split(", ").map((h, i) => <Fragment key={h}>{i > 0 && ", "}<span>{h}</span></Fragment>) : ""}</td><td className={`whitespace-nowrap ${WIDE}`} data-en>{size(r.bytes)}</td>
               </tr>

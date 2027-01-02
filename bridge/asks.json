@@ -804,5 +804,43 @@
     "say": "select say from faults where id='night.self'"
    }
   ]
+ },
+ {
+  "id": "source-papers-are-what-they-say",
+  "asked": "2027-01-01",
+  "words": "some files are named wrong, a House version was named as the final bill. It need to be detected, corrected, and future renaming and knowledge intaking need to be corrected. It need to be 100% accurate",
+  "tables": [
+   "logs/hub-lab/faults.json"
+  ],
+  "parts": [
+   {
+    "what": "no paper of the raw store carries a name that says something else than the paper",
+    "weight": 3,
+    "want": 1.0,
+    "measure": "select value from faults where id='source.names'",
+    "say": "select say from faults where id='source.names'"
+   },
+   {
+    "what": "names that are proven by what is printed in the paper",
+    "weight": 2,
+    "want": 0.99,
+    "measure": "select value from faults where id='source.proven'",
+    "say": "select say from faults where id='source.proven'"
+   },
+   {
+    "what": "false names that the gate sees, 200 new ones every night",
+    "weight": 2,
+    "want": 0.99,
+    "measure": "select value from faults where id='source.gate'",
+    "say": "select say from faults where id='source.gate'"
+   },
+   {
+    "what": "no accepted fact calls a proposal enacted",
+    "weight": 3,
+    "want": 1.0,
+    "measure": "select value from faults where id='source.stage'",
+    "say": "select say from faults where id='source.stage'"
+   }
+  ]
  }
 ]

@@ -286,6 +286,11 @@ subprocess.run([sys.executable, str(HERE / "kh_coach.py"), "reply", tk, "--for",
 f = call("flows", {"mission": "improve", "params": {"ticket": tk}})["id"]; v = until(f, "waiting", "failed"); ok("the coach's rule must pass the same trial", "the coach" in v["gate"]["body"], v["why"]); call(f"flows/{f}/signal", {"signal": "approve"}); until(f, "done"); ok("then the ticket closes", call("lab")["tickets"][0]["status"] == "used")
 ok("autopilot is off until switched on", call("lab")["autopilot"]["on"] is False and call("autopilot", {"on": True, "hour": 20})["hour"] == 20)
 s = call("scores"); ok("the scoreboard counts runs and missions", s["harness"][0]["runs"] >= 5 and len(s["flows"]) >= 8)
+import sqlite3
+E = T / "logs/evolve/evolve.db"; E.parent.mkdir(parents=True, exist_ok=True); c = sqlite3.connect(E); c.execute("CREATE TABLE runs(ok INTEGER, false_done INTEGER, status TEXT, seconds REAL, at REAL)")
+c.executemany("INSERT INTO runs VALUES(?,?,?,?,?)", [(1, 0, "delivered", 9, time.time() + 86400 * 3), (0, 1, "delivered_flagged", 9, time.time() + 86400 * 3), (0, 0, "needs_answer", 9, time.time() + 86400 * 3)]); c.commit(); c.close()
+n = call("scores"); d = n["harness"][-1]; ok("the exam runs of the engine are on the scoreboard, with what the hidden tests say", (d["runs"], d["delivered"], d["stopped"], d["exam"], d["right"], d["false"]) == (3, 2, 1, 3, 1, 1) and n["newest"][:10] == d["day"] > n["asked"][:10] and len(n["harness"]) == len(s["harness"]) + 1, n)
+E.write_text("no database, only words. " * 50); n = call("scores"); ok("a record that can not be read is said, and the other days stay", n["unread"] and len(n["harness"]) == len(s["harness"]), n); E.unlink()
 # ---- one grouped push and pull
 v = call("sync", {"want": ["flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads"]})
 ok("one call returns every part", all(k in v for k in ("health", "flows", "runs", "scores", "lab", "models", "sources", "inventory", "downloads")) and not v["errors"], v.get("errors"))
